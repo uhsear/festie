@@ -138,7 +138,14 @@ function installFakeIDB(): Map<number, Record<string, unknown>> {
   vi.stubGlobal('IDBKeyRange', { only: (v: unknown) => v });
   const db = {
     objectStoreNames: { contains: () => true },
-    transaction: () => ({ objectStore: () => store, abort: () => {} }),
+    transaction: () => ({
+      objectStore: () => store,
+      abort: () => {},
+      // The hook sets this after its last request, and the real event comes in a later task.
+      set oncomplete(done: () => void) {
+        queueMicrotask(done);
+      },
+    }),
   };
   Object.defineProperty(window, 'indexedDB', {
     configurable: true,
@@ -1338,6 +1345,87 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
       { url: '/crews/abc/polls/p1/vote', method: 'POST' },
       { url: '/crews/abc/expenses/e2', method: 'PUT' },
     ]);
+  });
+});
+
+describe('useOfflineQueue — a reload before IndexedDB stored the write', () => {
+  const lamp = { clientId: 'lamp-1', idempotencyKey: 'key-1', type: 'api' as const, url: '/crews/c1/packing', method: 'POST', body: { label: 'Lamp' } };
+  const copies = () => Object.keys(localStorage).filter((key) => key.startsWith('festie-offline-unstored:'));
+  const load = async () => {
+    vi.resetModules();
+    const mod = await import('./useOfflineQueue');
+    return { ...renderHook(() => mod.useOfflineQueue()), wipe: mod.clearOfflineQueue };
+  };
+
+  /** Queue `writes` on a page whose database never answers, then leave that page. */
+  async function cutOff(...writes: (typeof lamp)[]) {
+    Object.defineProperty(window, 'indexedDB', { configurable: true, writable: true, value: { open: () => ({}) } });
+    const page = await load();
+    for (const write of writes) void page.result.current.queueMutation(write);
+    page.unmount();
+  }
+
+  afterEach(() => copies().forEach((key) => localStorage.removeItem(key)));
+
+  it('the next page queues it and its first drain sends it once, with the same key', async () => {
+    await cutOff(lamp);
+    const rows = installFakeIDB();
+    const { result } = await load();
+    const apiFn = vi.fn().mockResolvedValue({ item: { id: 'real-1' } });
+    await act(async () => {
+      await result.current.processQueue(apiFn);
+      await result.current.processQueue(apiFn);
+    });
+    expect(apiFn.mock.calls).toEqual([['/crews/c1/packing', { method: 'POST', body: { label: 'Lamp' }, idempotencyKey: 'key-1' }]]);
+    expect(rows.size).toBe(0);
+    expect(copies()).toEqual([]);
+  });
+
+  it('adds nothing when the queue did store the write before the reload', async () => {
+    await cutOff(lamp);
+    const rows = installFakeIDB();
+    rows.set(99, { ...lamp, id: 99, status: 'pending', retries: 0, createdAt: Date.now() });
+    await load();
+    await waitFor(() => expect(copies()).toEqual([]));
+    expect([...rows.keys()]).toEqual([99]);
+  });
+
+  it('lists a copy older than 7 days as failed instead of sending it', async () => {
+    localStorage.setItem('festie-offline-unstored:1:lamp-1', JSON.stringify({ ...lamp, at: 1 }));
+    const rows = installFakeIDB();
+    await load();
+    await waitFor(() => expect(copies()).toEqual([]));
+    expect(rows.size).toBe(0);
+    expect(ui.failedSync.map((f) => f.clientId)).toEqual(['lamp-1']);
+  });
+
+  it.each([
+    ['sends a create the server may hold while its key still dedups', 1, 1],
+    ['lists a create the server may hold as failed once its key no longer dedups', 6, 0],
+  ])('%s', async (_n, minutes, queued) => {
+    localStorage.setItem('festie-offline-unstored:1:lamp-1', JSON.stringify({ ...lamp, maybeSent: true, at: Date.now() - minutes * 60_000 }));
+    const rows = installFakeIDB();
+    await load();
+    await waitFor(() => expect(copies()).toEqual([]));
+    expect(rows.size).toBe(queued);
+    expect(ui.failedSync).toHaveLength(1 - queued);
+  });
+
+  it('a wipe for the next account drops it', async () => {
+    await cutOff(lamp);
+    const rows = installFakeIDB();
+    const { wipe } = await load();
+    await act(() => wipe());
+    expect(copies()).toEqual([]);
+    expect(rows.size).toBe(0);
+  });
+
+  it('leaves no copy once the write is stored', async () => {
+    const rows = installFakeIDB();
+    const { result } = await load();
+    await act(async () => void (await result.current.queueMutation(lamp)));
+    expect(rows.size).toBe(1);
+    expect(copies()).toEqual([]);
   });
 });
 

@@ -91,6 +91,65 @@ let _processing = false;
 let _wipes = 0;
 /** The latest wipe. A drain waits for it, so it cannot read what the account before left. */
 let _wiping: Promise<void> = Promise.resolve();
+/** The latest recovery of writes a reload cut off. A drain waits for it, so it sends them too. */
+let _recovering: Promise<void> = Promise.resolve();
+
+/**
+ * One localStorage key per write, held until the queue has stored it. IndexedDB needs a few milliseconds, and a
+ * reload in that time cancels its transaction. localStorage is synchronous, so the copy exists before the tap returns.
+ */
+const UNSTORED_PREFIX = 'festie-offline-unstored:';
+/** The server forgets an Idempotency-Key after 5 minutes. A create it may already hold must not go out again by itself after that. */
+const SAFE_RESEND_MS = 4 * 60 * 1000;
+const MAYBE_SAVED_REASON = 'The page closed before the server answered, so this may be saved already. Check first, then dismiss it or try again.';
+
+/** Returns the key of the copy, for dropUnstored. */
+function keepUnstored(mutation: NewMutation): string {
+  const at = Date.now();
+  const key = `${UNSTORED_PREFIX}${at}:${mutation.clientId}`;
+  try {
+    localStorage.setItem(key, JSON.stringify({ ...mutation, at }));
+  } catch (err) {
+    console.warn('Offline queue: no room for a copy, so only the queue holds this write', err);
+  }
+  return key;
+}
+
+function dropUnstored(key: string): void {
+  try {
+    localStorage.removeItem(key);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Keys of the kept copies, oldest first, so a create goes before its children. */
+function unstoredKeys(): string[] {
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(UNSTORED_PREFIX)).sort();
+  } catch {
+    return [];
+  }
+}
+
+/** Queue the writes a reload cut off. One that did reach the queue is not added again: `startedAt` lets the stored one win. */
+async function recoverUnstored(store: (mutation: NewMutation) => Promise<string | null>): Promise<void> {
+  for (const key of unstoredKeys()) {
+    try {
+      const raw = localStorage.getItem(key);
+      // Gone since the list was read: its own tab stored it, or a wipe for the next account removed it.
+      if (!raw) continue;
+      const { at, ...mutation } = JSON.parse(raw) as NewMutation & { at: number };
+      const age = Date.now() - at;
+      if (isQueueEntryExpired(at)) recordFailed({ ...mutation, createdAt: at }, EXPIRED_REASON);
+      else if (mutation.maybeSent && mutation.method === 'POST' && age > SAFE_RESEND_MS) recordFailed({ ...mutation, createdAt: at }, MAYBE_SAVED_REASON);
+      else await store({ ...mutation, startedAt: mutation.startedAt ?? (mutation.onlyIfAbsent ? undefined : at) });
+    } catch (err) {
+      console.warn('Offline queue: a write that a reload cut off could not be read', err);
+    }
+    dropUnstored(key);
+  }
+}
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -133,6 +192,14 @@ function idbRequest<T>(req: IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
+  });
+}
+
+/** A request's success is not a commit: the transaction can still abort (quota, a reload). */
+function committed(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
   });
 }
 
@@ -351,6 +418,9 @@ export function clearOfflineQueue(): Promise<void> {
 }
 
 async function wipeQueue(): Promise<void> {
+  unstoredKeys().forEach(dropUnstored);
+  // One that a recovery already read must be in the queue before the clear below.
+  await _recovering;
   try {
     await openDB();
     const { tx, store } = openTx('readwrite');
@@ -394,7 +464,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     hydrateFailedSync().catch(console.error);
   }, [updatePendingCount]);
 
-  const queueMutation = useCallback(
+  const storeMutation = useCallback(
     async ({ onlyIfAbsent, startedAt: madeAt = onlyIfAbsent ? 0 : Infinity, ...mutation }: NewMutation): Promise<string | null> => {
       const clientId = mutation.clientId || generateClientId();
 
@@ -430,6 +500,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
           abortTx(tx);
           throw err;
         }
+        await committed(tx);
         await updatePendingCount();
         return clientId;
       } catch (err) {
@@ -470,6 +541,24 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
     [updatePendingCount],
   );
 
+  const queueMutation = useCallback(
+    async (mutation: NewMutation): Promise<string | null> => {
+      const write = { ...mutation, clientId: mutation.clientId || generateClientId() };
+      // Before the first wait, so no reload can come between the tap and this copy.
+      const key = keepUnstored(write);
+      try {
+        return await storeMutation(write);
+      } finally {
+        dropUnstored(key);
+      }
+    },
+    [storeMutation],
+  );
+
+  useEffect(() => {
+    _recovering = recoverUnstored(storeMutation);
+  }, [storeMutation]);
+
   const rewrite = useCallback(
     async (update: RewriteEntry): Promise<string[]> => {
       const dropped = await rewritePending(update);
@@ -500,6 +589,7 @@ export function useOfflineQueue(): UseOfflineQueueReturn {
       let deferredUntil: number | null = null;
 
       try {
+        await _recovering;
         await _wiping;
         // Entries that stay unsent: creates in the failed list, and those that fail for now in this pass.
         // Children that still carry their temp id are held for a later drain: sent now they would 404

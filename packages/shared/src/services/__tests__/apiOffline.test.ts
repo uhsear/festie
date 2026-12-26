@@ -174,6 +174,24 @@ describe('api offline interception', () => {
       }
     });
 
+    it('hands the web bridge a create and shows its row in the same task, once', async () => {
+      let stored!: () => void;
+      const queueMutation = vi.fn(() => new Promise<void>((resolve) => (stored = resolve)));
+      const unregister = registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) });
+      const onOptimisticCreate = vi.fn();
+      try {
+        const create = api.post('/crews/c1/packing', { label: 'Lamp' }, { onOptimisticCreate });
+        // No wait above: a reload can only come after this.
+        expect(queueMutation).toHaveBeenCalledTimes(1);
+        expect(onOptimisticCreate).toHaveBeenCalledWith(expect.objectContaining({ label: 'Lamp', _optimistic: true }));
+        stored();
+        await create;
+        expect(onOptimisticCreate).toHaveBeenCalledTimes(1);
+      } finally {
+        unregister();
+      }
+    });
+
     it('falls back to the native queue once the bridge unregisters', async () => {
       const queueMutation = vi.fn(async () => {});
       registerOfflineQueue({ queueMutation, processQueue: vi.fn(async () => {}), discard: vi.fn(async () => []), rewrite: vi.fn(async () => []) })();

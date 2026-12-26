@@ -186,6 +186,20 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
   // apiRequest set this key for the call, so each queued version has its own and its replays dedup.
   const idempotencyKey = Object.entries(options.headers || {}).find(([k]) => k.toLowerCase() === 'idempotency-key')?.[1];
 
+  const optimistic = { ...(body as object), id: clientId, _optimistic: true } as T;
+  let showCreate = method === 'POST' ? options.onOptimisticCreate : undefined;
+  // Let the caller render the new entity immediately (offline POST only).
+  // Wrapped so a buggy callback can never break the queue/return contract.
+  const showCreateOnce = () => {
+    const show = showCreate;
+    showCreate = undefined;
+    try {
+      show?.(optimistic);
+    } catch {
+      /* optimistic UI insert is best-effort; the write is already queued */
+    }
+  };
+
   const entry = { clientId, idempotencyKey, url: path, method, body, label, maybeSent, createdAt: startedAt ?? Date.now() };
   const left = startedAt === undefined ? entry : leftAfterSucceeded(entry);
   if (left) {
@@ -193,29 +207,25 @@ async function enqueueOfflineMutation<T>(path: string, method: string, options: 
     // Web PWA: hand off to the IndexedDB-backed bridge so the web + RN paths share
     // one durable queue surface per platform.
     const webQueue = getOfflineQueue();
-    // Native: offlineQueue only uses api inside functions, so the api <-> offlineQueue cycle is safe.
-    const stored = webQueue
-      ? (await webQueue.queueMutation({ type: 'api', ...write, startedAt })) !== null
-      : (await enqueueMutation({ ...write, method: write.method as 'POST' | 'PUT' | 'PATCH' | 'DELETE' }, startedAt)) !== false;
+    let stored: boolean;
+    if (webQueue) {
+      const storing = webQueue.queueMutation({ type: 'api', ...write, startedAt });
+      // The web queue already holds a copy that survives a reload. Save the row in the same task, or a quick reload
+      // shows "1 change waiting" without it.
+      showCreateOnce();
+      stored = (await storing) !== null;
+    } else {
+      // Native: offlineQueue only uses api inside functions, so the api <-> offlineQueue cycle is safe.
+      stored = (await enqueueMutation({ ...write, method: write.method as 'POST' | 'PUT' | 'PATCH' | 'DELETE' }, startedAt)) !== false;
+    }
     if (stored) {
       await forgetReplacedFailure({ ...write, wholeValue: options.clientId !== undefined });
       await dropOlderPicks(path, write.body, madeAt);
     }
   }
+  showCreateOnce();
 
-  if (method === 'POST') {
-    const optimistic = { ...(body as object), id: clientId, _optimistic: true } as T;
-    // Let the caller render the new entity immediately (offline POST only).
-    // Wrapped so a buggy callback can never break the queue/return contract.
-    if (options.onOptimisticCreate) {
-      try {
-        options.onOptimisticCreate(optimistic);
-      } catch {
-        /* optimistic UI insert is best-effort; the write is already queued */
-      }
-    }
-    return optimistic;
-  }
+  if (method === 'POST') return optimistic;
   if (method === 'PUT' || method === 'PATCH') {
     return { ...(body as object), _optimistic: true } as T;
   }
