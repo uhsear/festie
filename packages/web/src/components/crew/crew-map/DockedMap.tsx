@@ -38,6 +38,8 @@ const CREDIT_PX = 26;
 /** The round button at the right edge, and a note of two lines, at the normal text size. */
 const LOCATE_PX = 48;
 const NOTE_PX = 48;
+/** Narrower than this, a note is a column of single words. */
+const NOTE_MIN_PX = 96;
 /** A note, "Where am I?" as words, and the space beside both. */
 const NOTE_AND_WORDS_PX = 360;
 /** Both zoom buttons and the space between them. */
@@ -177,6 +179,12 @@ export default function DockedMap({
   const low = panel ? GAP : dockTop + GAP;
   const creditAt = panel ? { x: dockRight + 16, y: GAP } : { x: 14, y: dockTop + 14 };
   const noteLeft = creditAt.x + CREDIT_PX + GAP;
+  /** Up to the round button and its margin, which both grow with the text. */
+  const { textScale } = input.screen;
+  const besideButton = width - noteLeft - (16 + LOCATE_PX) * textScale - GAP;
+  // Beside the panel of a small screen, or with large text on a small phone, a note stands over the button.
+  const overButton = width > 0 && besideButton < NOTE_MIN_PX * textScale;
+  const noteLow = overButton ? low + LOCATE_PX * textScale + GAP : low;
   const bars: Box[] = [
     ...head,
     panel ? { l: GAP, t: height - dockTop, r: dockRight, b: height - GAP } : { l: 0, t: height - dockTop, r: width, b: height },
@@ -184,8 +192,8 @@ export default function DockedMap({
   const covers = (): Box[] => {
     const all = [...bars, { l: creditAt.x, t: height - creditAt.y - CREDIT_PX, r: creditAt.x + CREDIT_PX, b: height - creditAt.y }];
     // The place that they are going to: `bottom` eases with the dock.
-    for (const el of [locateRef.current, noteRef.current]) {
-      if (el) all.push({ l: el.offsetLeft, t: height - low - el.offsetHeight, r: el.offsetLeft + el.offsetWidth, b: height - low });
+    for (const [el, from] of [[locateRef.current, low], [noteRef.current, noteLow]] as const) {
+      if (el) all.push({ l: el.offsetLeft, t: height - from - el.offsetHeight, r: el.offsetLeft + el.offsetWidth, b: height - from });
     }
     return all;
   };
@@ -331,10 +339,9 @@ export default function DockedMap({
     saveMap: () => void saveMap(),
   });
 
-  const { textScale } = input.screen;
   const locateShows = status === 'ready' && !over && !far && !guiding && !(marks.venue && !marks.places.length) && !listOver && (located || !open)
     && (!height || locateFits(height - low - headBottom, LOCATE_PX * textScale, open));
-  const roomForNote = height - low - NOTE_PX * textScale > headBottom;
+  const roomForNote = height - noteLow - NOTE_PX * textScale > headBottom;
   // The keyboard must not stop at a button that the dock or the guide covers. The map itself still zooms with plus and minus.
   const roomForZoom = !height || height - low - headBottom >= GAP + ZOOM_PX * textScale;
   // The guide frames you and the place in all the room there is, so no note may lie on them.
@@ -347,8 +354,7 @@ export default function DockedMap({
   ].filter(Boolean).join('. ');
   /** Over the dock, and along with it when it grows. */
   const overDock = { bottom: low, transition: 'bottom var(--duration-spatial-med) var(--ease-out)' };
-  /** A note ends before the round button and its margin, which both grow with the text. */
-  const beside = { ...overDock, left: noteLeft, maxWidth: width - noteLeft - (16 + LOCATE_PX) * textScale - GAP };
+  const noteBox = { ...overDock, bottom: noteLow, left: noteLeft, maxWidth: overButton ? width - noteLeft - 16 * textScale : besideButton };
   const roomForWords = width - noteLeft >= NOTE_AND_WORDS_PX * textScale;
 
   return (
@@ -396,7 +402,7 @@ export default function DockedMap({
         </Floating>
       )}
       {note === 'home' && (
-        <Floating ref={noteRef} style={beside}>
+        <Floating ref={noteRef} style={noteBox}>
           <Button variant="quiet" floating onClick={goHome}>
             {MAP_NOTE.showFestival}
           </Button>
@@ -406,10 +412,10 @@ export default function DockedMap({
         <div
           ref={noteRef}
           aria-hidden="true"
-          style={beside}
+          style={noteBox}
           className="absolute z-[2] flex min-h-8 items-center gap-2 rounded-full border border-border-edge bg-bg-card px-3 text-sm font-medium text-text-primary"
         >
-          <span className="h-2 w-2 rounded-full border-2 border-accent-amber" />
+          <span className="h-2 w-2 shrink-0 rounded-full border-2 border-accent-amber" />
           {MAP_NOTE.streetsNeedSignal}
         </div>
       )}
