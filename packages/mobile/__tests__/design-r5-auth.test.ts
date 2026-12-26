@@ -21,7 +21,10 @@ describe('r5 auth', () => {
     expect(src).toMatch(/catch \{[^}]*setInvalidField\('password'\);\s*passwordRef\.current\?\.focus\(\)/);
   });
   it('reset-password announces the expired state', () => {
-    expect(norm('app/reset-password.tsx')).toContain('useAnnounce(expired || !token ? AUTH_COPY.expiredTitle : null)');
+    const src = norm('app/reset-password.tsx');
+    expect(src).toContain('useAnnounce(expired || !token ? deadTitle : null)');
+    // "Expired" only when the server said it.
+    expect(src).toContain('const deadTitle = expired ? AUTH_COPY.expiredTitle : AUTH_COPY.brokenLinkTitle;');
   });
   it('complete-signup renders the legal footer', () => {
     expect(norm('app/(auth)/complete-signup.tsx')).toContain('<GuestLegalFooter />');

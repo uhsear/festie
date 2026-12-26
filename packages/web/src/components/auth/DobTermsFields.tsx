@@ -14,7 +14,7 @@ interface DobTermsFieldsProps {
   disabled: boolean;
 }
 
-/** Date-of-birth input and Terms checkbox shared by register and finish-signup. */
+/** Date-of-birth input and Terms checkbox shared by register and finish-signup. The form sets the space between them. */
 export default function DobTermsFields({
   dobId,
   dateOfBirth,
@@ -26,51 +26,51 @@ export default function DobTermsFields({
 }: DobTermsFieldsProps) {
   return (
     <>
-      <div className="mb-3">
-        <Input
-          id={dobId}
-          label={AUTH_COPY.dobLabel}
-          type="date"
-          name="dateOfBirth"
-          aria-required="true"
-          max={localIsoDate()}
-          keepHelper
-          helperText={AUTH_COPY.dobHint}
-          value={dateOfBirth}
-          onChange={(e) => onDateOfBirthChange(e.target.value)}
-          readOnly={disabled}
-          error={errors.dateOfBirth}
-        />
-      </div>
-
-      <Checkbox
-        id="authTos"
-        className="my-2.5 text-[length:var(--font-size-14)] text-[var(--color-text-secondary)]"
-        checked={tosAccepted}
-        onChange={(e) => onTosChange(e.target.checked)}
-        disabled={disabled}
-        aria-invalid={Boolean(errors.tosAccepted)}
-        aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
-        label={
-          <>
-            {AUTH_COPY.tosAgreePrefix}{' '}
-            <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-              {AUTH_COPY.tosTerms}
-              <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
-            </a>{' '}
-            {AUTH_COPY.tosAnd}{' '}
-            <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
-              {AUTH_COPY.tosPrivacy}
-              <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
-            </a>
-          </>
-        }
+      <Input
+        id={dobId}
+        label={AUTH_COPY.dobLabel}
+        type="date"
+        name="dateOfBirth"
+        aria-required="true"
+        max={localIsoDate()}
+        keepHelper
+        helperText={AUTH_COPY.dobHint}
+        value={dateOfBirth}
+        onChange={(e) => onDateOfBirthChange(e.target.value)}
+        readOnly={disabled}
+        error={errors.dateOfBirth}
       />
-      {errors.tosAccepted && (
-        <p id="authTos-error" role="alert" className="text-sm text-[var(--color-text-danger)] mb-3">
-          {errors.tosAccepted}
-        </p>
-      )}
+
+      <div>
+        <Checkbox
+          id="authTos"
+          className="text-base"
+          checked={tosAccepted}
+          onChange={(e) => onTosChange(e.target.checked)}
+          disabled={disabled}
+          aria-invalid={Boolean(errors.tosAccepted)}
+          aria-describedby={errors.tosAccepted ? 'authTos-error' : undefined}
+          label={
+            <>
+              {AUTH_COPY.tosAgreePrefix}{' '}
+              <a href="/terms.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
+                {AUTH_COPY.tosTerms}
+                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
+              </a>{' '}
+              {AUTH_COPY.tosAnd}{' '}
+              <a href="/privacy.html" target="_blank" rel="noopener noreferrer" className={linkClass}>
+                {AUTH_COPY.tosPrivacy}
+                <span className="sr-only">{AUTH_COPY.opensInNewTab}</span>
+              </a>
+            </>
+          }
+        />
+        {errors.tosAccepted && (
+          <p id="authTos-error" role="alert" className="mt-1 text-sm text-[var(--color-text-danger)]">
+            {errors.tosAccepted}
+          </p>
+        )}
+      </div>
     </>
   );
 }

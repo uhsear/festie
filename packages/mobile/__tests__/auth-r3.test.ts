@@ -42,9 +42,9 @@ describe('R3 auth screens (source-level guards)', () => {
     expect(src).toContain('AUTH_COPY.backToSignIn');
   });
 
-  it('forgot-password uses the shared secondary Button and returns focus to the email field', () => {
+  it('forgot-password uses the shared quiet Button and returns focus to the email field', () => {
     const src = read('app/(auth)/forgot-password.tsx');
-    expect(src).toContain('variant="secondary"');
+    expect(src).toMatch(/<Button\s+variant="quiet"\s+size="lg"\s+label=\{AUTH_COPY\.useDifferentEmail\}/);
     expect(src).toContain('emailRef.current?.focus()');
     expect(src).not.toContain("We'll send you a link");
   });
