@@ -162,6 +162,8 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   useEffect(() => {
     if (shown.current === steps) return;
     shown.current = steps;
+    // Steps that go while a finger is on them never tell that it lifted.
+    finger.current = false;
     movedByFinger();
     // The scroll offset of the last set would hide this set's name at large text sizes.
     if (!step.five) scrollRef.current?.scrollTo({ y: 0, animated: false });

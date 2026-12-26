@@ -227,6 +227,27 @@ describe('a finger on the five steps when the next set is due', () => {
     expect(onFiveSteps()).toBe(false);
   });
 
+  it('stays when the press took the rating away', async () => {
+    h.clearSetRating.mockResolvedValue(undefined);
+    await press(/^Good/);
+    vi.advanceTimersByTime(400);
+    await touch('onTouchStart');
+    await press(/^Good/);
+    await touch('onTouchEnd');
+    expect(h.clearSetRating).toHaveBeenCalledTimes(1);
+    await wait();
+    expect(onFiveSteps()).toBe(true);
+  });
+
+  it('forgets the finger when the steps go before it lifts', async () => {
+    await touch('onTouchStart');
+    await press(/^Skip$/);
+    await press(/^Saw it$/);
+    await press(/^Good/);
+    await wait();
+    expect(onFiveSteps()).toBe(false);
+  });
+
   it('moves nobody who has not rated the set', async () => {
     await touch('onTouchStart');
     await touch('onTouchCancel');
