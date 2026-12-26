@@ -11,10 +11,18 @@ vi.mock('./UserMenuProfileCard', () => ({ default: () => null }));
 const { unregisterPush } = vi.hoisted(() => ({ unregisterPush: vi.fn() }));
 vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: unregisterPush }));
 
+import * as checkin from '@festie/shared/services/checkin';
+import type { RunningCheckins } from '@festie/shared/services/checkin';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { closeForPageBack } from '../../hooks/usePageBackCloses';
+import { onLazyLoadFailed } from '../../lib/lazyMount';
 import UserMenu from './UserMenu';
 
+const question = vi.hoisted(() => ({ fail: false }));
+vi.mock('../ui/ConfirmDialog', (importOriginal) => {
+  if (question.fail) throw new Error('chunk failed');
+  return importOriginal();
+});
 const { contentLoads } = vi.hoisted(() => ({ contentLoads: vi.fn() }));
 vi.mock('./UserMenuContent', async (importOriginal) => {
   contentLoads();
@@ -33,6 +41,29 @@ describe('UserMenu content', () => {
 });
 
 describe('UserMenu sign out', () => {
+  // Keep this first: the question stays loaded for the rest of the file.
+  it('says so when the question does not load, and asks on the next tap', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const told = vi.fn();
+    const stop = onLazyLoadFailed(told);
+    question.fail = true;
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    const signOut = async () => {
+      fireEvent.click(screen.getByTestId('profile-badge'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, { timeout: 5000 }));
+    };
+    await signOut();
+    await waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: /sign out/i })).toBeNull();
+    question.fail = false;
+    await signOut();
+    expect(await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 })).toBeInTheDocument();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(logout).not.toHaveBeenCalled();
+    stop();
+    logged.mockRestore();
+  });
+
   it('asks before signing out, like Account > Sign out, and removes the browser push token first', async () => {
     let finishCleanup!: () => void;
     unregisterPush.mockReturnValue(new Promise<void>((resolve) => { finishCleanup = resolve; }));
@@ -57,6 +88,32 @@ describe('UserMenu sign out', () => {
     const dialog = await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 });
     expect(dialog).toHaveTextContent('3 unsent changes will be lost.');
     useUIStore.setState({ pendingSync: 0, failedSync: [] });
+  });
+
+  it('keeps the row in view and busy until the question shows, and closing the menu takes the question back', async () => {
+    let found!: (timers: RunningCheckins) => void;
+    const look = vi.spyOn(checkin, 'runningCheckins').mockImplementation(() => new Promise((resolve) => (found = resolve)));
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    const tap = async () => {
+      fireEvent.click(screen.getByTestId('profile-badge'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+      const row = screen.getByRole('button', { name: /^Sign out.*Working…$/ });
+      expect(row).toHaveAttribute('aria-busy', 'true');
+      fireEvent.click(row);
+    };
+    await tap();
+    await waitFor(() => expect(look).toHaveBeenCalledTimes(1));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await act(async () => found({ crewIds: [], timer: false }));
+    expect(screen.queryByRole('dialog', { name: 'Sign out' })).toBeNull();
+
+    await tap();
+    await waitFor(() => expect(look).toHaveBeenCalledTimes(2));
+    await act(async () => found({ crewIds: [], timer: false }));
+    const question = await screen.findByRole('dialog', { name: 'Sign out' });
+    expect(screen.getByTestId('profile-badge')).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(question).toContainElement(document.activeElement as HTMLElement));
+    look.mockRestore();
   });
 
   it('gives the avatar trigger a pressed state', () => {

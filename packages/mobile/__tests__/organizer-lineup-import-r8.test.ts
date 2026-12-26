@@ -53,14 +53,18 @@ describe('lineup import for organizers (scope manage)', () => {
   it('asks the shared question before a half-done import closes, and holds the iOS swipe', () => {
     expect(screen).toContain('title={LEAVE_COPY.title}');
     expect(screen).toContain('LEAVE_COPY.body({ name: festivalName })');
-    expect(screen).toContain("const hasWork = step !== 'result' && importText.trim().length > 0;");
+    expect(screen).toContain('cancelLabel={LEAVE_COPY.stay}');
+    expect(screen).toContain('confirmLabel={LEAVE_COPY.discard}');
     expect(screen).toContain('gestureEnabled: !hasWork');
-    expect(screen).toMatch(/hasWorkRef\.current = hasWork;\s*\}, \[hasWork\]\);/);
-    expect(screen.match(/hasWorkRef\.current = /g)).toHaveLength(1);
-    // Only these two let it leave with no question. Everything else is held back and asked about.
-    expect(screen).toMatch(
-      /addListener\('beforeRemove', \(e\) => \{\s*if \(allowLeave\.current \|\| !hasWorkRef\.current\) return;\s*e\.preventDefault\(\);[^}]*setDiscardVisible\(true\);\s*\}\)/,
+    expect(screen).toContain(
+      "const hasWork = step === 'map' || step === 'preview' || (step === 'source' && importText.trim().length > 0);",
     );
+    expect(screen).toContain('const leaveGuard = useLeaveGuard(hasWork && allowed && !noAccess);');
+    expect(screen).toContain('visible={leaveGuard.asking}');
+    expect(screen).toContain('onConfirm={() => leaveGuard.discard(goBack)}');
+    expect(screen).toContain('onCancel={leaveGuard.stay}');
+    // expo-router never sends beforeRemove, so a guard that listens for it does nothing.
+    expect(screen).not.toContain('beforeRemove');
   });
 
   it('shares CSV files with the mark that makes Excel read UTF-8', () => {

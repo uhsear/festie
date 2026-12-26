@@ -7,6 +7,7 @@
  */
 
 import { api, ApiClientError } from './api';
+import { MANAGE_ARTISTS_COPY } from '../constants/manageArtistsCopy';
 import { platformLabel } from '../utils/format';
 
 export interface AdminArtist {
@@ -328,12 +329,55 @@ export const artistDraftHasChanges = (artist: AdminArtist, draft: ArtistDraft) =
 /** The draft of one row in an artist list. `base` is the version it was typed on, because the list can bring a newer one. */
 export interface HeldArtistDraft extends ArtistDraft {
   base: AdminArtist;
+  /** Fields that somebody else changed too, and that no question has named yet. */
+  unasked?: ArtistTextField[];
 }
 
 /** The held draft on the version of the row that the list shows now. Without a draft, the values of the row. */
 export function artistDraftOn(artist: AdminArtist, held: HeldArtistDraft | undefined): ArtistDraft {
   if (!held) return emptyArtistDraft(artist);
   return { ...rebaseArtistDraft(held, held.base, artist), removed: held.removed.filter((platform) => platform in artist.links) };
+}
+
+/** The held draft with `patch` typed on the version of the row that the list shows now. */
+export function typeInArtistDraft(artist: AdminArtist, held: HeldArtistDraft | undefined, patch: Partial<ArtistDraft>): HeldArtistDraft {
+  return { ...artistDraftOn(artist, held), ...patch, base: artist, unasked: held ? unaskedFields(artist, held) : [] };
+}
+
+export type ArtistTextField = 'name' | 'label';
+
+/** The fields where a save would replace a value that somebody else set after the text was typed on `before`. */
+export function artistDraftClash(draft: Pick<ArtistDraft, ArtistTextField>, before: AdminArtist, fresh: AdminArtist): ArtistTextField[] {
+  const sends = artistDraftChanges(fresh, { addLink: '', removed: [], ...draft });
+  return (['name', 'label'] as const).filter(
+    (field) => before[field] !== fresh[field] && draft[field].trim() !== before[field] && sends[field] !== undefined,
+  );
+}
+
+const unaskedFields = (artist: AdminArtist, held: HeldArtistDraft): ArtistTextField[] => [
+  ...new Set([...(held.unasked ?? []), ...artistDraftClash(held, held.base, artist)]),
+];
+
+/** The fields to ask about before a held draft is saved. A field that no longer differs from the row needs no question. */
+export function fieldsToAsk(artist: AdminArtist, held: HeldArtistDraft | undefined): ArtistTextField[] {
+  if (!held) return [];
+  const sends = artistDraftChanges(artist, artistDraftOn(artist, held));
+  return unaskedFields(artist, held).filter((field) => sends[field] !== undefined);
+}
+
+/** The held drafts after a question named the fields `asked` of `artist`, so the next save replaces them. */
+export function askedArtistDraft(drafts: Record<string, HeldArtistDraft>, artist: AdminArtist, asked: ArtistTextField[]) {
+  const held = drafts[artist.id];
+  if (!held) return drafts;
+  const unasked = unaskedFields(artist, held).filter((field) => !asked.includes(field));
+  return { ...drafts, [artist.id]: { ...typeInArtistDraft(artist, held, {}), unasked } };
+}
+
+/** What to tell a person whose save met a newer version. It names the value that the next save replaces. */
+export function artistChangedText(fresh: AdminArtist, clash: ArtistTextField[]): string {
+  const copy = MANAGE_ARTISTS_COPY;
+  if (clash.length === 0) return copy.changedByOther;
+  return copy.changedSameField(clash.map((field) => (field === 'name' ? copy.changedName(fresh.name) : copy.changedNote(fresh.label))).join(' and '));
 }
 
 /** The held draft after a save sent `sent` for `artist` and got `fresh` back: only what was typed while the save ran. */
@@ -347,6 +391,15 @@ export function settleArtistDraft(artist: AdminArtist, held: HeldArtistDraft, se
     removed: now.removed.filter((platform) => !sent.removed.includes(platform)),
     base: fresh,
   };
+}
+
+/**
+ * For a form that closes after its save: the text typed while the save ran, on the version `saved`, or null when there is
+ * none. It does not trim, because a space can be the start of the next word.
+ */
+export function typedDuringArtistSave<D extends Omit<ArtistDraft, 'removed'>>(row: AdminArtist, typed: D, sent: D, saved: AdminArtist) {
+  const { name, label, addLink } = settleArtistDraft(row, { ...typed, removed: [], base: row }, { ...sent, removed: [] }, saved);
+  return name !== saved.name || label !== saved.label || addLink !== '' ? { name, label, addLink } : null;
 }
 
 /** Whether a held draft has unsaved text, also when a search took its row off the list. */

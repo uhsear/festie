@@ -1,7 +1,27 @@
-import React, { useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import Dialog from './Dialog';
 import { YesNo } from './YesNo';
-import { useReauthPromptOpen } from '../../hooks/reauthPromptOpen';
+
+// How many password prompts are open. The dialog reads it so it can step aside instead of stacking.
+// It lives here, not in a file of its own: this dialog loads late, and must not depend on another late file (see createLazyMount).
+let openPrompts = 0;
+const listeners = new Set<() => void>();
+
+export const trackReauthPrompt = (delta: number) => {
+  openPrompts += delta;
+  listeners.forEach((l) => l());
+};
+
+/** True while any password prompt from `useReauthPrompt` is open. */
+function useReauthPromptOpen(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => openPrompts > 0,
+  );
+}
 
 interface Props {
   open: boolean;
@@ -15,6 +35,10 @@ interface Props {
   busy?: boolean;
   /** Why the confirmed action failed, shown inline so it is not lost behind the modal. */
   error?: string;
+  /** Where focus lands on close when the opener is gone, for example a button in a sheet that closed. */
+  returnFocusTo?: () => HTMLElement | null;
+  /** A third way out, above the last row. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -34,6 +58,8 @@ export default function ConfirmDialog({
   onConfirm,
   busy = false,
   error,
+  returnFocusTo,
+  children,
 }: Props) {
   // A password prompt raised by the confirmed action replaces this dialog. Once it has,
   // stay hidden until the caller closes this one or the request ends, so it does not flash
@@ -50,6 +76,7 @@ export default function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
+      returnFocusTo={returnFocusTo}
       footer={
         <YesNo
           no={{ label: cancelLabel, disabled: busy, onClick: () => onOpenChange(false) }}
@@ -58,6 +85,7 @@ export default function ConfirmDialog({
         />
       }
     >
+      {children}
       {error && (
         <p role="alert" className="text-sm text-[var(--color-text-danger)] field-error-enter">
           {error}

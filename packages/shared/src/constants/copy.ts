@@ -69,9 +69,12 @@ export const COPY = {
   auth: {
     signIn: 'Sign in', signingIn: 'Signing in…', createAccount: 'Create account',
     creatingAccount: 'Creating account…', signOut: 'Sign out',
-    /** `unsent` counts queued and failed changes: sign-out deletes both. */
-    signOutConfirm: (unsent: number): string =>
-      `Are you sure you want to sign out?${unsent ? ` ${unsent} unsent ${unsent === 1 ? 'change' : 'changes'} will be lost.` : ''}`,
+    /** `unsent` counts queued and failed changes: sign-out deletes both. `timer`: a check-in timer runs in one of their crews, or nobody could tell. */
+    signOutConfirm: (unsent: number, timer: boolean | 'unknown' = false): string =>
+      `Are you sure you want to sign out?${unsent ? ` ${unsent} unsent ${unsent === 1 ? 'change' : 'changes'} will be lost.` : ''}${
+        timer === 'unknown' ? " We couldn't check if a check-in timer is running. If one is, it" : timer ? ' Your check-in timer' : ''
+      }${timer ? " keeps running after you sign out. If you don't check in on time, your crew gets an SOS." : ''}`,
+    signOutEndTimer: 'End timer and sign out',
     signInRequired: 'Sign in required',
   },
   crewPickAdded: {

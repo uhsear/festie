@@ -56,6 +56,7 @@ import CrewTabBar, { type CrewTabKey } from '../../components/CrewTabBar';
 import { festivalForCrew } from '../../lib/crewFestival';
 import { usePaneWidth } from '../../lib/columns';
 import { nextJoinSelect } from '../../lib/crewJoinSelect';
+import { hasMoneyPlan } from '../../lib/moneyPlan';
 import InviteQRSheet from '../../components/InviteQRSheet';
 import FreshnessChip from '../../components/FreshnessChip';
 import { LowPowerIndicator } from '../../components/LowPowerControls';
@@ -119,8 +120,10 @@ function CrewScreen() {
   const expenseBalances = useCrewStore((s) => s.expenseBalances);
   const expenseCurrency = useCrewStore((s) => s.expenseCurrency);
   const crewLoading = useCrewStore((s) => s.crewLoading);
+  const moneyPlan = useCrewStore((s) => hasMoneyPlan(s.sectionStatus.expenses, s.expenseBalances));
   const error = useCrewStore((s) => s.error);
-  const loadError = useCrewStore((s) => s.loadError);
+  // Null while `error` is an action's: that one can have the same words as a failed crew load.
+  const loadError = useCrewStore((s) => (s.errorFromAction ? null : s.loadError));
   const refreshCrews = useCrewStore((s) => s.refreshCrews);
   const selectCrew = useCrewStore((s) => s.selectCrew);
   const updateCrew = useCrewStore((s) => s.updateCrew);
@@ -712,8 +715,9 @@ function CrewScreen() {
 
   // Quiet stale row, or the freshness chip while it has something to say. Each tab renders it as the
   // first item of its scroll body, so the sub tabs do not move when a refresh lands.
+  // Money without a plan has nothing saved to call old, and shows its own error.
   const staleNote =
-    (error && error === loadError) || (stale && !actionError) || sectionLoadError ? (
+    crewTab === 'money' && !moneyPlan ? null : (error && error === loadError) || (stale && !actionError) || sectionLoadError ? (
       <StaleRow
         show
         style={styles.staleRow}
@@ -726,6 +730,11 @@ function CrewScreen() {
     ) : (
       <FreshnessChip surface="crew" onlyWhenNotable frozen={readOnly} />
     );
+  const reloadMoney = () => {
+    // The stale row is not on that page, so its retry goes along.
+    if (stale) retry();
+    reloadCrewSections();
+  };
 
   // Shared pull-to-refresh control (only one tab renders at a time).
   const crewRefreshControl = <PullRefreshControl onRefresh={handleRefresh} />;
@@ -930,8 +939,8 @@ function CrewScreen() {
             crew={crew}
             crewRefreshControl={crewRefreshControl}
             staleNote={staleNote}
-            hasUnsettledBalance={unsettled}
             members={members}
+            onReload={reloadMoney}
             sectionPlaces={sectionPlaces}
             tabBodyStyle={styles.flex1}
             tabScrollStyle={tabScrollStyle}

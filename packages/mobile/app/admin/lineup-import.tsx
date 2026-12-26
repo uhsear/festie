@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, FlatList, Alert, AccessibilityInfo, BackHandler } from 'react-native';
-import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
@@ -60,7 +60,7 @@ import AppSwitch from '../../components/AppSwitch';
 import SectionLabel from '../../components/SectionLabel';
 import EmptyState from '../../components/EmptyState';
 import Button from '../../components/Button';
-import { ConfirmDialog, LabeledTextInput, ModalSelect, useNoticeScroll, type SelectOption } from '../../components/admin';
+import { ConfirmDialog, LabeledTextInput, ModalSelect, useLeaveGuard, useNoticeScroll, type SelectOption } from '../../components/admin';
 import AnnounceDaysPanel from '../../components/admin/AnnounceDaysPanel';
 import SetTimeAlertsPanel from '../../components/admin/SetTimeAlertsPanel';
 import { makeStyles, typeStyle, useTokens } from '../../hooks/useTokens';
@@ -127,14 +127,6 @@ const STEP_NUMBER: Record<Step, number> = { source: 1, map: 2, preview: 3, resul
 const STEP_NAME: Record<Step, string> = { source: 'paste your data', map: 'match columns', preview: 'preview', result: 'result' };
 const MISSING_INLINE = 5;
 
-interface LeaveGuardNavigation {
-  addListener: (
-    type: 'beforeRemove',
-    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
-  ) => () => void;
-  dispatch: (action: never) => void;
-}
-
 export default function LineupImportScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -191,7 +183,6 @@ export default function LineupImportScreen() {
   const [historyState, setHistoryState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [showAllMissing, setShowAllMissing] = useState(false);
   const [showAllHistory, setShowAllHistory] = useState(false);
-  const [discardVisible, setDiscardVisible] = useState(false);
   const [undoTarget, setUndoTarget] = useState<LineupImportHistoryItem | null>(null);
   const [announceVisible, setAnnounceVisible] = useState(false);
   // Bumped after an import or an undo so the two panels reload their counts.
@@ -267,35 +258,10 @@ export default function LineupImportScreen() {
   }, [allowed, orgLoaded, loadSide]);
 
   // Leaving mid-import drops the pasted text, the mapping and the preview, so ask first. Android Back steps
-  // back through the screen's own steps before it leaves; the header back reaches beforeRemove. The iOS swipe
-  // is off meanwhile (gestureEnabled below), because the system takes the screen away before the question.
-  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
-  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
-  const allowLeave = useRef(false);
-  const blockedAction = useRef<unknown>(null);
-  const hasWork = step !== 'result' && importText.trim().length > 0;
-  const hasWorkRef = useRef(false);
-  useEffect(() => {
-    hasWorkRef.current = hasWork;
-  }, [hasWork]);
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (e) => {
-        if (allowLeave.current || !hasWorkRef.current) return;
-        e.preventDefault();
-        blockedAction.current = e.data.action;
-        setDiscardVisible(true);
-      }),
-    [navigation],
-  );
-  const discardAndLeave = useCallback(() => {
-    setDiscardVisible(false);
-    allowLeave.current = true;
-    const action = blockedAction.current;
-    blockedAction.current = null;
-    if (action) navigation.dispatch(action as never);
-    else goBack();
-  }, [navigation, goBack]);
+  // back through the screen's own steps before it leaves. Not while "No access" shows: the question is not drawn there.
+  const hasWork = step === 'map' || step === 'preview' || (step === 'source' && importText.trim().length > 0);
+  const noAccess = manage && (forbidden || (orgLoaded && !org && !isAdmin));
+  const leaveGuard = useLeaveGuard(hasWork && allowed && !noAccess);
   useFocusEffect(
     useCallback(() => {
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -610,7 +576,7 @@ export default function LineupImportScreen() {
   }, [table, hasHeader]);
 
   // The server refused the festival, or the member has no organization: plain "No access", as festival-edit shows it.
-  if (manage && (forbidden || (orgLoaded && !org && !isAdmin))) {
+  if (noAccess) {
     return (
       <View style={styles.screen}>
         <EmptyState
@@ -1232,17 +1198,14 @@ export default function LineupImportScreen() {
       />
 
       <ConfirmDialog
-        visible={discardVisible}
+        visible={leaveGuard.asking}
         title={LEAVE_COPY.title}
         message={LEAVE_COPY.body({ name: festivalName })}
         cancelLabel={LEAVE_COPY.stay}
         confirmLabel={LEAVE_COPY.discard}
         destructive
-        onConfirm={discardAndLeave}
-        onCancel={() => {
-          blockedAction.current = null;
-          setDiscardVisible(false);
-        }}
+        onConfirm={() => leaveGuard.discard(goBack)}
+        onCancel={leaveGuard.stay}
       />
 
       <Stack.Screen options={{ headerShown: true, title: festivalName ? `Import: ${festivalName}` : 'Import lineup', gestureEnabled: !hasWork }} />

@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import IconButton from './IconButton';
 import { surfaceSteps, surfaceTitle } from './surface';
 import { surfaceSheet } from './surfaceSheet';
+import { leaveToDialogOnTop } from '../../lib/dialogOnTop';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { cn } from '../../lib/utils';
 import { useBackCloses } from '../../hooks/useBackCloses';
@@ -52,7 +53,7 @@ function SheetBody({
   const returnFocus = useReturnFocus(returnFocusTo ?? mainRegion);
   const isLg = useMediaQuery('(min-width: 1024px)');
   useBackCloses(open);
-  const { contentRef, overlayRef, forceMount } = useSheetDrag({
+  const { sheet: card, contentRef, overlayRef, forceMount } = useSheetDrag({
     open,
     enabled: !isLg,
     onDismiss: () => onOpenChange(false),
@@ -86,6 +87,7 @@ function SheetBody({
           }}
           onCloseAutoFocus={returnFocus.onCloseAutoFocus}
           onPointerDownOutside={keepOpenForToast}
+          onEscapeKeyDown={(e) => leaveToDialogOnTop(e, card)}
           // A non-modal sheet stays open while the page behind it is in use.
           onInteractOutside={modal ? undefined : (e) => e.preventDefault()}
           className={cn(
@@ -104,9 +106,6 @@ function SheetBody({
               {icon}
               <div className="min-w-0">
                 <RadixDialog.Title className={`break-words ${surfaceTitle}`}>{title}</RadixDialog.Title>
-                {description && (
-                  <RadixDialog.Description className="mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
-                )}
               </div>
             </div>
             <IconButton
@@ -120,6 +119,10 @@ function SheetBody({
             data-sheet-body
             className="flex min-h-0 flex-col space-y-4 overflow-y-auto overscroll-contain pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]"
           >
+            {/* It scrolls: in the fixed header, a long title at large text left the body no room. */}
+            {description && (
+              <RadixDialog.Description className="-mt-1 break-words text-sm text-text-secondary">{description}</RadixDialog.Description>
+            )}
             {children}
           </div>
           {footer && (

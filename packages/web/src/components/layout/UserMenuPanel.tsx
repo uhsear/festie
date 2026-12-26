@@ -37,6 +37,8 @@ export default function UserMenuPanel({ open, ariaLabel, onClose, children }: Us
       <div
         className={cn(
           surfaceMenu,
+          // Pixel spacing on a phone, as in its rows: with a large browser font the room goes to the words.
+          'max-sm:[--spacing:4px]',
           'user-menu-panel menu-pop z-[var(--z-modal)] p-5 outline-none origin-bottom pb-[max(1.25rem,env(safe-area-inset-bottom))]',
           'sm:top-[calc(env(safe-area-inset-top)+68px)] sm:right-[max(1rem,env(safe-area-inset-right))] sm:origin-top-right lg:top-20 lg:right-6',
         )}

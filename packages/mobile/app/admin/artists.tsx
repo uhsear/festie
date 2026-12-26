@@ -4,13 +4,17 @@ import AppPressable from '../../components/AppPressable';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  artistChangedText,
   artistDraftChanges,
+  artistDraftClash,
   artistDraftHasChanges,
   artistDraftOn,
+  askedArtistDraft,
   artistTitle,
   changeEverywhereText,
   changedArtistFrom,
   dropArtistDraft,
+  fieldsToAsk,
   hasArtistEdits,
   keepNewerArtists,
   listDuplicateArtists,
@@ -19,11 +23,11 @@ import {
   replaceArtistRow,
   searchArtists,
   settleArtistDraft,
+  typeInArtistDraft,
   updateArtist,
   verifyArtist,
 } from '@festie/shared/services';
-import type { AdminArtistRow, ArtistDraft, HeldArtistDraft } from '@festie/shared/services';
-import { MANAGE_ARTISTS_COPY } from '@festie/shared/constants/manageArtistsCopy';
+import type { AdminArtist, AdminArtistRow, ArtistDraft, ArtistTextField, HeldArtistDraft } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import { isSafeExternalUrl, platformLabel } from '@festie/shared/utils';
 import NoticeBanner from '../../components/admin/NoticeBanner';
@@ -131,14 +135,22 @@ export default function AdminArtistsScreen() {
   );
   const linked = artists.filter((a) => a.linkCount > 0).length;
   const confirming = artists.find((a) => a.id === confirmId) ?? null;
-  const { leaveDialog } = useUnsavedGuard(hasArtistEdits(drafts, artists));
+  const { leaveDialog } = useUnsavedGuard(hasArtistEdits(drafts, artists) && isAdmin);
 
   const draftOf = (artist: AdminArtistRow) => artistDraftOn(artist, drafts[artist.id]);
   const patchDraft = (artist: AdminArtistRow, patch: Partial<ArtistDraft>) =>
-    setDrafts((d) => ({ ...d, [artist.id]: { ...artistDraftOn(artist, d[artist.id]), ...patch, base: artist } }));
+    setDrafts((d) => ({ ...d, [artist.id]: typeInArtistDraft(artist, d[artist.id], patch) }));
+
+  /** Says what somebody else changed, once: the next save sends the typed text over it. */
+  const askAgain = (artist: AdminArtist, clash: ArtistTextField[]) => {
+    setDrafts((d) => askedArtistDraft(d, artist, clash));
+    setNotice({ text: artistChangedText(artist, clash), error: true });
+  };
 
   const save = async (artist: AdminArtistRow) => {
     const sent = draftOf(artist);
+    const clash = fieldsToAsk(artist, drafts[artist.id]);
+    if (clash.length > 0) return askAgain(artist, clash);
     setAsked((s) => new Set(s).add(artist.id));
     setBusy(`save:${artist.id}`);
     setNotice(null);
@@ -157,7 +169,7 @@ export default function AdminArtistsScreen() {
       if (current) {
         // The new version comes in under what was typed (artistDraftOn), so the edit is not lost.
         setArtists((list) => replaceArtistRow(list, current));
-        setNotice({ text: MANAGE_ARTISTS_COPY.changedByOther, error: true });
+        askAgain(current, artistDraftClash(sent, artist, current));
       } else {
         setNotice({ text: mapErrorToUserMessage(err, "Couldn't save. Try again."), error: true });
       }

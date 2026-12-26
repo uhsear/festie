@@ -25,7 +25,7 @@ import DataExportSection from '../components/account/DataExportSection';
 import DangerZone from '../components/account/DangerZone';
 import LowPowerToggle from '../components/features/LowPowerToggle';
 import OfflineReadinessCard from '../components/features/OfflineReadinessCard';
-import ConfirmDialog from '../components/ui/ConfirmDialog';
+import SignOutDialog from '../components/layout/SignOutDialog';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { unregisterPushOnSignOut } from '../hooks/usePushNotifications';
 
@@ -75,11 +75,12 @@ function AccountPageInner() {
   const isAdmin = useAuthStore((s) => s.isAdmin);
   const logout = useAuthStore((s) => s.logout);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  // True from the tap until the question shows: it first looks for a check-in timer.
+  const [asking, setAsking] = useState(false);
   // A rail jump mounts every section first: the ones above the target would otherwise mount during the scroll and push it away.
   const [mountAll, setMountAll] = useState(false);
   const offlineMode = useUIStore((s) => s.offlineMode);
   const festival = useFestivalStore((s) => s.currentFestival);
-  const unsent = useUIStore((s) => s.pendingSync + s.failedSync.length);
 
   useEffect(() => {
     // Keep the hash so /delete-account's link lands on the danger zone after sign-in.
@@ -194,21 +195,20 @@ function AccountPageInner() {
       <>
         <button
           type="button"
-          onClick={() => setConfirmSignOut(true)}
+          onClick={() => {
+            if (confirmSignOut) return;
+            setConfirmSignOut(true);
+            setAsking(true);
+          }}
+          aria-disabled={asking || undefined}
+          aria-busy={asking || undefined}
           className="flex w-full items-center gap-3 border-b border-border-light py-3 min-h-11 text-sm font-semibold text-text-danger hover:bg-surface-hover"
         >
           <LogOut className="w-5 h-5 shrink-0" aria-hidden="true" />
           {COPY.auth.signOut}
+          {asking && <span className="ml-auto shrink-0 font-normal text-text-secondary">Working…</span>}
         </button>
-        <ConfirmDialog
-          open={confirmSignOut}
-          onOpenChange={setConfirmSignOut}
-          title={COPY.auth.signOut}
-          description={COPY.auth.signOutConfirm(unsent)}
-          confirmLabel={COPY.auth.signOut}
-          destructive
-          onConfirm={handleSignOut}
-        />
+        <SignOutDialog open={confirmSignOut} onOpenChange={setConfirmSignOut} onSignOut={handleSignOut} onReady={() => setAsking(false)} />
       </>
     ),
     danger: <DangerZone />,

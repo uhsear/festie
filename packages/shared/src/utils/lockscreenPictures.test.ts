@@ -6,8 +6,9 @@ import { onePoster } from './dayPoster';
 import { artistDisplayName } from './format';
 import { EDC_SETS, EDC_STAGES } from './lockscreen.fixture';
 import type { LockscreenInput, LockscreenPictures } from './lockscreen';
-import { buildLockscreenPictures, contrastRatio, fitBlockText, lockscreenHasSets, wordWidthU } from './lockscreenModel';
+import { buildLockscreenPictures, contrastRatio, fitBlockText, lockscreenHasSets, lockscreenSizeFromScreen, wordWidthU } from './lockscreenModel';
 import { posterFaults } from './posterChecks.fixture';
+import { widthOf } from './posterType';
 import { buildScheduleImageModel } from './scheduleImage';
 
 const stages: Stage[] = EDC_STAGES.map(([id, name, color]) => ({ id, name, color, festivalId: 'f', createdAt: '', updatedAt: '' }));
@@ -53,6 +54,28 @@ describe('lock screen, picks', () => {
       }
     }
     expect(build({ picks, tallClock: true })).toEqual(build({ picks, clock: 'big' }));
+  });
+  it('fits a 16:9 phone: every pick, the Festie name and the "Saved" line are on the picture', () => {
+    const size = lockscreenSizeFromScreen(375, 667, 2);
+    expect(size).toEqual({ width: 750, height: 1334 });
+    const bottom = (size.height / size.width) * 100;
+    for (const n of [1, 9, 12]) for (const clock of ['normal', 'big', 'widgets'] as const) {
+      const m = build({ ...size, picks: spread(n), clock });
+      expect([...ids(m)].sort()).toEqual(Object.keys(spread(n)).sort());
+      for (const { poster } of m.pages) {
+        expect(posterFaults(poster, 3.15), `${n} picks, ${clock}`).toEqual([]);
+        expect(poster.texts.find((t) => t.t.startsWith('Saved'))!.base).toBeLessThan(bottom);
+        expect(poster.logo.y + poster.logo.height).toBeLessThan(bottom);
+      }
+    }
+    for (const clock of ['normal', 'big', 'widgets'] as const) {
+      const m = build({ ...size, mode: 'full', clock });
+      expect([...new Set(ids(m))].sort()).toEqual(ofDay(0).map((s) => s.id).sort());
+      for (const { poster, grid } of m.pages) {
+        expect(posterFaults(poster, 3.15), `full, ${clock}`).toEqual([]);
+        expect(grid!.hours.at(-1)!.y, clock).toBeLessThan(poster.logo.y);
+      }
+    }
   });
   it('keeps only the chosen ratings, and says "Must-sees" for Must alone', () => {
     const picks = spread(9);
@@ -240,6 +263,30 @@ describe('lock screen, grids', () => {
       }
     }
     expect(m.pages.some((p) => p.grid!.notes.length > 0)).toBe(true);
+  });
+  /** A day with one set per stage, one after the other. */
+  const manyStages = (names: string[], artist: string) => ({
+    mode: 'full' as const,
+    stages: names.map((name, i): Stage => ({ ...stages[0]!, id: `st${i}`, name })),
+    sets: names.map((_, i) => make(`m${i}`, `${13 + i}:00`, `${14 + i}:00`, { stageId: `st${i}`, artist })),
+  });
+  const EIGHT = ['Mainstage', 'Kinetic', 'Circuit', 'Forest', 'The Amphitheatre', 'Cosmic', 'Stereo', '森の舞台'];
+  it('fits Chinese, Japanese and emoji names, whose signs are wider than a Latin letter', () => {
+    for (const n of [5, 8]) for (const artist of ['王力宏 演唱會 特別版 現場', '夜の本気ダンスパーティー東京', '🔥🎧🎶🎉 Live']) {
+      const { blocks } = build(manyStages(EIGHT.slice(0, n), artist)).pages[0]!.grid!;
+      expect(blocks).toHaveLength(n);
+      for (const b of blocks) for (const line of b.artistLines) {
+        expect(widthOf(line, b.artistSizeU, 'must'), `${n} stages, ${line}`).toBeLessThanOrEqual(b.textWidth);
+      }
+    }
+  });
+  it('shrinks a stage name to its column and cuts no letter; a name with room keeps the label size', () => {
+    const { columns, labelSizeU } = build(manyStages(EIGHT, 'Nala')).pages[0]!.grid!;
+    expect(columns.map((c) => c.short)).toEqual(EIGHT.map((name) => name.replace('The ', '')));
+    // 2.3u is the dot and its gap in both apps.
+    for (const c of columns) expect(2.3 + widthOf(c.short, c.sizeU, 'strong'), c.short).toBeLessThanOrEqual(c.width + 1e-6);
+    expect(columns.find((c) => c.short === 'Kinetic')!.sizeU).toBeLessThan(labelSizeU);
+    for (const c of build(manyStages(['North', 'South'], 'Nala')).pages[0]!.grid!.columns) expect(c.sizeU).toBe(labelSizeU);
   });
   it('shows the key to the marks only when a set on the image is picked', () => {
     expect(build({ mode: 'full' }).pages[0]!.grid!.showLegend).toBe(false);

@@ -10,7 +10,7 @@ export interface HomeAction {
   a11y: string;
 }
 
-const CREW: HomeAction = { key: 'crew', kind: 'link', label: 'Start or join a crew', a11y: 'Start or join a crew' };
+const CREW: HomeAction = { key: 'crew', kind: 'link', label: 'Create or join a crew', a11y: 'Create or join a crew' };
 
 /** The next useful steps for the schedule band. Empty when there is nothing to do. */
 export function getHomeActions(input: {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ACCOUNT_COPY } from '@festie/shared/constants';
 import { useInstallPrompt } from '../../hooks/useInstallPrompt';
-import { isIOSSafari, isStandalone } from '../../hooks/useIOSInstall';
+import { isIOSSafari, isStandalone } from '../../lib/iosInstall';
 import { createLazyMount } from '../../lib/lazyMount';
 import Button from '../ui/Button';
 
