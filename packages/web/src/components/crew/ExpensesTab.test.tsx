@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { api, useAuthStore } from '@festie/shared';
 import { dismissFailed } from '@festie/shared/services';
@@ -70,7 +70,7 @@ function setup(readOnly = false) {
 describe('ExpensesTab', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    useCrewStore.setState({ activeCrew: { id: 'crew-1', owner: 'sam' }, remindedOn: {} } as never);
+    useCrewStore.setState({ activeCrew: { id: 'crew-1', name: 'Night Owls', owner: 'sam' }, remindedOn: {} } as never);
   });
 
   it('shows the currency label and no filter tabs with no expenses', async () => {
@@ -80,17 +80,39 @@ describe('ExpensesTab', () => {
     expect(screen.queryByRole('tablist', { name: 'Filter expenses' })).not.toBeInTheDocument();
   });
 
-  it('prints the currency as a caption beside the primary Add expense button, not as a bordered box', async () => {
+  it('leads with the answer and its Add expense button, and prints the currency as a plain row after the list', async () => {
     mockApi([], { currency: 'USD', balances: [], settlements: [] });
-    setup();
+    const { container } = setup();
     const caption = await screen.findByText('Amounts in USD');
-    expect(caption.tagName).toBe('P');
     expect(caption.className).not.toMatch(/\b(border|bg-bg-card|rounded)/);
+    // Every crew counts in US dollars, so there is nothing to pick.
+    expect(caption.closest('[data-row]')!.querySelector('button')).toBeNull();
     const add = screen.getByRole('button', { name: 'Add expense' });
-    expect(add.parentElement).toBe(caption.parentElement);
-    // StaleNote keeps an always-mounted live region first in the tab; the action row leads everything visible.
-    const visible = [...add.parentElement!.parentElement!.children].filter((el) => el.getAttribute('role') !== 'status');
-    expect(visible[0]).toBe(add.parentElement);
+    const lead = screen.getByRole('heading', { name: 'All settled up' }).closest('section')!;
+    expect(lead).toContainElement(add);
+    // StaleNote keeps an always-mounted live region first in the tab; the lead is first of everything visible.
+    const visible = [...container.querySelector('.page-panes')!.children[0]!.children].filter((el) => el.getAttribute('role') !== 'status');
+    expect(visible[0]).toBe(lead);
+    expect(document.getElementById('expenses-list-panel')!.compareDocumentPosition(caption) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('lets the owner of a crew in an old currency move it to US dollars', async () => {
+    useCrewStore.setState({ activeCrew: { id: 'crew-1', name: 'Night Owls', owner: 'me' } } as never);
+    const setExpenseCurrency = vi.fn().mockResolvedValue('sent');
+    useCrewStore.setState({ setExpenseCurrency } as never);
+    mockApi([], { currency: 'EUR', balances: [], settlements: [] });
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Change currency, EUR now' }));
+    expect(screen.getByRole('dialog', { name: 'Currency' })).toHaveAccessibleDescription('A label only. Amounts do not change.');
+    await userEvent.click(screen.getByRole('button', { name: /^US Dollar/ }));
+    expect(setExpenseCurrency).toHaveBeenCalledWith('crew-1', 'USD');
+  });
+
+  it('shows the old currency to a member who is not the owner, without a way to change it', async () => {
+    mockApi([], { currency: 'EUR', balances: [], settlements: [] });
+    setup();
+    expect(await screen.findByText('Amounts in EUR')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Change currency/ })).not.toBeInTheDocument();
   });
 
   it('hides add, edit and remove on an archived festival and says why', async () => {
@@ -116,7 +138,7 @@ describe('ExpensesTab', () => {
     expect(screen.queryAllByText('Add a shared cost and Festie works out who owes what.')).toHaveLength(ended ? 0 : 1);
   });
 
-  it('splits the Actual, Planned and All filter into three equal columns', async () => {
+  it('splits the Spent, Planned and All filter into three equal columns', async () => {
     mockApi([expense({})]);
     setup();
     expect(await screen.findByRole('tablist', { name: 'Filter expenses' })).toHaveClass('grid', 'grid-cols-3');
@@ -129,8 +151,148 @@ describe('ExpensesTab', () => {
     expect(filter.nextElementSibling).toBe(document.getElementById('expenses-list-panel'));
     const panes = container.querySelector('.page-panes')!.children;
     expect(panes).toHaveLength(2);
-    expect(panes[0]).toContainElement(screen.getByRole('button', { name: 'Add expense' }));
+    // I owe money, so paying leads the first pane and adding stands with the expenses.
+    expect(panes[0]).toContainElement(screen.getByRole('button', { name: "I've paid Sam" }));
+    expect(panes[1]).toContainElement(screen.getByRole('button', { name: 'Add expense' }));
     expect(panes[1]).toContainElement(filter);
+  });
+
+  describe('the lead', () => {
+    const owe = (toUserId: string, toName: string, amountCents: number, payeeHandles: Record<string, string> = {}) => ({
+      ...plan.settlements[0],
+      toUserId,
+      toName,
+      amountCents,
+      amount: amountCents / 100,
+      payeeHandles,
+    });
+    const owing = (...settlements: ReturnType<typeof owe>[]) => ({
+      ...plan,
+      balances: [
+        { userId: 'me', username: 'me', balance: -settlements.reduce((sum, s) => sum + s.amount, 0) },
+        ...settlements.map((s) => ({ userId: s.toUserId, username: s.toName, balance: s.amount })),
+      ],
+      settlements,
+    });
+    const leadOf = async (title: string) => within((await screen.findByRole('heading', { level: 2, name: title })).closest('section')!);
+
+    beforeEach(() => {
+      useCrewStore.setState({ unsentPayments: [] } as never);
+      useUIStore.setState({ pendingSync: 0, failedSync: [] });
+    });
+
+    it('pays one person with their first pay link, and gives the others and "I\'ve paid" a quieter button', async () => {
+      mockApi([expense({})], owing(owe('sam', 'Sam', 2000, { venmo: 'sam-pays', cashapp: 'sampays' })));
+      setup();
+      const lead = await leadOf('You owe Sam');
+      const [first, second] = lead.getAllByRole('link');
+      expect(first).toHaveAccessibleName('Pay with Venmo: Sam (opens in a new tab)');
+      expect(first).toHaveAttribute('href', expect.stringMatching(/^https:\/\/(\w+\.)?venmo\.com\/.*20\.00/));
+      expect(first).toHaveClass('bg-accent-aqua');
+      expect(second).toHaveAccessibleName('Pay with Cash App: Sam (opens in a new tab)');
+      for (const quieter of [second, lead.getByRole('button', { name: "I've paid Sam" })]) expect(quieter).not.toHaveClass('bg-accent-aqua');
+      // The row of that person has no second set of buttons.
+      await userEvent.click(screen.getByRole('tab', { name: 'Fewest payments' }));
+      expect(screen.getAllByRole('link')).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: /I've paid/ })).toHaveLength(1);
+    });
+
+    it('makes "I\'ve paid" the filled button when that person has no pay name', async () => {
+      mockApi([expense({})]);
+      setup();
+      const lead = await leadOf('You owe Sam');
+      expect(lead.getByRole('button', { name: "I've paid Sam" })).toHaveClass('bg-accent-aqua');
+      expect(lead.getByText('They have not added a payment name. Pay them directly, then tell Festie.')).toBeInTheDocument();
+      expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    });
+
+    it('shows the sum without a button when I owe several people, and each row has its own', async () => {
+      mockApi([expense({})], owing(owe('sam', 'Sam', 2000, { venmo: 'sam-pays' }), owe('kai', 'Kai', 1250)));
+      setup();
+      const lead = await leadOf('You owe');
+      expect(lead.getByText('$32.50')).toBeInTheDocument();
+      expect(lead.queryAllByRole('button')).toEqual([]);
+      expect(lead.queryAllByRole('link')).toEqual([]);
+      const rows = screen.getAllByText(/^You owe (Sam|Kai) \$/).map((el) => within(el.closest('li')!));
+      expect(rows).toHaveLength(2);
+      expect(rows[0]!.getByRole('link', { name: /^Pay with Venmo/ })).toBeInTheDocument();
+      expect(rows[0]!.getByRole('button', { name: "I've paid Sam" })).toBeEnabled();
+      expect(rows[1]!.getByRole('button', { name: "I've paid Kai" })).toBeEnabled();
+      expect(document.querySelectorAll('.bg-accent-aqua.min-h-11')).toHaveLength(0);
+    });
+
+    it('has no button while my payment waits, and says whether it left this device', async () => {
+      const payment = expense({ id: 'pay-1', paid_by: 'me', amount: 20, split_with: ['sam'], category: 'settlement' });
+      mockApi([payment], { ...plan, balances: [{ userId: 'sam', username: 'Sam', balance: 0 }], settlements: [] });
+      const { unmount } = setup();
+      let lead = await leadOf('You owe Sam');
+      expect(lead.getByText('$20.00')).toBeInTheDocument();
+      expect(lead.getByText('You said you paid. They still have to confirm it.')).toBeInTheDocument();
+      expect(lead.queryAllByRole('button')).toEqual([]);
+      unmount();
+
+      useCrewStore.setState({ unsentPayments: [{ ...payment, id: 'q1', created_at: '2999-01-01T00:00:00Z', _optimistic: true }] } as never);
+      useUIStore.setState({ pendingSync: 1 });
+      mockApi([expense({})]);
+      setup();
+      lead = await leadOf('You owe sam');
+      expect(lead.getByText('Goes out when you have a signal')).toBeInTheDocument();
+      expect(lead.queryByText(/You said you paid/)).not.toBeInTheDocument();
+      expect(lead.queryAllByRole('button')).toEqual([]);
+    });
+
+    it('counts a waiting payment once when the list holds the sent one already', async () => {
+      const payment = expense({ id: 'pay-2', paid_by: 'me', amount: 20, split_with: ['sam'], category: 'settlement' });
+      rememberKey('pay-2', 'q2');
+      useCrewStore.setState({ unsentPayments: [{ ...payment, id: 'q2', created_at: '2999-01-01T00:00:00Z', _optimistic: true }] } as never);
+      useUIStore.setState({ pendingSync: 1 });
+      mockApi([payment], { ...plan, balances: [{ userId: 'sam', username: 'Sam', balance: 0 }], settlements: [] });
+      setup();
+      const lead = await leadOf('You owe Sam');
+      expect(lead.getByText('$20.00')).toBeInTheDocument();
+      expect(useCrewStore.getState().unsentPayments).toHaveLength(1);
+    });
+
+    it('draws no amount in a colour that says good or bad', async () => {
+      mockApi(
+        [expense({}), expense({ id: 'p1', paid_by: 'sam', amount: 5, split_with: ['me'], category: 'settlement' })],
+        owing(owe('sam', 'Sam', 2000), owe('kai', 'Kai', 1250)),
+      );
+      setup();
+      await leadOf('You owe');
+      const amounts = () => [...document.querySelectorAll<HTMLElement>('main *, body *')].filter((el) => /^\$[\d.,]+$/.test(el.textContent ?? ''));
+      for (const tab of ['Fewest payments', "Everyone's balance"]) {
+        await userEvent.click(screen.getByRole('tab', { name: tab }));
+        expect(amounts().length).toBeGreaterThan(4);
+        for (const el of amounts()) expect(el.className).not.toMatch(/aqua|coral|danger|red|green/);
+      }
+    });
+
+    it('shows no button at all in a finished festival', async () => {
+      mockApi(
+        [expense({}), expense({ id: 'p1', paid_by: 'sam', amount: 5, split_with: ['me'], category: 'settlement' })],
+        owing(owe('sam', 'Sam', 2000, { venmo: 'sam-pays' })),
+      );
+      setup(true);
+      await leadOf('You owe Sam');
+      for (const tab of ['Fewest payments', "Everyone's balance"]) {
+        await userEvent.click(screen.getByRole('tab', { name: tab }));
+        expect(screen.queryAllByRole('button')).toEqual([]);
+        expect(screen.queryAllByRole('link')).toEqual([]);
+      }
+      // The row has no sheet to open, so it says all of it.
+      expect(screen.getByText('Sam paid, split 2 ways')).toBeInTheDocument();
+    });
+
+    it('asks me to confirm a payment that somebody says they sent', async () => {
+      const confirmPayment = vi.fn().mockResolvedValue('sent');
+      useCrewStore.setState({ confirmPayment } as never);
+      mockApi([expense({ id: 'p1', paid_by: 'sam', amount: 5, split_with: ['me'], category: 'settlement' })]);
+      setup();
+      expect(await screen.findByText('Sam says they paid you $5.00')).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: /^I got paid/ }));
+      expect(confirmPayment).toHaveBeenCalledWith('crew-1', 'p1', true);
+    });
   });
 
   it('shows an error state with Retry when the load fails and nothing is cached', async () => {
@@ -160,8 +322,8 @@ describe('ExpensesTab', () => {
   it('shows total spent and who I owe', async () => {
     mockApi([expense({})]);
     setup();
-    expect(await screen.findByRole('heading', { name: 'Total spent' })).toBeInTheDocument();
-    expect(await screen.findByText('You owe Sam $20.00')).toBeInTheDocument();
+    expect(await screen.findByText('Night Owls has spent $40.00 so far.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'You owe Sam' }).closest('section')).toHaveTextContent('$20.00');
     expect(screen.getByRole('button', { name: /paid Sam/ })).toBeInTheDocument();
   });
 
@@ -209,7 +371,7 @@ describe('ExpensesTab', () => {
       await settleOffline();
       expect(screen.getByText('You paid Sam $20.00')).toBeInTheDocument();
       expect(screen.getByText('Not sent yet')).toBeInTheDocument();
-      expect(screen.getByRole('heading', { name: 'Total spent' }).parentElement).toHaveTextContent('$40.00');
+      expect(screen.getByText('Night Owls has spent $40.00 so far.')).toBeInTheDocument();
       expect(paidButton()).toBeDisabled();
       expect(screen.getByText(/Your payment to Sam isn't sent yet/)).toBeInTheDocument();
     });
@@ -274,6 +436,7 @@ describe('ExpensesTab', () => {
     mockApi([expense({ paid_by: 'me', created_by: 'me', paid_by_name: 'Me' })]);
     const del = vi.spyOn(api, 'delete').mockResolvedValue({} as never);
     setup();
+    await userEvent.click(await screen.findByRole('button', { name: /^Groceries/ }));
     await userEvent.click(await screen.findByRole('button', { name: /^Remove expense/ }));
     expect(del).not.toHaveBeenCalled();
     await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
@@ -283,9 +446,12 @@ describe('ExpensesTab', () => {
   describe('focus after a confirmed removal', () => {
     const mine = (id: string, description: string, over: Record<string, unknown> = {}) =>
       expense({ id, description, paid_by: 'me', created_by: 'me', paid_by_name: 'Me', ...over });
-    const removeButton = (name: string) => screen.getByRole('button', { name: `Remove expense: ${name}` });
+    // Remove stands in the sheet that the row opens, so the focus comes back to the row.
+    const row = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}`) });
     const confirmRemoval = async (name: string) => {
-      (await screen.findByRole('button', { name: `Remove expense: ${name}` })).focus();
+      (await screen.findByRole('button', { name: new RegExp(`^${name}`) })).focus();
+      await userEvent.keyboard('{Enter}');
+      screen.getByRole('button', { name: `Remove expense: ${name}` }).focus();
       await userEvent.keyboard('{Enter}');
       await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     };
@@ -313,12 +479,12 @@ describe('ExpensesTab', () => {
       setup();
       await confirmRemoval('Gas');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(removeButton('Gas')).toBeInTheDocument();
-      expect(removeButton('Ice')).not.toHaveFocus();
+      expect(row('Gas')).toBeInTheDocument();
+      expect(row('Ice')).not.toHaveFocus();
 
       answerRefetch();
       await waitFor(() => expect(screen.queryByText('Gas')).not.toBeInTheDocument());
-      await waitFor(() => expect(removeButton('Ice')).toHaveFocus());
+      await waitFor(() => expect(row('Ice')).toHaveFocus());
     });
 
     it('moves to the previous row when a queued removal took the last one', async () => {
@@ -326,7 +492,7 @@ describe('ExpensesTab', () => {
       mockQueued();
       setup();
       await confirmRemoval('Ice');
-      await waitFor(() => expect(removeButton('Gas')).toHaveFocus());
+      await waitFor(() => expect(row('Gas')).toHaveFocus());
       expect(screen.queryByText('Ice')).not.toBeInTheDocument();
     });
 
@@ -355,11 +521,21 @@ describe('ExpensesTab', () => {
       setup();
       await confirmRemoval('Gas');
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      const filterTab = screen.getByRole('tab', { name: 'actual' });
+      const filterTab = screen.getByRole('tab', { name: 'Spent' });
       filterTab.focus();
       answerRefetch();
       await waitFor(() => expect(screen.queryByText('Gas')).not.toBeInTheDocument());
       expect(filterTab).toHaveFocus();
+    });
+
+    it('returns to the row on Cancel after the sheet with Remove has left', async () => {
+      mockApi([mine('e1', 'Gas')]);
+      setup();
+      await userEvent.click(await screen.findByRole('button', { name: /^Gas/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Remove expense: Gas' }));
+      await waitFor(() => expect(screen.queryByText('Remove expense: Gas')).not.toBeInTheDocument());
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await waitFor(() => expect(row('Gas')).toHaveFocus());
     });
 
     it('returns to the opener after a failed removal is cancelled', async () => {
@@ -370,7 +546,7 @@ describe('ExpensesTab', () => {
       await waitFor(() => expect(del).toHaveBeenCalled());
       await waitFor(() => expect(screen.getByRole('button', { name: 'Cancel' })).toBeEnabled());
       await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      await waitFor(() => expect(removeButton('Gas')).toHaveFocus());
+      await waitFor(() => expect(row('Gas')).toHaveFocus());
     });
   });
 
@@ -399,6 +575,7 @@ describe('ExpensesTab', () => {
     const put = vi.spyOn(api, 'put').mockResolvedValue({ id: 'e1' } as never);
     const client = createTestQueryClient();
     renderWithQueryClient(<ExpensesTab crewId="crew-1" members={members} currentUserId="me" />, client);
+    await userEvent.click(await screen.findByRole('button', { name: /^Groceries/ }));
     await userEvent.click(await screen.findByRole('button', { name: 'Edit expense: Groceries' }));
     act(() => {
       client.setQueryData(['expenses', 'crew-1'], [expense({ amount: '90.00' })]);
@@ -421,16 +598,75 @@ describe('ExpensesTab', () => {
     setup();
     await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
     await userEvent.type(screen.getByLabelText('Description'), 'Gas money');
-    const pencil = screen.getByRole('button', { name: 'Edit expense: Groceries' });
-    await userEvent.click(pencil);
-    expect(screen.getByRole('heading', { name: 'New expense', hidden: true })).not.toBeVisible();
+    // Each form is a sheet, so the add form closes before the row can be reached.
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const row = await screen.findByRole('button', { name: /^Groceries/ });
+    await userEvent.click(row);
+    await userEvent.click(screen.getByRole('button', { name: 'Edit expense: Groceries' }));
+    expect(screen.getByRole('heading', { name: 'Edit expense' })).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'New expense', hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
     const ids = [...document.querySelectorAll('[id]')].map((el) => el.id);
     expect(new Set(ids).size).toBe(ids.length);
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(row).toHaveFocus());
+    await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
     expect(screen.getByRole('heading', { name: 'New expense' })).toBeVisible();
     expect(screen.getByLabelText('Description')).toHaveValue('Gas money');
-    expect(pencil).toHaveFocus();
+  });
+
+  it('opens an empty add form after the last expense was sent', async () => {
+    mockApi([]);
+    vi.spyOn(api, 'post').mockResolvedValue({ id: 'e9' } as never);
+    setup();
+    await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+    await userEvent.type(screen.getByLabelText('Description'), 'Gas');
+    await userEvent.type(screen.getByLabelText(/^Amount/), '60');
+    await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    expect(screen.getByLabelText('Description')).toHaveValue('');
+    expect(screen.getByLabelText(/^Amount/)).toHaveValue(null);
+    expect(screen.getByLabelText(/^Amount/)).toHaveFocus();
+  });
+
+  describe('a change of crew', () => {
+    const tab = (crewId: string) => <ExpensesTab crewId={crewId} members={members} currentUserId="me" />;
+    const send = async () => {
+      await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+      await userEvent.type(screen.getByLabelText('Description'), 'Gas');
+      await userEvent.type(screen.getByLabelText(/^Amount/), '60');
+      await userEvent.click(screen.getByRole('button', { name: 'Add expense' }));
+    };
+
+    it('keeps an expense that failed in one crew out of the form of the next', async () => {
+      mockApi([], { currency: 'USD', balances: [], settlements: [] });
+      const post = vi.spyOn(api, 'post').mockRejectedValue(new Error('boom'));
+      const { rerender } = renderWithQueryClient(tab('crew-1'));
+      await send();
+      await waitFor(() => expect(post).toHaveBeenCalled());
+      await waitFor(() => expect(screen.getByLabelText('Description')).toHaveValue('Gas'));
+      await userEvent.click(screen.getByRole('button', { name: 'Close' }));
+      rerender(tab('crew-2'));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await userEvent.click(await screen.findByRole('button', { name: 'Add expense' }));
+      expect(screen.getByLabelText('Description')).toHaveValue('');
+      expect(screen.getByLabelText(/^Amount/)).toHaveValue(null);
+    });
+
+    it('writes a late answer into the list of the crew that it was sent for', async () => {
+      mockApi([], { currency: 'USD', balances: [], settlements: [] });
+      let answer!: (row: unknown) => void;
+      vi.spyOn(api, 'post').mockReturnValue(new Promise((resolve) => (answer = resolve)) as never);
+      const client = createTestQueryClient();
+      const { rerender } = renderWithQueryClient(tab('crew-1'), client);
+      await send();
+      rerender(tab('crew-2'));
+      await waitFor(() => expect(client.getQueryData(['expenses', 'crew-2'])).toEqual([]));
+      await act(async () => answer(expense({ id: 'e9', description: 'Gas' })));
+      const names = (crewId: string) => client.getQueryData<{ id: string }[]>(['expenses', crewId])!.map((e) => e.id);
+      expect([names('crew-1'), names('crew-2')]).toEqual([['e9'], []]);
+    });
   });
 
   it('filters the ledger between actual and planned and tracks aria-selected', async () => {
@@ -438,13 +674,13 @@ describe('ExpensesTab', () => {
     setup();
     const tablist = await screen.findByRole('tablist', { name: 'Filter expenses' });
     expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(3);
-    expect(screen.getByRole('tab', { name: 'actual' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Spent' })).toHaveAttribute('aria-selected', 'true');
     expect(await screen.findByText('Groceries')).toBeInTheDocument();
     expect(screen.queryByText('Tent budget')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('tab', { name: 'planned' }));
-    expect(screen.getByRole('tab', { name: 'planned' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'actual' })).toHaveAttribute('aria-selected', 'false');
+    await userEvent.click(screen.getByRole('tab', { name: 'Planned' }));
+    expect(screen.getByRole('tab', { name: 'Planned' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Spent' })).toHaveAttribute('aria-selected', 'false');
     expect(await screen.findByText('Tent budget')).toBeInTheDocument();
     expect(screen.queryByText('Groceries')).not.toBeInTheDocument();
   });
@@ -453,7 +689,12 @@ describe('ExpensesTab', () => {
     mockApi([expense({})]);
     setup();
     const everyone = await screen.findByRole('tab', { name: "Everyone's balance" });
-    expect(screen.getByRole('tab', { name: 'Fewest payments' })).toHaveAttribute('aria-selected', 'true');
+    // My one payment leads the page, so the list opens on the balances and nothing stands twice.
+    expect(everyone).toHaveAttribute('aria-selected', 'true');
+    const fewest = screen.getByRole('tab', { name: 'Fewest payments' });
+    await userEvent.click(fewest);
+    expect(fewest).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('You owe Sam $20.00')).toBeInTheDocument();
     await userEvent.click(everyone);
     expect(everyone).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByText('You owe Sam $20.00')).not.toBeInTheDocument();
@@ -464,11 +705,11 @@ describe('ExpensesTab', () => {
   it('moves between filter tabs with ArrowRight', async () => {
     mockApi([expense({})]);
     setup();
-    const actual = await screen.findByRole('tab', { name: 'actual' });
-    actual.focus();
+    const spent = await screen.findByRole('tab', { name: 'Spent' });
+    spent.focus();
     await userEvent.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { name: 'planned' })).toHaveFocus();
-    expect(screen.getByRole('tab', { name: 'planned' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Planned' })).toHaveFocus();
+    expect(screen.getByRole('tab', { name: 'Planned' })).toHaveAttribute('aria-selected', 'true');
   });
 
   it('moves between settle-up tabs with ArrowRight', async () => {

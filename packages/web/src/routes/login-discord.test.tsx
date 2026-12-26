@@ -40,6 +40,7 @@ const setEnabled = vi.fn();
 vi.mock('../hooks/useDiscordSharing', () => ({ useDiscordSharing: () => ({ setEnabled, saving: false, query: {} }) }));
 
 import LoginDiscordPage from './login-discord';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { ApiClientError } from '@festie/shared/services/api';
 
 const CODE = 'c'.repeat(43);
@@ -133,6 +134,20 @@ describe('/login/discord', () => {
     expect(redeemDiscordCode).not.toHaveBeenCalled();
   });
 
+  it('tries again through the page that asks whether Discord is on, and a signed-in user goes on to link', async () => {
+    redeemDiscord.mockRejectedValue(new ApiClientError('Nope', 400, 'X'));
+    const first = visit({ code: CODE });
+    expect(await screen.findByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/discord/signin');
+    expect(screen.getByRole('heading', { level: 1, name: DISCORD_COPY.failedTitle })).toBeInTheDocument();
+    first.unmount();
+    signedIn = true;
+    redeemDiscordCode.mockRejectedValue(new ApiClientError('Nope', 409, 'X'));
+    visit({ code: CODE });
+    expect(await screen.findByRole('link', { name: 'Try again' })).toHaveAttribute('href', '/discord/link');
+    expect(screen.getByRole('link', { name: 'Not now' })).toHaveAttribute('href', '/account');
+    expect(screen.queryByRole('link', { name: 'Back to sign in' })).not.toBeInTheDocument();
+  });
+
   it('in a reauth popup, posts the code to the opener at its own origin and closes without redeeming', async () => {
     const postMessage = vi.fn();
     Object.defineProperty(window, 'opener', { value: { postMessage, location: { origin: window.location.origin } }, configurable: true });
@@ -212,8 +227,16 @@ describe('/login/discord', () => {
       expect(await screen.findByText('Let people in party favors compare your picks?')).toBeInTheDocument();
       expect(redeemDiscordCode).toHaveBeenCalledWith(CODE);
       expect(redeemDiscord).not.toHaveBeenCalled();
-      expect(mockToast).toHaveBeenCalledWith('Discord linked', 'success');
+      expect(mockToast).not.toHaveBeenCalled();
       expect(mockNavigate).not.toHaveBeenCalled();
+    });
+
+    it('says "Discord linked" on the page behind the question, with no toast over its answers', async () => {
+      visit({ code: CODE });
+      await screen.findByRole('dialog');
+      // The dialog hides the page behind it from the accessibility tree.
+      expect(screen.getByRole('heading', { level: 1, name: 'Discord linked', hidden: true })).toBeInTheDocument();
+      expect(mockToast).not.toHaveBeenCalled();
     });
 
     it('Allow turns sharing on, then goes to the account page', async () => {

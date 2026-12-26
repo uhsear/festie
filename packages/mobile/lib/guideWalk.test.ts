@@ -74,6 +74,33 @@ describe('the way', () => {
     expect(cues(90)).toEqual([]);
   });
 
+  it('keeps the direction through a short loss, then says how to hold the phone', () => {
+    const DOWN: GuideInput['facing'] = { ...COMPASS, usable: false, errDeg: null };
+    const at = (from: GuideWalk, ms: number, over: Partial<GuideInput>) => stepGuide(from, now(CACTUS, 0, { t: T0 + ms, ...over }));
+    // 15 degrees off keeps a course that it would not start.
+    const before = at(at(startWalk(CACTUS), 0, {}), 100, { headingDeg: 15 });
+    expect(before).toMatchObject({ onCourse: true, trust: 'sure' });
+    // The heading is gone at once, and the facing says so a moment later.
+    const short = at(at(before, 200, { headingDeg: null }), 1_500, { headingDeg: null, facing: DOWN });
+    expect(short).toMatchObject({ onCourse: true, trust: 'sure', seen: { headingDeg: 15 } });
+    expect(facts(short).trouble).toBeNull();
+    expect(at(short, 1_550, { headingDeg: 15, facing: DOWN })).toMatchObject({ onCourse: true, trust: 'sure' });
+    const long = at(short, 1_600, { headingDeg: null, facing: DOWN });
+    expect(long).toMatchObject({ onCourse: false, trust: 'none', seen: null });
+    expect(facts(long).trouble).toBe('hold');
+  });
+
+  it('holds no direction from before the app was away, and pulses again when you face the place', () => {
+    const at = (from: GuideWalk, ms: number, over: Partial<GuideInput> = {}) => stepGuide(from, now(CACTUS, 0, { t: T0 + ms, ...over }));
+    let walk = startWalk(CACTUS);
+    for (let ms = 0; ms <= 3_000; ms += 100) walk = at(walk, ms);
+    const back = at(walk, 600_000, { headingDeg: null });
+    expect(back).toMatchObject({ onCourse: false, trust: 'none' });
+    expect(at(back, 600_400).cue).toBe('face');
+    // A clock that was set back makes the last direction just as old.
+    expect(at(walk, -600_000, { headingDeg: null }).trust).toBe('none');
+  });
+
   it('is never sure of the way to a person whose position is old, however good the compass is', () => {
     const to = (driftMs: number) => ({ ...THEO, coord: north(2_000), driftMs });
     const trust = (driftMs: number) => stepGuide(startWalk(to(driftMs)), now(to(driftMs), 0)).trust;

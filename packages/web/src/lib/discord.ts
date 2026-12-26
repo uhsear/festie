@@ -40,11 +40,11 @@ export function goToDiscord(intent: DiscordIntent, next?: string) {
 /**
  * Link needs a recent re-auth before /start. A link ticket is the one existing call that answers REAUTH_REQUIRED
  * for a cookie session without side effects (its ticket just expires), so `withReauth` runs the prompt through it.
- * Resolves false when the user cancels the prompt.
+ * Resolves false when the user cancels the prompt, or when `signal` aborts before the ticket answers.
  */
-export async function startDiscordLink(ask: Parameters<typeof withReauth>[1]): Promise<boolean> {
+export async function startDiscordLink(ask: Parameters<typeof withReauth>[1], signal?: AbortSignal): Promise<boolean> {
   const done = await withReauth(() => api.post('/auth/oauth/discord/link-ticket', { intent: 'link' }), ask);
-  if (done === null) return false;
+  if (done === null || signal?.aborted) return false;
   goToDiscord('link');
   return true;
 }

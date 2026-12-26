@@ -35,6 +35,8 @@ interface Props {
   busy?: boolean;
   /** Why the confirmed action failed, shown inline so it is not lost behind the modal. */
   error?: string;
+  /** Where focus lands on close when the opener is gone, for example a button in a sheet that closed. */
+  returnFocusTo?: () => HTMLElement | null;
 }
 
 /**
@@ -54,6 +56,7 @@ export default function ConfirmDialog({
   onConfirm,
   busy = false,
   error,
+  returnFocusTo,
 }: Props) {
   // A password prompt raised by the confirmed action replaces this dialog. Once it has,
   // stay hidden until the caller closes this one or the request ends, so it does not flash
@@ -70,6 +73,7 @@ export default function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
+      returnFocusTo={returnFocusTo}
       footer={
         <YesNo
           no={{ label: cancelLabel, disabled: busy, onClick: () => onOpenChange(false) }}

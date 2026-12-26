@@ -15,8 +15,8 @@ export interface EmptyStateProps {
   title: string;
   /** Optional supporting copy under the title. */
   message?: string;
-  /** Optional call-to-action button. */
-  action?: { label: string; onPress: () => void };
+  /** Optional call-to-action button. `loading` draws it as busy. */
+  action?: { label: string; onPress: () => void; loading?: boolean };
   /** Optional second action, rendered under the primary one; `ghost` draws it as plain text. */
   secondaryAction?: { label: string; onPress: () => void; variant?: 'secondary' | 'ghost'; icon?: keyof typeof Ionicons.glyphMap };
   /** One small line under the buttons. */
@@ -109,7 +109,7 @@ export default function EmptyState({
       </Text>
       {/* R21: Subtext explains next step. */}
       {message ? <Text style={[compact ? styles.small : styles.message, largeText && styles.wide]}>{message}</Text> : null}
-      {action ? <Button label={action.label} onPress={action.onPress} variant={quiet ? 'quiet' : 'primary'} size={size} style={compact ? undefined : styles.firstAction} /> : null}
+      {action ? <Button label={action.label} onPress={action.onPress} loading={action.loading} variant={quiet ? 'quiet' : 'primary'} size={size} style={compact ? undefined : styles.firstAction} /> : null}
       {secondaryAction ? (
         <Button
           label={secondaryAction.label}
