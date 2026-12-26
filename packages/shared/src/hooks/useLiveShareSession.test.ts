@@ -1,8 +1,12 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi, type MockInstance } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
+import { useCrewRealtime } from './useCrewRealtime';
 import { useLiveShareSession } from './useLiveShareSession';
 import type { GeoFix, GeoWatcher } from './useLiveLocationPublisher';
+import type { CrewRealtimeSink } from '../realtime/crewRealtimeSink';
+import { api } from '../services/api';
+import { useAuthStore } from '../stores/authStore';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useFestivalModeStore } from '../stores/festivalModeStore';
 import type { Socket } from '../services/socket';
@@ -77,6 +81,94 @@ describe('useLiveShareSession', () => {
     expect(useLiveLocationStore.getState().sharingCrewId).toBeNull();
     expect(useLiveLocationStore.getState().shareIntent).toBeNull();
     expect(useLiveLocationStore.getState().shareEndedReason).toBe('expired');
+  });
+
+  describe('a share that ends without signal', () => {
+    /** One device with its share session and its crew room, on a line that can drop. */
+    function onALine() {
+      const handlers = new Map<string, Set<() => void>>();
+      const socket = {
+        connected: true,
+        emit: vi.fn(),
+        on: (event: string, fn: () => void) => void handlers.set(event, (handlers.get(event) ?? new Set()).add(fn)),
+        off: (event: string, fn: () => void) => void handlers.get(event)?.delete(fn),
+      };
+      const line = (up: boolean) =>
+        act(() => {
+          socket.connected = up;
+          [...(handlers.get(up ? 'connect' : 'disconnect') ?? [])].forEach((fn) => fn());
+        });
+      const typed = socket as unknown as Socket;
+      const sink = {} as CrewRealtimeSink;
+      const getActiveCrewId = () => 'another-crew';
+      const { watchPosition } = makeWatcher();
+      renderHook(() => {
+        useCrewRealtime({ socket: typed, getActiveCrewId, sink });
+        useLiveShareSession({ socket: typed, watchPosition });
+      });
+      act(() => useLiveLocationStore.getState().beginShare('c1', END, false));
+      return line;
+    }
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    const stop = () => act(() => useLiveLocationStore.getState().endShare('user'));
+    let sent: MockInstance<typeof api.delete>;
+    beforeEach(() => {
+      sent = vi.spyOn(api, 'delete').mockResolvedValue(undefined as never);
+      vi.spyOn(api, 'get').mockResolvedValue([] as never);
+      useAuthStore.setState({ user: { id: 'ana' } as never });
+    });
+    afterEach(() => {
+      useAuthStore.setState({ user: null });
+      vi.restoreAllMocks();
+    });
+    const told = () => sent.mock.calls.map(([url]) => url);
+
+    it('a stop without signal reaches the crew once, when the line is back', () => {
+      const line = onALine();
+      line(false);
+      stop();
+      expect(told()).toEqual([]);
+      line(true);
+      line(false);
+      line(true);
+      expect(told()).toEqual(['/crews/c1/live-location']);
+    });
+
+    it('a share that ran to its end without signal does too', () => {
+      const line = onALine();
+      line(false);
+      wait(10 * 60_000);
+      expect(useLiveLocationStore.getState().shareEndedReason).toBe('expired');
+      line(true);
+      expect(told()).toEqual(['/crews/c1/live-location']);
+    });
+
+    it('a stop sent into a dead line, before this device noticed, does too', () => {
+      const line = onALine();
+      stop();
+      wait(60_000);
+      line(false);
+      line(true);
+      expect(told()).toEqual(['/crews/c1/live-location']);
+    });
+
+    it('a stop over a line that went on working is not sent again', () => {
+      const line = onALine();
+      stop();
+      wait(5 * 60_000);
+      line(false);
+      line(true);
+      expect(told()).toEqual([]);
+    });
+
+    it('a new share started before the line is back takes the place of the stop', () => {
+      const line = onALine();
+      line(false);
+      stop();
+      act(() => useLiveLocationStore.getState().beginShare('c1', END, false));
+      line(true);
+      expect(told()).toEqual([]);
+    });
   });
 
   it('an end time already in the past shares nothing and ends as expired', () => {
