@@ -402,7 +402,34 @@ test.describe('accessibility (text size) — signed-in parts at 200 % text', () 
         await expect(menu).toBeVisible();
         await enlarge(page, way);
         await expect.poll(() => badWords(menu)).toEqual([]);
+        // With room for it, the name has its full size again.
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await expect(menu.getByText('Montgomery', { exact: true })).toHaveCSS('font-size', '40px');
+        await expect.poll(() => badWords(menu)).toEqual([]);
       });
     });
   }
+
+  test('with normal text the status choices keep two columns and whole lines', async ({ app, page }) => {
+    const username = `columns_${Date.now()}`;
+    await openAs(page, app, username);
+    await signIn(page, app, username);
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    await page.getByRole('button', { name: 'Share status' }).click();
+    const choices = page.getByRole('group', { name: 'Status presets' });
+    await expect(choices).toBeVisible();
+    for (const width of [390, 600, 768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const columns = () => choices.evaluate((el) => new Set([...el.children].map((c) => Math.round(c.getBoundingClientRect().left))).size);
+      await expect.poll(columns, `at ${width} px`).toBe(2);
+    }
+    // At 1280 px every label stood on one line.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const lines = () => choices.evaluate((el) => [...el.querySelectorAll('button > span')].filter((s) => {
+      const range = document.createRange();
+      range.selectNodeContents(s);
+      return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1;
+    }).map((s) => s.textContent));
+    await expect.poll(lines).toEqual([]);
+  });
 });

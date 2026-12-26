@@ -79,7 +79,8 @@ export default function MeetingPointForm({
       <IconButton label="Cancel" icon={<X className="w-5 h-5" />} onClick={onReset} />
     </div>
 
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,7.5rem),1fr))] gap-2" role="group" aria-label="Meeting point type">
+    {/* The same columns as the status choices in CrewStatus. */}
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(7.5rem,40%)),1fr))] gap-2" role="group" aria-label="Meeting point type">
       {MEETING_POINT_KINDS.map((k) => {
         const KindIcon = CONCEPT_ICON[k.icon];
         return (
