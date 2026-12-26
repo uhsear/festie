@@ -23,6 +23,7 @@ import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { useAuthStore } from '../stores/authStore';
 import { useCrewStore } from '../stores/crewStore';
 import { useModerationStore } from '../stores/moderationStore';
+import { useUIStore } from '../stores/uiStore';
 import {
   routeHomeBaseUpdated,
   routeMeetingPointUpsert,
@@ -104,6 +105,30 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       }),
     [],
   );
+
+  // A sink skips the reconnect re-read while offline changes wait, and a refused change leaves what the person did in
+  // the lists. Both owe the lists one read: once the queue is empty and there is signal, trailing by the debounce.
+  const listsOwed = useRef(false);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const readLists = () => {
+      const { pendingSync, offlineMode } = useUIStore.getState();
+      if (pendingSync > 0 || offlineMode) return;
+      listsOwed.current = false;
+      const id = getActiveCrewId();
+      if (id) sink.onReconnectResync?.(id);
+    };
+    const unsubscribe = useUIStore.subscribe((now, prev) => {
+      if (now.failedSync.length > prev.failedSync.length) listsOwed.current = true;
+      if (!listsOwed.current || now.pendingSync > 0 || now.offlineMode) return;
+      clearTimeout(timer);
+      timer = setTimeout(readLists, DEBOUNCE_MS);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [getActiveCrewId, sink]);
 
   // Re-run when the socket identity or the active crew id changes so we leave
   // the old crew room and join the new one. getActiveCrewId is read both for
@@ -371,7 +396,11 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     // join stay immediate. Native has no `document` and re-reads at once.
     let connectedBefore = socket.connected;
     let resyncPending = false;
-    const scheduleResync = (id: string) => schedule(`crew-resync:${id}`, () => sink.onReconnectResync?.(id));
+    const scheduleResync = (id: string) =>
+      schedule(`crew-resync:${id}`, () => {
+        if (useUIStore.getState().pendingSync > 0) listsOwed.current = true;
+        sink.onReconnectResync?.(id);
+      });
     const handleConnect = () => {
       if (!joinRoom) return;
       const id = getActiveCrewId();

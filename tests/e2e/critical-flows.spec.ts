@@ -1,4 +1,4 @@
-import { test, expect, createCrewViaApi, loginAdminUi, openUserContext, registerViaApi, signIn } from './fixtures.js';
+import { test, expect, API_HEADERS, createCrewViaApi, loginAdminUi, openUserContext, registerViaApi, signIn } from './fixtures.js';
 
 /**
  * Critical-flow browser E2E: sign in, join by invite, meeting point, SOS,
@@ -290,6 +290,126 @@ test.describe('critical flows', () => {
       expect(await inbox(page.context())).not.toContain('removed the ride');
     } finally {
       await Promise.all([benContext.close(), cleoContext.close()]);
+    }
+  });
+
+  test('a change that failed once on a good line is sent by itself', async ({ app, page }) => {
+    const username = `patchy_${Date.now()}`;
+    await registerViaApi(page.context(), app, username);
+    const crew = await createCrewViaApi(page.context(), app, `Patchy Crew ${Date.now()}`);
+    await signIn(page, app, username);
+    await page.goto(`${app.baseUrl}/crew?tab=plan`);
+    await page.getByRole('button', { name: 'Add packing item' }).click();
+    await page.getByLabel('Item', { exact: true }).fill('Lamp');
+
+    let sends = 0;
+    await page.route(`**/api/v1/crews/${crew.id}/packing`, (route) =>
+      route.request().method() === 'POST' && ++sends === 1 ? route.abort() : route.continue(),
+    );
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(page.getByText(/^Offline, 1 change waiting/)).toBeVisible();
+
+    // No tap, no tab change and no 'online' event from here on.
+    const saved = async () => {
+      const res = await page.context().request.get(`${app.baseUrl}/api/v1/crews/${crew.id}/packing`);
+      const { data } = (await res.json()) as { data: { items: { label: string }[] } };
+      return data.items.map((i) => i.label);
+    };
+    await expect.poll(saved, { timeout: 20_000 }).toEqual(['Lamp']);
+    await expect(page.getByText(/^(Offline, |Syncing )/)).toHaveCount(0);
+    await expect(page.getByText('Lamp', { exact: true })).toBeVisible();
+    expect(sends).toBe(2);
+  });
+
+  test('someone who lost the last seat while offline sees who has it, and why', async ({ app, page, browser }) => {
+    const [ben, cleo] = [`ben_${Date.now()}`, `cleo_${Date.now()}`];
+    await registerViaApi(page.context(), app, cleo);
+    const benContext = await openUserContext(browser);
+    try {
+      await registerViaApi(benContext, app, ben);
+      const crew = await createCrewViaApi(benContext, app, `Ride Crew ${Date.now()}`);
+      const api = `${app.baseUrl}/api/v1/crews`;
+      const post = async (context: typeof benContext, path: string, data = {}) => {
+        const res = await context.request.post(`${api}${path}`, { headers: API_HEADERS, data });
+        expect(res.ok(), `${path} failed (${res.status()})`).toBe(true);
+        return ((await res.json()) as { data: { offer: { id: string } } }).data;
+      };
+      await post(page.context(), '/join', { inviteCode: crew.inviteCode });
+      const { offer } = await post(benContext, `/${crew.id}/rides`, { driver: 'Vera', seats: 1 });
+
+      await signIn(page, app, cleo);
+      await page.goto(`${app.baseUrl}/crew?tab=plan`);
+      const seat = page.getByRole('button', { name: 'Take a seat: Vera' });
+      await expect(seat).toBeVisible();
+      // The socket must be back while the change still waits: that is when the lists were left as they were.
+      await page.route(`**/rides/${offer.id}/seat`, async (route) => {
+        await new Promise((r) => setTimeout(r, 3_000));
+        await route.continue();
+      });
+      await page.context().setOffline(true);
+      await seat.click();
+      await expect(page.getByText('Riding: You')).toBeVisible();
+      await post(benContext, `/${crew.id}/rides/${offer.id}/seat`);
+      await page.context().setOffline(false);
+
+      await page.getByRole('button', { name: "Review changes that couldn't sync" }).click({ timeout: 30_000 });
+      const sheet = page.getByRole('dialog');
+      await expect(sheet.getByText('Take a seat', { exact: true })).toBeVisible();
+      await expect(sheet.getByText(/This ride is full\. Dismiss it, or Try again/)).toBeVisible();
+      await expect(page.getByText(`Riding: ${ben}`)).toBeAttached();
+      await expect(page.getByText('Riding: You')).toHaveCount(0);
+    } finally {
+      await benContext.close();
+    }
+  });
+
+  test('a refused expense stays in Money with its marker until it is dismissed', async ({ app, page, browser }) => {
+    const [ben, cleo] = [`splitben_${Date.now()}`, `splitcleo_${Date.now()}`];
+    await registerViaApi(page.context(), app, cleo);
+    const benContext = await openUserContext(browser);
+    try {
+      await registerViaApi(benContext, app, ben);
+      const crew = await createCrewViaApi(page.context(), app, `Split Crew ${Date.now()}`);
+      const crews = `${app.baseUrl}/api/v1/crews`;
+      const join = await benContext.request.post(`${crews}/join`, { headers: API_HEADERS, data: { inviteCode: crew.inviteCode } });
+      expect(join.ok(), `join failed (${join.status()})`).toBe(true);
+
+      await signIn(page, app, cleo);
+      await page.goto(`${app.baseUrl}/crew?tab=money`);
+      await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+      const description = `Gas ${Date.now()}`;
+      await page.getByLabel('Description').fill(description);
+      await page.getByLabel('Amount').fill('42.50');
+      await page.context().setOffline(true);
+      await page.getByRole('button', { name: 'Add expense', exact: true }).click();
+      await expect(page.getByText('Not sent yet')).toBeVisible();
+
+      // The expense is split with Ben, so the server refuses it once he has left.
+      const leave = await benContext.request.delete(`${crews}/${crew.id}/leave`, { headers: API_HEADERS });
+      expect(leave.ok(), `leave failed (${leave.status()})`).toBe(true);
+      await page.context().setOffline(false);
+
+      const review = page.getByRole('button', { name: "Review changes that couldn't sync" });
+      await expect(review).toBeVisible({ timeout: 30_000 });
+      const row = page.getByText(description);
+      const marker = page.getByText("Couldn't send. Review it in the banner above.");
+      const staysListed = async () => {
+        // Give the list reads that follow time to land.
+        await page.waitForTimeout(4_000);
+        await expect(row).toBeVisible();
+        await expect(marker).toBeVisible();
+      };
+      await staysListed();
+      await page.reload();
+      await expect(review).toBeVisible();
+      await staysListed();
+
+      await review.click();
+      await page.getByRole('button', { name: /^Dismiss (?!all)/ }).click();
+      await page.getByRole('button', { name: 'Dismiss', exact: true }).last().click();
+      await expect(row).toHaveCount(0);
+    } finally {
+      await benContext.close();
     }
   });
 
