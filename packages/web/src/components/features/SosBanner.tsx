@@ -67,14 +67,16 @@ export default function SosBanner() {
   const [pillName, pillRest] = sosPillParts(entries, selfId);
 
   return (
-    // The slot reserves the height of the pill from the first render, so compaction changes no layout. The card of the
-    // first seconds lies over the page. data-sos puts it above everything else (components.css).
+    <>
+    {/* Announced once: the text holds no clock, so it changes only when the set of SOS raisers changes. It is then a new
+        element beside the slot, because a dialog that opened in between hides the old one from a screen reader.
+        aria-live on the slot would also keep it heard, but VoiceOver speaks an alert with aria-live twice. */}
+    <div key={headline} role="alert" className="sr-only">
+      {headline}
+    </div>
+    {/* The slot reserves the height of the pill from the first render, so compaction changes no layout. The card of the
+        first seconds lies over the page. data-sos puts it above everything else (components.css). */}
     <div className="relative mt-2 h-12 shrink-0" data-sos data-testid="sos-banner">
-      {/* Announced once: the text holds no clock, so it changes only when the
-          set of SOS raisers changes. */}
-      <div role="alert" className="sr-only">
-        {headline}
-      </div>
       <div className={cn('absolute top-0', compact ? 'right-2' : 'inset-x-0')}>
         <button
           type="button"
@@ -122,5 +124,6 @@ export default function SosBanner() {
         </button>
       </div>
     </div>
+    </>
   );
 }

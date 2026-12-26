@@ -335,6 +335,17 @@ describe('LiveLocationControls — active SOS banner', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it.each([['another member', 'user-other'], ['yourself', ME]])('Cancel keeps the SOS of %s and closes the dialog', async (_who, userId) => {
+    const user = userEvent.setup();
+    setSos([{ ...baseSos, userId }]);
+    render(<LiveLocationControls crewId={CREW_ID} currentUserId={ME} />);
+    await user.click(screen.getByRole('button', { name: /resolved$|clear sos/i }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(clearCrewSosSpy).not.toHaveBeenCalled();
+    expect(toastSpy).not.toHaveBeenCalled();
+  });
+
   it('returns focus to the resolve button on Escape', async () => {
     const user = userEvent.setup();
     setSos([{ ...baseSos }]);

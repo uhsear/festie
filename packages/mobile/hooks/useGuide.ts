@@ -441,8 +441,11 @@ export function useGuide({ start: opened, visit, focused, onClose }: UseGuideInp
   }, [enabled]);
 
   const crewId = useCrewStore((s) => s.activeCrew?.id ?? null);
-  const isFriend = place?.kind === 'peer';
-  const { send, status, message } = useNudge(crewId, isFriend ? place.key.slice('peer:'.length) : null, place?.name ?? '');
+  const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
+  const friendId = place?.kind === 'peer' ? place.key.slice('peer:'.length) : null;
+  // The guide to a friend whom you just blocked stays on screen to say that it ended, without "Looking for you".
+  const isFriend = friendId !== null && !blockedUserIds.includes(friendId);
+  const { send, status, message } = useNudge(crewId, isFriend ? friendId : null, place?.name ?? '');
   useEffect(() => {
     if (status === 'sent') haptic('success');
   }, [status]);

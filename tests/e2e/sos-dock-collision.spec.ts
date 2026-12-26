@@ -209,8 +209,8 @@ for (const [width, height] of [[320, 568], [390, 700], [568, 320]] as const) {
   });
 }
 
-/** Two people in one crew. `page` is signed in as the first, at 200% text. `api` calls the crew as either of them. */
-async function crewOfTwo(page: Page, browser: Browser, app: { baseUrl: string }, prefix: string) {
+/** Two people in one crew. `page` is signed in as the first, with large text. `sos` calls the crew as either of them. */
+async function crewOfTwo(page: Page, browser: Browser, app: { baseUrl: string }, prefix: string, text = '200%') {
   const username = `${prefix}_${Date.now()}`;
   await registerViaApi(page.context(), app, username);
   const crew = await createCrewViaApi(page.context(), app, `${prefix} crew ${Date.now()}`);
@@ -223,9 +223,9 @@ async function crewOfTwo(page: Page, browser: Browser, app: { baseUrl: string },
   await post(friend, 'join', { inviteCode: crew.inviteCode });
   await signIn(page, app, username);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(() => {
-    document.addEventListener('readystatechange', () => (document.documentElement.style.fontSize = '200%'));
-  });
+  await page.addInitScript((size) => {
+    document.addEventListener('readystatechange', () => (document.documentElement.style.fontSize = size));
+  }, text);
   return {
     username,
     friend,
@@ -244,6 +244,23 @@ async function tapMiddle(page: Page, button: Locator) {
   const box = await boxOf(button);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
+
+/** The part of a dialog button that takes a tap, at the best of all scroll positions, because a person scrolls until it shows. */
+const reachOf = (button: Locator) =>
+  button.evaluate((el) => {
+    const card = el.closest('[role="dialog"]')!;
+    let best = 0;
+    let bestAt = 0;
+    for (let at = 0; at <= card.scrollHeight - card.clientHeight + 10; at += 10) {
+      card.scrollTop = at;
+      const { left, top, width: w, height: h } = el.getBoundingClientRect();
+      let points = 0;
+      for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) if (el.contains(document.elementFromPoint(left + (w * i) / 12, top + (h * j) / 12))) points++;
+      if (points / 121 > best) [best, bestAt] = [points / 121, at];
+    }
+    card.scrollTop = bestAt;
+    return best;
+  });
 
 for (const [width, height] of [[320, 568], [568, 320]] as const) {
   test(`a friend's SOS does not take the tap on Send SOS at ${width}x${height} and 200% text`, async ({ app, page, browser }) => {
@@ -264,7 +281,14 @@ for (const [width, height] of [[320, 568], [568, 320]] as const) {
   });
 }
 
-const OVERLAYS: { name: string; path: string; open: (page: Page) => Promise<unknown>; overlay: (page: Page) => Locator }[] = [
+const OVERLAYS: {
+  name: string;
+  path: string;
+  size?: { width: number; height: number };
+  firstVisit?: boolean;
+  open: (page: Page) => Promise<unknown>;
+  overlay: (page: Page) => Locator;
+}[] = [
   {
     name: 'the sign-out question',
     path: '/crew',
@@ -293,11 +317,33 @@ const OVERLAYS: { name: string; path: string; open: (page: Page) => Promise<unkn
     open: (page) => page.getByRole('button', { name: /^Select crew/ }).click(),
     overlay: (page) => page.getByRole('dialog', { name: 'Switch crew' }),
   },
+  {
+    name: 'the crew list of a scrolled page',
+    path: '/crew',
+    size: { width: 1280, height: 800 },
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Select crew/ }).click();
+      const main = page.locator('#main-content');
+      // The top of the list is then at the top of the page, where the first card of an SOS lies.
+      const [list, area] = [await boxOf(page.getByRole('dialog', { name: 'Switch crew' })), await boxOf(main)];
+      const by = Math.floor(list.y - area.y);
+      expect(await main.evaluate((el, top) => (el.scrollTop = top), by).then(() => main.evaluate((el) => el.scrollTop)), 'the page does not scroll').toBe(by);
+    },
+    overlay: (page) => page.getByRole('dialog', { name: 'Switch crew' }),
+  },
+  {
+    name: 'the walkthrough of a first visit',
+    path: '/cards',
+    firstVisit: true,
+    open: async () => {},
+    overlay: (page) => page.getByRole('dialog', { name: 'Welcome to Festie' }).locator('[data-toast-modal]'),
+  },
 ];
-for (const { name, path, open, overlay } of OVERLAYS) {
+for (const { name, path, size = { width: 320, height: 568 }, firstVisit, open, overlay } of OVERLAYS) {
   test(`an SOS stays under ${name}, and works when that closes`, async ({ app, page, browser }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
+    await page.setViewportSize(size);
     const crew = await crewOfTwo(page, browser, app, 'sosunder');
+    if (firstVisit) await page.addInitScript(() => localStorage.removeItem('festie_onboarding_completed'));
     await page.goto(app.baseUrl + path);
     await expect(page.getByTestId('sos-control')).toBeVisible();
     await open(page);
@@ -337,22 +383,7 @@ for (const [width, height] of [[320, 568], [568, 320]] as const) {
       const dialog = page.getByRole('dialog');
       const act = dialog.getByRole('button', { name: end });
       await expect(act).toBeVisible();
-      // The best of all scroll positions, because a person scrolls until the button shows.
-      const reached = await act.evaluate((el) => {
-        const card = el.closest('[role="dialog"]')!;
-        let best = 0;
-        let bestAt = 0;
-        for (let at = 0; at <= card.scrollHeight - card.clientHeight + 10; at += 10) {
-          card.scrollTop = at;
-          const { left, top, width: w, height: h } = el.getBoundingClientRect();
-          let points = 0;
-          for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) if (el.contains(document.elementFromPoint(left + (w * i) / 12, top + (h * j) / 12))) points++;
-          if (points / 121 > best) [best, bestAt] = [points / 121, at];
-        }
-        card.scrollTop = bestAt;
-        return best;
-      });
-      expect(reached, `the part of "${end}" that takes a tap`).toBeGreaterThan(0.95); // The rest is outside its round corners.
+      expect(await reachOf(act), `the part of "${end}" that takes a tap`).toBeGreaterThan(0.95); // The rest is outside its round corners.
       await tapMiddle(page, act);
       await expect(dialog).toHaveCount(0);
     }
@@ -360,6 +391,51 @@ for (const [width, height] of [[320, 568], [568, 320]] as const) {
     await crew.friend.close();
   });
 }
+
+for (const text of ['150%', '200%']) {
+  test(`the message of a failed try leaves the buttons of an SOS question free at 320x568 and ${text} text`, async ({ app, page, browser }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const crew = await crewOfTwo(page, browser, app, 'sosfree', text);
+    const toast = page.locator('[data-toast-host] > div');
+    const fail = async (act: string) => {
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: act }).press('Enter');
+      await expect(toast).toHaveCount(1);
+      for (const name of [act, 'Cancel']) {
+        expect(await reachOf(dialog.getByRole('button', { name })), `the part of "${name}" that takes a tap`).toBeGreaterThan(0.95);
+      }
+      await expect(toast, 'the message ended before the check').toHaveCount(1);
+    };
+
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    await page.route('**/api/v1/crews/*/sos', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+    await page.getByTestId('sos-control').press('Enter');
+    await fail('Send SOS');
+
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await crew.sos(page.context());
+    await expect(toast).toHaveCount(0, { timeout: 15_000 });
+    await page.route('**/api/v1/crews/*/sos/clear', (route) => route.abort());
+    await page.getByTestId('sos-banner').getByRole('button', { name: /^I'm safe/ }).press('Enter');
+    await fail("I'm safe");
+    await crew.friend.close();
+  });
+}
+
+test('a second SOS under an open dialog is announced too', async ({ app, page, browser }) => {
+  const crew = await crewOfTwo(page, browser, app, 'sossecond');
+  await crew.sos(page.context());
+  await page.goto(`${app.baseUrl}/crew`);
+  await expect(page.locator('[data-sos]')).toBeVisible();
+  await page.getByTestId('profile-badge').click();
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('dialog', { name: 'Sign out' })).toBeVisible();
+  await crew.sos(crew.friend);
+  // By its role, so it is found only where a screen reader finds it: outside the part that the dialog hides.
+  await expect(page.getByRole('alert').filter({ hasText: 'need help' })).toHaveCount(1);
+  await crew.friend.close();
+});
 
 test('the bar of a new version waits for the end of an SOS', async ({ app, page }) => {
   const username = `soswait_${Date.now()}`;

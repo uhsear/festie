@@ -51,11 +51,16 @@ function liftOver(modal: HTMLElement | null, host: HTMLElement): number {
   let bottom = rest;
   // Dialog.tsx and Onboarding.tsx put Close first.
   const [close, ...controls] = modal.querySelectorAll('button, textarea');
-  for (const control of [...controls.reverse(), close]) {
+  const order = [...controls.reverse(), close];
+  // Twice: with large text Cancel stands under the act, so to clear Cancel can put the stack on the act.
+  for (const control of [...order, ...order]) {
     if (!control || control.closest('[data-toast-keys]')) continue;
     const box = control.getBoundingClientRect();
-    const covered = box.left < right && box.right > left && box.top - toScroll < bottom && box.bottom - toScroll > bottom - host.offsetHeight;
-    const above = box.top - toScroll - 8;
+    // A pinned row does not move with the scroll. On a phone held sideways the same row is not pinned.
+    const row = control.closest('.sticky');
+    const shift = row && getComputedStyle(row).position === 'sticky' ? 0 : toScroll;
+    const covered = box.left < right && box.right > left && box.top - shift < bottom && box.bottom - shift > bottom - host.offsetHeight;
+    const above = box.top - shift - 8;
     if (covered && (above >= host.offsetHeight || (bottom === rest && control !== close))) bottom = above;
   }
   return rest - bottom;

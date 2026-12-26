@@ -638,10 +638,13 @@ describe('the privacy of friends', () => {
     const guide = open({ key: 'peer:ben' });
     await walk(guide, [0]);
     expect(title(guide)).toBe('go');
+    expect(guide.now.nudge).not.toBeNull();
     h.stores.moderation = { blockedUserIds: ['ben'] };
     guide.update({});
     await vi.advanceTimersByTimeAsync(100);
     expect(title(guide)).toBe('gone');
+    // No "Looking for you" to a person whom you blocked.
+    expect(guide.now.nudge).toBeNull();
     expect(guide.now.places.map((p) => p.key)).not.toContain('peer:ben');
   });
 

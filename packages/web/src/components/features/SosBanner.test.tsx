@@ -49,6 +49,24 @@ describe('SosBanner', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Dani and 1 other need help');
   });
 
+  it('announces a second SOS in a new alert, because an open dialog hides the first one', () => {
+    const sam = { crewId: 'c1', userId: 'sam', username: 'Sam', raisedAt: '2026-06-12T20:00:00Z' };
+    entries = [sam];
+    const { rerender } = render(<SosBanner />);
+    const first = screen.getByRole('alert');
+    rerender(<SosBanner />);
+    expect(screen.getByRole('alert')).toBe(first);
+    entries = [{ crewId: 'c1', userId: 'dani', username: 'Dani', raisedAt: '2026-06-12T21:00:00Z' }, sam];
+    rerender(<SosBanner />);
+    const second = screen.getByRole('alert');
+    expect(second).toHaveTextContent('Dani and 1 other need help');
+    expect(second).not.toBe(first);
+    // Not in the slot, which the dialog hid with all its content.
+    expect(second.closest('[data-sos]')).toBeNull();
+    // VoiceOver speaks an alert with aria-live twice.
+    expect(second).not.toHaveAttribute('aria-live');
+  });
+
   it('shows who has seen my own SOS', () => {
     entries = [
       {
