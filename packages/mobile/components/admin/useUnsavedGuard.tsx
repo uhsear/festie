@@ -1,53 +1,68 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigation } from 'expo-router';
+import { useRef, useState } from 'react';
+import { usePreventRemove } from 'expo-router';
+import { useAuthStore } from '@festie/shared/stores';
 import { LEAVE_COPY, type UnsavedWork } from '@festie/shared/constants/leaveCopy';
 import ConfirmDialog from './ConfirmDialog';
 
-interface LeaveGuardNavigation {
-  addListener: (
-    type: 'beforeRemove',
-    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
-  ) => () => void;
-  dispatch: (action: never) => void;
+/**
+ * Keeps the screen open while `dirty` is true: the header Back, the iOS swipe, Android's back button and a link to a
+ * tab all ask first. The screen draws the question while `asking` is true, so `dirty` must be false in a state that
+ * does not draw it: otherwise Back does nothing there.
+ */
+export function useLeaveGuard(dirty: boolean) {
+  const [asking, setAsking] = useState(false);
+  const [left, setLeft] = useState(false);
+  const goOn = useRef<(() => void) | null>(null);
+  const stopGuard = usePreventRemove(dirty && !left, ({ repeat }) => {
+    // Signed out, also by the server: the work cannot be saved any more, and the sign-in page must open.
+    if (!useAuthStore.getState().user) {
+      setLeft(true);
+      repeat();
+      return;
+    }
+    goOn.current = repeat;
+    setAsking(true);
+  });
+  /** Lets the next navigation through. Call it just before a finished exit. */
+  const allowLeave = () => {
+    setLeft(true);
+    stopGuard();
+  };
+  return {
+    asking,
+    ask: () => setAsking(true),
+    stay: () => {
+      goOn.current = null;
+      setAsking(false);
+    },
+    allowLeave,
+    /** Goes on with what was held, or runs `leave` when the screen's own button asked. */
+    discard: (leave?: () => void) => {
+      const go = goOn.current ?? leave;
+      goOn.current = null;
+      setAsking(false);
+      allowLeave();
+      go?.();
+    },
+  };
 }
 
 /**
- * Holds the header back, the iOS swipe and Android hardware back while `dirty` is true and asks first.
- * Render the returned `leaveDialog` once in the screen. Pass `work` so the question names what would be lost.
+ * useLeaveGuard with the shared question. Render the returned `leaveDialog` once in the screen. Pass `work` so the
+ * question names what would be lost.
  */
 export function useUnsavedGuard(dirty: boolean, work?: UnsavedWork) {
-  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
-  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
-  const dirtyRef = useRef(dirty);
-  const blocked = useRef<unknown>(null);
-  const [asking, setAsking] = useState(false);
-  useEffect(() => {
-    dirtyRef.current = dirty;
-  }, [dirty]);
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (e) => {
-        if (!dirtyRef.current) return;
-        e.preventDefault();
-        blocked.current = e.data.action;
-        setAsking(true);
-      }),
-    [navigation],
-  );
+  const guard = useLeaveGuard(dirty);
   const leaveDialog = (
     <ConfirmDialog
-      visible={asking}
+      visible={guard.asking}
       title={LEAVE_COPY.title}
       message={LEAVE_COPY.body(work)}
       cancelLabel={LEAVE_COPY.stay}
       confirmLabel={LEAVE_COPY.discard}
       destructive
-      onCancel={() => setAsking(false)}
-      onConfirm={() => {
-        setAsking(false);
-        dirtyRef.current = false;
-        if (blocked.current) navigation.dispatch(blocked.current as never);
-      }}
+      onCancel={guard.stay}
+      onConfirm={() => guard.discard()}
     />
   );
   return { leaveDialog };

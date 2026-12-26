@@ -39,7 +39,7 @@ const js = ts.transpileModule(
     between('const updateForm = useCallback(', 'const changes = useMemo('),
     between('const load = useCallback(', 'const loadOrg = useCallback('),
     between('const offerKeptEdits = useCallback(', '// ── Navigation'),
-    between('const discardAndLeave = useCallback(', '// Open the dedicated map editor'),
+    between('const discardAndLeave = () => {', '// Open the dedicated map editor'),
     between('const handleSave = async', '// ── Submit for review'),
   ].join('\n'),
   { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
@@ -81,8 +81,6 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
     hasLoaded: { current: false },
     resetExpandedDays: { current: true },
     artistOrigins: { current: {} },
-    allowLeave: { current: false },
-    blockedAction: { current: null },
     askedClashes: { current: '' },
   };
   /** One call is one render: the handlers it returns close over the state of that moment. */
@@ -106,7 +104,7 @@ async function editor({ manage = false, device = new Map<string, string>() } = {
       AsyncStorage: { getItem: async (k: string) => device.get(k) ?? null },
       useEffect: (effect: () => void) => { if (mounting) effect(); },
       setKeptKind: set('keptKind'), setTheirVersion: set('theirVersion'), setArtistDrafts: set('artistDrafts'),
-      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(), goBack: vi.fn(), navigation: {},
+      getSetEngagement: vi.fn(async () => ({})), scrollToField: vi.fn(), goBack: vi.fn(), leaveGuard: { discard: vi.fn(), allowLeave: vi.fn() },
       setForm: set('form'), setOriginal: set('original'), setTouched: set('touched'), setUpdatedAt: set('updatedAt'),
       setExpandedDays: set('expandedDays'), setBanner: set('banner'), setFormError: (text: string | null) => set('banner')(text && { text }),
     };

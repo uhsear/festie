@@ -16,7 +16,8 @@ describe('admin artists round 5', () => {
       expect(src).toContain('useUnsavedGuard(');
       expect(src).toContain('{leaveDialog}');
     }
-    expect(read('components/admin/useUnsavedGuard.tsx')).toContain("'beforeRemove'");
+    // unsaved-guard-router.test.tsx runs the hook on the real router.
+    expect(read('components/admin/useUnsavedGuard.tsx')).toContain('usePreventRemove(');
   });
 
   it('artist review pages to the top, validates typed links and explains the empty queue', () => {
