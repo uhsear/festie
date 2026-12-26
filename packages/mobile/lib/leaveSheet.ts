@@ -9,8 +9,8 @@ import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 /** The first segment of each route that app/_layout.tsx presents as a form sheet. */
 export const SHEET_ROUTES = ['set', 'meeting-point-new'];
 
-/** The first segment of each organizer route. A form there can hold unsaved text. */
-const EDIT_ROUTES = ['admin', 'manage'];
+/** The first segment of each organizer and settings route. A form there can hold unsaved text. */
+const EDIT_ROUTES = ['admin', 'manage', 'settings'];
 
 /** Goes on after this time when the system does not report the end of the slide. */
 export const CLOSE_MAX_MS = 700;
@@ -93,12 +93,12 @@ export function leaveSheet(go: () => void): void {
   guard = setTimeout(goOn, CLOSE_MAX_MS);
 }
 
-/** Whether tabs are open, and whether an organizer's screen stands above them. */
-function openScreens(): { tabs: boolean; edit: boolean } {
+/** Whether tabs are open, and whether an edit screen stands above them. `skip` leaves out that many screens from the top. */
+function openScreens(skip = 0): { tabs: boolean; edit: boolean } {
   let state = navigation?.isReady() ? navigation.getRootState() : undefined;
   // The router wraps the stack of the app in one route of its own.
   while (state?.routes[0]?.name === '__root') state = state.routes[0].state;
-  const names = state?.routes.slice(0, (state.index ?? 0) + 1).map((route) => route.name) ?? [];
+  const names = state?.routes.slice(0, (state.index ?? 0) + 1 - skip).map((route) => route.name) ?? [];
   const tabs = names.lastIndexOf('(tabs)');
   return { tabs: tabs !== -1, edit: names.slice(tabs + 1).some((name) => EDIT_ROUTES.includes(name.split('/')[0]!)) };
 }
@@ -116,7 +116,8 @@ export function openScreen(router: Pick<ImperativeRouter, 'push' | 'dismissTo'>,
 
 /** Sends a link screen to a tab: back to the open tabs, or in its own place above an edit screen, which going back would drop. */
 export function leaveLink(router: Pick<ImperativeRouter, 'replace' | 'dismissTo'>, href: Href): void {
-  if (openScreens().edit) router.replace(href);
+  // The link screen itself is on top. A settings link that names no page is one too.
+  if (openScreens(1).edit) router.replace(href);
   else router.dismissTo(href);
 }
 

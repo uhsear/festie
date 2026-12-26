@@ -22,7 +22,7 @@ interface State { key: string; type: string; stale: false; index: number; routeN
 type Reducer = { getStateForAction: (state: State, action: object, screens: object) => { state: State; affectedRouteKey?: string } | string };
 
 const TABS = ['index', 'picks', 'map', 'crew'];
-const SCREENS = ['(tabs)', 'grid', 'compass', 'set/[setId]', 'admin/festival-edit', 'manage/profile', 'join/[code]'];
+const SCREENS = ['(tabs)', 'grid', 'compass', 'set/[setId]', 'admin/festival-edit', 'manage/profile', 'settings/[section]', 'join/[code]'];
 const node = (route: string, children: object[] = []) => ({ route, children, dynamic: null, contextKey: route });
 const ROUTE_TREE = node('', SCREENS.map((s) => node(s, s === '(tabs)' ? TABS.map((name) => node(name)) : [])));
 
@@ -261,7 +261,7 @@ describe('an SOS', () => {
     expect(screens()).toEqual(['(tabs)', 'compass']);
   });
 
-  it.each([['admin/festival-edit'], ['manage/profile']])('keeps %s under it, with or without a sheet above, and a second tap adds nothing', (edit) => {
+  it.each([['admin/festival-edit'], ['manage/profile'], ['settings/[section]']])('keeps %s under it, with or without a sheet above, and a second tap adds nothing', (edit) => {
     for (const above of [[edit], [edit, 'set/[setId]']]) {
       forgetNext();
       open(...above);
@@ -322,10 +322,16 @@ describe('a link screen that leads to a tab', () => {
   });
 
   // Going back would ask about the edit on a screen that the link covers, so nothing would happen.
-  it('opens the tabs in its own place above an edit screen', () => {
-    open('admin/festival-edit', 'join/[code]');
+  it.each([['admin/festival-edit'], ['settings/[section]']])('opens the tabs in its own place above %s', (edit) => {
+    open(edit, 'join/[code]');
     leaveLink(router, '/(tabs)/crew');
-    expect(screens()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
+    expect(screens()).toEqual(['(tabs)', edit, '(tabs)']);
+  });
+
+  it('goes back to the open tabs from a settings link that names no page', () => {
+    open('settings/[section]');
+    leaveLink(router, '/(tabs)/crew');
+    expect(screens()).toEqual(['(tabs)']);
   });
 });
 
@@ -345,10 +351,10 @@ describe('another notification', () => {
     expect(tabShown()).toBe(tab);
   });
 
-  it('keeps an edit screen under the tab it opens', () => {
-    open('admin/festival-edit');
+  it.each([['admin/festival-edit'], ['settings/[section]']])('keeps %s under the tab it opens', (edit) => {
+    open(edit);
     routeNotification(router, { deepLink: 'https://festie.us/picks' });
-    expect(screens()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
+    expect(screens()).toEqual(['(tabs)', edit, '(tabs)']);
   });
 
   it('leaves the sheet open when it has no screen to open', () => {
