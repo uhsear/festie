@@ -231,8 +231,11 @@ export interface LocationPeerUpdatePayload extends VersionedPayload {
   serverAt: string;
 }
 
-/** 'left' = member left the crew; 'kicked' = removed by an owner/admin. */
-export type LocationPeerStoppedReason = 'stop' | 'disconnect' | 'left' | 'kicked';
+/**
+ * 'left' = member left the crew; 'kicked' = removed by an owner/admin. 'disconnect' = their app or the server closed the
+ * connection, as at sign-out. 'lost' = the connection dropped: nobody stopped the share.
+ */
+export type LocationPeerStoppedReason = 'stop' | 'disconnect' | 'lost' | 'left' | 'kicked';
 
 /** server→client: a peer stopped / disconnected / left / was removed. */
 export interface LocationPeerStoppedPayload extends VersionedPayload {

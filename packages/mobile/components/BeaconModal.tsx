@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { View, Text, Modal, Platform, StatusBar } from 'react-native';
+import { View, Text, Modal, Platform, ScrollView, StatusBar } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { requireOptionalNativeModule } from 'expo';
 import type * as KeepAwakeModule from 'expo-keep-awake';
@@ -76,7 +76,8 @@ function BeaconScreen({ onClose }: { onClose: () => void }) {
   const fg = phase ? primary : alternate;
 
   return (
-    <View style={[styles.root, { backgroundColor: bg }]} accessibilityViewIsModal>
+    // It scrolls, so Done stays in reach when large text makes the words taller than the screen.
+    <ScrollView style={{ backgroundColor: bg }} contentContainerStyle={styles.root} accessibilityViewIsModal>
       <StatusBar hidden />
       {screenControl && <ScreenAwakeAndBright {...screenControl} />}
       <Text
@@ -100,7 +101,7 @@ function BeaconScreen({ onClose }: { onClose: () => void }) {
           {BEACON_COPY.done}
         </Text>
       </AppPressable>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -169,7 +170,7 @@ const useStyles = makeStyles((t) => ({
   rowTitle: { ...typeStyle('label'), color: t.colors.text.primary },
   rowSub: { ...typeStyle('caption'), color: t.colors.text.secondary },
   root: {
-    flex: 1,
+    flexGrow: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: t.spacing[4],

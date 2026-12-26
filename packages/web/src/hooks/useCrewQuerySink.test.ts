@@ -6,7 +6,10 @@ import { createTestQueryClient } from '../test-utils';
 import type { Socket } from 'socket.io-client';
 import { useCrewRealtime } from '@festie/shared/hooks/useCrewRealtime';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
+import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
+import type { LocationPeerStoppedReason } from '@festie/shared/types/socket-events';
+import { selectCrewFaces, selectCrewWhereabouts } from '@festie/shared/utils';
 import { api } from '@festie/shared';
 import { buildCrewQuerySink } from './useCrewQuerySink';
 import { dismissFailed } from '@festie/shared/services/offlineQueue';
@@ -299,6 +302,33 @@ describe('buildCrewQuerySink (direct mapping)', () => {
     expect(useCrewStore.getState().polls).toHaveLength(1);
     warn.mockRestore();
     useCrewStore.setState({ polls: [] });
+  });
+});
+
+describe('a friend who shares and goes silent', () => {
+  const serverAt = '2026-06-06T12:00:00.000Z';
+  const nowMs = Date.parse(serverAt) + 3 * 60_000;
+  const captionAfter = (reason: LocationPeerStoppedReason) => {
+    setActiveCrew(ACTIVE_CREW);
+    useLiveLocationStore.getState().reset();
+    const fake = makeFakeSocket();
+    const sink = buildCrewQuerySink(createTestQueryClient());
+    const { unmount } = renderHook(() => useCrewRealtime({ socket: fake.socket, getActiveCrewId: () => ACTIVE_CREW, sink }));
+    fake.fire('location:peer-update', { _v: 1, crewId: ACTIVE_CREW, userId: 'ana', username: 'ana', lat: 1, lng: 2, capturedAt: serverAt, serverAt });
+    fake.fire('location:peer-stopped', { _v: 1, crewId: ACTIVE_CREW, userId: 'ana', reason });
+    unmount();
+    const { peers, lostContact } = useLiveLocationStore.getState();
+    expect(peers).toEqual({});
+    const whereabouts = selectCrewWhereabouts({
+      members: [{ userId: 'ana', username: 'ana' } as never], statuses: [], peers, lostContact, sos: [], meetingPoints: [], nowMs,
+    });
+    return selectCrewFaces({ whereabouts, peers, stages: [], viewer: { coord: null, at: null }, nowMs })[0]!.caption;
+  };
+
+  it('is told from one who stopped or signed out', () => {
+    expect(captionAfter('lost')).toBe('Seen 3 min ago');
+    expect(captionAfter('stop')).toBe('No signal yet');
+    expect(captionAfter('disconnect')).toBe('No signal yet');
   });
 });
 
