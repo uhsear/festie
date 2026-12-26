@@ -24,6 +24,7 @@ export class FakeMap implements GlMap {
   layers: Layer[];
   readonly images = new Set<string>();
   readonly setUrl: Mock<(url: string) => void> = vi.fn();
+  readonly setMinZoom: Mock<(zoom: number) => void> = vi.fn();
   readonly refreshTiles: Mock<(source: string, tiles: GlTileId[]) => void> = vi.fn();
   readonly touchZoomRotate = { disableRotation: () => {} };
   readonly keyboard = { disableRotation: () => {} };

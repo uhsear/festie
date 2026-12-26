@@ -1,6 +1,6 @@
 /**
  * FU-P4: the persistent SOS control sits in the tab row and keeps clear of everything that floats near
- * it: toasts, the /grid Now button, and the map's place card and way bar. Each check opens the
+ * it: toasts, the /grid Now button, and the map's dock, place card and guide. Each check opens the
  * screen with the control showing and asserts the two boxes do not intersect.
  */
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
@@ -86,20 +86,27 @@ for (const viewport of [
       expect(Math.round(area.y + area.height)).toBe(Math.round(rail ? viewport.height : (bar?.y ?? viewport.height)));
     });
 
-    test('the map place card and way bar keep out of the dock', async ({ app, page }) => {
+    test('the dock of the map, its place card and the guide keep out of SOS', async ({ app, page }) => {
+      // "Guide me" needs a position.
+      await page.context().grantPermissions(['geolocation']);
+      await page.context().setGeolocation({ latitude: 41.8801, longitude: -87.62, accuracy: 8 });
       await signedInWithCrew(page, app, 'sosmap');
       // The confirm-email notice stands over the map from the second page on.
       await page.goto(`${app.baseUrl}/crew`);
       await page.getByRole('link', { name: 'Map', exact: true }).first().click();
       await expect(page.getByTestId('verify-email-banner')).toBeVisible();
-      await expect(page.getByRole('region', { name: /map with/i })).toBeVisible();
+      const map = page.getByRole('region', { name: /map with/i });
+      await expect(map).toBeVisible();
+      const dock = page.getByRole('region', { name: 'Find on the map' });
+      await expectClearOfDock(page, dock, 'the dock of the map');
 
-      await page.getByRole('button', { name: /Main Stage/ }).first().click();
-      const showWay = page.getByRole('button', { name: 'Show the way' });
-      await expectClearOfDock(page, showWay.locator('xpath=ancestor::div[contains(@class,"absolute")][1]'), 'the place card');
+      await map.getByRole('button', { name: /^Main Stage/ }).click();
+      const guideMe = dock.getByRole('button', { name: 'Guide me' });
+      await expect(guideMe).toBeVisible();
+      await expectClearOfDock(page, dock, 'the place card');
 
-      await showWay.click();
-      await expectClearOfDock(page, page.getByRole('button', { name: 'Stop showing the way' }).locator('xpath=ancestor::div[contains(@class,"absolute")][1]'), 'the way bar');
+      await guideMe.click();
+      await expectClearOfDock(page, page.getByTestId('guide-dock'), 'the guide');
     });
   });
 }

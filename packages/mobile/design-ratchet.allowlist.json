@@ -49,18 +49,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "app/(tabs)/map.tsx",
-      "rule": "ionicons",
-      "max": 1,
-      "reason": "Offender today. A Festie sign replaces it, then the entry is deleted."
-    },
-    {
-      "file": "app/(tabs)/map.tsx",
-      "rule": "raw-press",
-      "max": 1,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
       "file": "app/(tabs)/picks.tsx",
       "rule": "ionicons",
       "max": 4,

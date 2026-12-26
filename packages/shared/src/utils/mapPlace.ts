@@ -3,7 +3,7 @@
 
 /**
  * mapPlace.ts — pure place-card, location-state and walk-time logic shared by the
- * web CrewMap and the mobile OfflineMap, so both show the same copy and math.
+ * web PlainMap and the mobile OfflineMap, so both show the same copy and math.
  */
 
 import { ARRIVED_LABEL, RECENT_FIX_MS, buildPursuit, etaMinutes, formatDistance, haversineMeters, nearestPin } from './geo';

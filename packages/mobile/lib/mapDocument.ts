@@ -38,10 +38,22 @@
 
 import { colors, colorsDaylight, durationSpatial, spacing } from '@festie/shared/tokens';
 import type { ThemePreference } from '@festie/shared/stores';
-import { AMENITY_DISC_PX, AMENITY_ICON_STROKE, DAYLIGHT_SHADE, MAP_COPY, OPENFREEMAP_HOST, basemapPaint } from '@festie/shared/utils';
+import type { FestivalMapConfig } from '@festie/shared/types';
+import {
+  AMENITY_DISC_PX,
+  AMENITY_ICON_STROKE,
+  DAYLIGHT_SHADE,
+  MAP_COPY,
+  OPENFREEMAP_HOST,
+  basemapPaint,
+  extractSiteplan,
+  pmtilesHost,
+} from '@festie/shared/utils';
+import { MAP_INK, groundSource } from '@festie/shared/utils/mapStyle';
 import { inkOnFill } from './inkOnFill';
 import { safeJsonForScript } from './webviewBridge';
 import { festieIconParts } from '@festie/shared/brand/icons';
+import { MAP_PAGE_JS_SRC } from '../vendor/mapPage';
 import {
   MAPLIBRE_CSS_SRC,
   MAPLIBRE_JS_SRC,
@@ -126,6 +138,186 @@ function withAlpha(hex: string, alpha: number): string {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
 }
 
+/** The one policy of both documents: no remote code at all, and only the hosts that tiles and the drawn plan need. */
+function contentPolicy(pmtilesOrigin: string | null, siteplanOrigin: string | null): string {
+  // Phase 3A CSP widening (the one security-sensitive change). When — and only
+  // when — a festival has a REMOTE offline basemap, we add its EXACT https origin
+  // to connect-src (the archive is byte-range fetched via fetch()) and img-src (a
+  // raster-tile PMTiles archive returns image bytes). default-src stays 'none'
+  // (default-deny); no wildcard origin is ever added — only the single
+  // configured host.
+  const extra = pmtilesOrigin ? ` https://${pmtilesOrigin}` : '';
+  // Phase 4B: permit EXACTLY the site-plan image's https origin on img-src (the
+  // raster is loaded as an image). No script-src change.
+  // With no site plan this is empty and the CSP is byte-for-byte as before.
+  const siteplanExtra = siteplanOrigin ? ` https://${siteplanOrigin}` : '';
+  // MapLibre loads an image source with fetch(), so connect-src governs it too.
+  // `data:` covers the offline copy, which RN hands over as a data URL.
+  const siteplanConnect = siteplanOrigin ? ` https://${siteplanOrigin} data:` : '';
+  // The map runtime is inlined (see the file header), so NO remote origin is
+  // needed to start the map: script-src and style-src carry no host at all, and
+  // the only https origins left anywhere in the policy are the ones TILES still
+  // need — the OpenFreeMap host plus, conditionally, the festival's own PMTiles
+  // and site-plan hosts. 'unsafe-inline' covers the vendored blobs exactly as it
+  // already covered the bootstrap script; `blob:` stays because MapLibre spawns
+  // its render workers from blob URLs, and since MapLibre 6 the vendored ES
+  // modules are loaded from blob: URLs too (see the bootstrap at the bottom).
+  return [
+    "default-src 'none'",
+    "script-src 'unsafe-inline' blob:",
+    "style-src 'unsafe-inline'",
+    `img-src data: blob: https://${OPENFREEMAP_HOST}${extra}${siteplanExtra}`,
+    `connect-src https://${OPENFREEMAP_HOST}${extra}${siteplanConnect}`,
+    'worker-src blob:',
+    'font-src data:',
+  ].join('; ');
+}
+
+/** MapLibre as non-executing text blocks for LOAD_MAPLIBRE, which must run after them. */
+const maplibreChunks = () => `<script id="mlgl-shared" type="text/plain">${MAPLIBRE_SHARED_SRC}</script>
+  <script id="mlgl-worker" type="text/plain">${MAPLIBRE_WORKER_SRC}</script>
+  <script id="mlgl-main" type="text/plain">${MAPLIBRE_JS_SRC}</script>`;
+
+/** Page script: the reads of the saved archive, and the one way to send a message to React Native. */
+const ARCHIVE_AND_POST = `// The saved archive is read by byte range over the bridge. RN owns the file
+    // and answers each request with that slice as base64, so no message or string
+    // is ever the size of the archive. An unanswered read times out so a tile
+    // fetch cannot hang the map.
+    var ARCHIVE_READS = {};
+    var ARCHIVE_SEQ = 0;
+    var ARCHIVE_READ_TIMEOUT_MS = 20000;
+    // A reply is injected into whichever page is loaded when RN finishes the read, and ids
+    // restart at 1 per document. The per-document nonce lets a page ignore a reply to a read
+    // that an earlier page asked for.
+    var ARCHIVE_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36);
+    window.__festieArchiveChunk = function (id, nonce, b64) {
+      if (nonce !== ARCHIVE_NONCE) return;
+      var read = ARCHIVE_READS[id];
+      if (!read) return;
+      delete ARCHIVE_READS[id];
+      clearTimeout(read.timer);
+      if (typeof b64 !== 'string') { read.reject(new Error('archive range unavailable')); return; }
+      var bin = atob(b64);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      read.resolve({ data: bytes.buffer });
+    };
+    function bridgedArchiveSource(url) {
+      return {
+        getKey: function () { return url; },
+        getBytes: function (offset, length) {
+          return new Promise(function (resolve, reject) {
+            var id = ++ARCHIVE_SEQ;
+            var timer = setTimeout(function () {
+              delete ARCHIVE_READS[id];
+              reject(new Error('archive range timed out'));
+            }, ARCHIVE_READ_TIMEOUT_MS);
+            ARCHIVE_READS[id] = { resolve: resolve, reject: reject, timer: timer };
+            post({ type: 'archive-range', id: id, nonce: ARCHIVE_NONCE, offset: offset, length: length });
+          });
+        }
+      };
+    }
+
+    function post(msg) {
+      if (window.ReactNativeWebView) {
+        window.ReactNativeWebView.postMessage(JSON.stringify(msg));
+      }
+    }`;
+
+/** Page script: needs USE_PMTILES, SAVED_ARCHIVE_URL and the loaded maplibregl. */
+const REGISTER_PMTILES = `// Phase 3A: when a vector basemap is configured, register the pmtiles
+        // protocol so MapLibre can resolve pmtiles-scheme sources. The pmtiles
+        // UMD script was loaded in the head, so the pmtiles global is present; if
+        // it somehow is not we fall through (the vector source then errors and RN
+        // falls back to the honest list) rather than throwing here.
+        if (USE_PMTILES && typeof pmtiles !== 'undefined' && pmtiles.Protocol) {
+          try {
+            var protocol = new pmtiles.Protocol();
+            if (SAVED_ARCHIVE_URL) protocol.add(new pmtiles.PMTiles(bridgedArchiveSource(SAVED_ARCHIVE_URL)));
+            maplibregl.addProtocol('pmtiles', protocol.tile);
+          } catch (e) {}
+        }`;
+
+/** Page script: starts MapLibre and calls the page's own init(module). Needs maplibreChunks() and post(). */
+const LOAD_MAPLIBRE = `// MapLibre 6 is ESM-only. Its entry module imports a shared chunk by the
+    // RELATIVE specifier './maplibre-gl-shared.mjs', and it derives its worker
+    // URL from import.meta.url - neither of which resolves in a document that
+    // has no base URL (this one is handed to the WebView as a raw HTML string).
+    // So the three vendored chunks are parked in <head> as non-executing
+    // type="text/plain" blocks and reassembled here into blob: modules, with
+    // that one specifier rewritten to the shared chunk's blob URL. blob: was
+    // already granted on script-src/worker-src - MapLibre has always spawned
+    // its render workers from blob URLs - so the CSP is unchanged.
+    var maplibregl;
+
+    function blobUrl(src) {
+      return URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+    }
+    // The vendored chunks ride in <head> as non-executing text blocks.
+    function chunk(id) {
+      return document.getElementById(id).textContent;
+    }
+
+    try {
+      // MapLibre 6 is ESM-only. Its entry module imports the shared chunk by the
+      // RELATIVE specifier './maplibre-gl-shared.mjs' (exactly once per chunk -
+      // scripts/vendor-map-runtime.mjs fails the regen if that stops holding),
+      // and it derives its worker URL from import.meta.url. Neither resolves in
+      // a document with no base URL, so both become blob: URLs here. blob: was
+      // already granted on script-src/worker-src - MapLibre has always spawned
+      // its render workers from blob URLs - so the CSP is unchanged.
+      var sharedUrl = blobUrl(chunk('mlgl-shared'));
+
+      // The render worker cannot be handed sharedUrl, and cannot be a module
+      // worker at all, because this document ALWAYS has an opaque origin: it is
+      // given to the WebView as a raw HTML string, so it loads at about:blank.
+      // At an opaque origin Chromium refuses module workers outright, and refuses a worker any blob
+      // the DOCUMENT minted (it counts as a local resource). A worker may still
+      // import a blob it minted itself, so the shim below is a CLASSIC script
+      // that carries both chunks and mints its own. It buffers messages that
+      // arrive before the dynamic import installs MapLibre's listeners and
+      // replays them: unlike a static import, the shim's own evaluation
+      // finishes - opening the message port - before the module is in.
+      // Both specifier rewrites below pass a replacer FUNCTION, not a string: a
+      // string replacement would interpret the $-patterns ($&, $n and friends)
+      // inside the blob: URL it substitutes.
+      var workerUrl = blobUrl(
+        'var s=URL.createObjectURL(new Blob([' +
+          JSON.stringify(chunk('mlgl-shared')) +
+          '],{type:"text/javascript"}));' +
+          'var w=URL.createObjectURL(new Blob([' +
+          JSON.stringify(chunk('mlgl-worker')) +
+          '.replace("./maplibre-gl-shared.mjs",function(){return s})],{type:"text/javascript"}));' +
+          'var q=[],ready=false;' +
+          'self.addEventListener("message",function(e){if(!ready)q.push(e.data);});' +
+          'import(w).then(function(){ready=true;' +
+          'for(var i=0;i<q.length;i++)self.dispatchEvent(new MessageEvent("message",{data:q[i]}));' +
+          'q=[];});',
+      );
+
+      // MapLibre reaches the Worker constructor by several routes, always
+      // asking for a module (it even re-wraps the URL in a second module shim
+      // when it reads it as cross-origin), and every one of those routes is refused at an opaque origin.
+      // So the document supplies the worker instead of the URL: the shim
+      // above is the only worker this page may run, and MapLibre's own
+      // module/classic and same/cross-origin branching drops out. Nothing else
+      // in this document constructs a Worker.
+      var NativeWorker = window.Worker;
+      window.Worker = function () {
+        return new NativeWorker(workerUrl);
+      };
+
+      import(blobUrl(chunk('mlgl-main').replace('./maplibre-gl-shared.mjs', function () { return sharedUrl; }))).then(
+        init,
+        // Same contract as the old script.onerror path: RN falls back to the
+        // honest list rather than showing a dead canvas.
+        function () { post({ type: 'error', reason: 'no-maplibre' }); },
+      );
+    } catch (e) {
+      post({ type: 'error', reason: 'no-maplibre' });
+    }`;
+
 export function buildMapHtml(
   center: { latitude: number; longitude: number } | null,
   /** MapLibre style object (raster OSM by default, PMTiles vector when configured). */
@@ -170,37 +362,7 @@ export function buildMapHtml(
   // a remote https archive (pmtilesOrigin set) OR the saved one read over the bridge
   // (savedArchive set). With neither, the map is the online OpenFreeMap style.
   const usePmtiles = pmtilesOrigin != null || savedArchive != null;
-  // Phase 3A CSP widening (the one security-sensitive change). When — and only
-  // when — a festival has a REMOTE offline basemap, we add its EXACT https origin
-  // to connect-src (the archive is byte-range fetched via fetch()) and img-src (a
-  // raster-tile PMTiles archive returns image bytes). default-src stays 'none'
-  // (default-deny); no wildcard origin is ever added — only the single
-  // configured host.
-  const extra = pmtilesOrigin ? ` https://${pmtilesOrigin}` : '';
-  // Phase 4B: permit EXACTLY the site-plan image's https origin on img-src (the
-  // raster is loaded as an image). No script-src change.
-  // With no site plan this is empty and the CSP is byte-for-byte as before.
-  const siteplanExtra = siteplanOrigin ? ` https://${siteplanOrigin}` : '';
-  // MapLibre loads an image source with fetch(), so connect-src governs it too.
-  // `data:` covers the offline copy, which RN hands over as a data URL.
-  const siteplanConnect = siteplanOrigin ? ` https://${siteplanOrigin} data:` : '';
-  // The map runtime is inlined (see the file header), so NO remote origin is
-  // needed to start the map: script-src and style-src carry no host at all, and
-  // the only https origins left anywhere in the policy are the ones TILES still
-  // need — the OpenFreeMap host plus, conditionally, the festival's own PMTiles
-  // and site-plan hosts. 'unsafe-inline' covers the vendored blobs exactly as it
-  // already covered the bootstrap script; `blob:` stays because MapLibre spawns
-  // its render workers from blob URLs, and since MapLibre 6 the vendored ES
-  // modules are loaded from blob: URLs too (see the bootstrap at the bottom).
-  const csp = [
-    "default-src 'none'",
-    "script-src 'unsafe-inline' blob:",
-    "style-src 'unsafe-inline'",
-    `img-src data: blob: https://${OPENFREEMAP_HOST}${extra}${siteplanExtra}`,
-    `connect-src https://${OPENFREEMAP_HOST}${extra}${siteplanConnect}`,
-    'worker-src blob:',
-    'font-src data:',
-  ].join('; ');
+  const csp = contentPolicy(pmtilesOrigin, siteplanOrigin);
   // The pmtiles UMD, inlined only when a vector basemap is configured (a raster
   // festival should not pay for it, or run it). It sits BEFORE the bootstrap
   // script so the `pmtiles` global exists by the time init() registers the
@@ -222,9 +384,7 @@ export function buildMapHtml(
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <style>${MAPLIBRE_CSS_SRC}</style>
   ${pmtilesScriptTag}
-  <script id="mlgl-shared" type="text/plain">${MAPLIBRE_SHARED_SRC}</script>
-  <script id="mlgl-worker" type="text/plain">${MAPLIBRE_WORKER_SRC}</script>
-  <script id="mlgl-main" type="text/plain">${MAPLIBRE_JS_SRC}</script>
+  ${maplibreChunks()}
   <style>
     :root {
       --festie-aqua: ${brand.aqua}; --festie-self: ${brand.self}; --festie-self-ring: ${withAlpha(brand.self, 0.25)};
@@ -489,51 +649,7 @@ export function buildMapHtml(
     // setters keep this top-level copy in step for renderPins/renderMapData.
     var PLACE_TAPS = true;
 
-    // The saved archive is read by byte range over the bridge. RN owns the file
-    // and answers each request with that slice as base64, so no message or string
-    // is ever the size of the archive. An unanswered read times out so a tile
-    // fetch cannot hang the map.
-    var ARCHIVE_READS = {};
-    var ARCHIVE_SEQ = 0;
-    var ARCHIVE_READ_TIMEOUT_MS = 20000;
-    // A reply is injected into whichever page is loaded when RN finishes the read, and ids
-    // restart at 1 per document. The per-document nonce lets a page ignore a reply to a read
-    // that an earlier page asked for.
-    var ARCHIVE_NONCE = Math.random().toString(36).slice(2) + Date.now().toString(36);
-    window.__festieArchiveChunk = function (id, nonce, b64) {
-      if (nonce !== ARCHIVE_NONCE) return;
-      var read = ARCHIVE_READS[id];
-      if (!read) return;
-      delete ARCHIVE_READS[id];
-      clearTimeout(read.timer);
-      if (typeof b64 !== 'string') { read.reject(new Error('archive range unavailable')); return; }
-      var bin = atob(b64);
-      var bytes = new Uint8Array(bin.length);
-      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      read.resolve({ data: bytes.buffer });
-    };
-    function bridgedArchiveSource(url) {
-      return {
-        getKey: function () { return url; },
-        getBytes: function (offset, length) {
-          return new Promise(function (resolve, reject) {
-            var id = ++ARCHIVE_SEQ;
-            var timer = setTimeout(function () {
-              delete ARCHIVE_READS[id];
-              reject(new Error('archive range timed out'));
-            }, ARCHIVE_READ_TIMEOUT_MS);
-            ARCHIVE_READS[id] = { resolve: resolve, reject: reject, timer: timer };
-            post({ type: 'archive-range', id: id, nonce: ARCHIVE_NONCE, offset: offset, length: length });
-          });
-        }
-      };
-    }
-
-    function post(msg) {
-      if (window.ReactNativeWebView) {
-        window.ReactNativeWebView.postMessage(JSON.stringify(msg));
-      }
-    }
+    ${ARCHIVE_AND_POST}
 
     // The place the open card or the way bar is about, as 'kind:id'. Kept here because renderPins and
     // renderMapData rebuild every element, which would drop the ring.
@@ -918,18 +1034,7 @@ export function buildMapHtml(
       maplibregl = mod;
       if (!maplibregl || !maplibregl.Map) { post({ type: 'error', reason: 'no-maplibre' }); return; }
       try {
-        // Phase 3A: when a vector basemap is configured, register the pmtiles
-        // protocol so MapLibre can resolve pmtiles-scheme sources. The pmtiles
-        // UMD script was loaded in the head, so the pmtiles global is present; if
-        // it somehow is not we fall through (the vector source then errors and RN
-        // falls back to the honest list) rather than throwing here.
-        if (USE_PMTILES && typeof pmtiles !== 'undefined' && pmtiles.Protocol) {
-          try {
-            var protocol = new pmtiles.Protocol();
-            if (SAVED_ARCHIVE_URL) protocol.add(new pmtiles.PMTiles(bridgedArchiveSource(SAVED_ARCHIVE_URL)));
-            maplibregl.addProtocol('pmtiles', protocol.tile);
-          } catch (e) {}
-        }
+        ${REGISTER_PMTILES}
         // Closer than this the site plan is only a blur.
         var CREW_MAX_ZOOM = 19;
         var map = new maplibregl.Map({
@@ -1149,83 +1254,82 @@ export function buildMapHtml(
       }
     }
 
-    // MapLibre 6 is ESM-only. Its entry module imports a shared chunk by the
-    // RELATIVE specifier './maplibre-gl-shared.mjs', and it derives its worker
-    // URL from import.meta.url - neither of which resolves in a document that
-    // has no base URL (this one is handed to the WebView as a raw HTML string).
-    // So the three vendored chunks are parked in <head> as non-executing
-    // type="text/plain" blocks and reassembled here into blob: modules, with
-    // that one specifier rewritten to the shared chunk's blob URL. blob: was
-    // already granted on script-src/worker-src - MapLibre has always spawned
-    // its render workers from blob URLs - so the CSP is unchanged.
-    var maplibregl;
+    ${LOAD_MAPLIBRE}
+  </script>
+</body>
+</html>`;
+}
 
-    function blobUrl(src) {
-      return URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+export interface MapPageDocument {
+  /** Gives the ground and the hosts that the policy permits: the festival's own archive and its drawn plan. */
+  mapConfig: FestivalMapConfig | null | undefined;
+  /** The archive on this phone, or null. The page then reads it through `archive-range` messages. */
+  savedArchive: { url: string } | null;
+  /** The organizer's editor: every pin on its exact point, no groups. */
+  exact: boolean;
+  /** Only for the ground before the first picture. A later change goes through `setLook`, never through a new document. */
+  openingTheme: ThemePreference;
+}
+
+/**
+ * The document of the new festival map: the shared page (`@festie/shared/map/mapPage`, bundled by
+ * scripts/vendor-map-page.mjs), hosted by lib/mapPageHost.ts.
+ *
+ * SECURITY: as with buildMapHtml, no name and no position is ever in this string. The page says `ready`, and all data
+ * goes in through `mapPageScript` (lib/webviewBridge.ts). `readMapPageMessage` checks what comes back.
+ */
+export function buildMapPageHtml({ mapConfig, savedArchive, exact, openingTheme }: MapPageDocument): string {
+  const source = groundSource(mapConfig);
+  const ground = savedArchive ? { ...source, url: `pmtiles://${savedArchive.url}` } : source;
+  const plan = extractSiteplan(mapConfig);
+  const csp = contentPolicy(savedArchive ? null : pmtilesHost(mapConfig), plan && new URL(plan.imageUrl).hostname);
+  const usePmtiles = ground.base === 'archive';
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta http-equiv="Content-Security-Policy" content="${csp}" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <style>${MAPLIBRE_CSS_SRC}</style>
+  ${usePmtiles ? `<script>${PMTILES_JS_SRC}</script>` : ''}
+  ${maplibreChunks()}
+  <style>
+    html, body, #map { margin: 0; padding: 0; height: 100%; width: 100%; }
+    body { background: ${MAP_INK[openingTheme].ground}; }
+    /* Zoom buttons: 44px targets (maplibre ships 29px), only for a screen reader and the organizer editor. */
+    .maplibregl-ctrl-group { display: none; }
+    .festie-zoom-buttons .maplibregl-ctrl-group { display: block; margin: 0 0 ${spacing[3]}px; }
+    .maplibregl-ctrl-group button { width: 44px; height: 44px; }
+    /* maplibre ships them for a white ground, which Daylight keeps. */
+    #map:not(.fm-day) .maplibregl-ctrl-group { background: ${colors.bg.elevated}; box-shadow: 0 0 0 1px ${DARK_CHROME.chipBorder}; }
+    #map:not(.fm-day) .maplibregl-ctrl-group button + button { border-top: 1px solid ${DARK_CHROME.chipBorder}; }
+    @media (forced-colors: none) { #map:not(.fm-day) .maplibregl-ctrl-group .maplibregl-ctrl-icon { filter: invert(1); } }
+    /* The organizer's taps for a zone or a drawn plan, before there is enough of them to draw it. Above every mark. */
+    .festie-draft-dot {
+      width: 12px; height: 12px; border-radius: 50%; box-sizing: content-box;
+      background: ${colors.accent.aqua}; border: 2px solid ${colors.text.onAccent}; z-index: 9; pointer-events: none;
     }
-    // The vendored chunks ride in <head> as non-executing text blocks.
-    function chunk(id) {
-      return document.getElementById(id).textContent;
+    .fm-day .festie-draft-dot { background: ${colorsDaylight.accent.aqua}; border-color: ${colorsDaylight.text.onAccent}; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <script>${MAP_PAGE_JS_SRC}</script>
+  <script>
+    var USE_PMTILES = ${usePmtiles};
+    var SAVED_ARCHIVE_URL = ${safeJsonForScript(savedArchive ? savedArchive.url : null)};
+    ${ARCHIVE_AND_POST}
+
+    // Takes calls from React Native from now on, so the data can come while MapLibre still loads.
+    var mapLibreIsHere = FestieMapPage.openMapPage(post, ${safeJsonForScript({ ground: { ...ground, saved: !!savedArchive }, exact })});
+    function init(mod) {
+      maplibregl = mod;
+      if (!maplibregl || !maplibregl.Map) { post({ type: 'error', reason: 'no-maplibre' }); return; }
+        ${REGISTER_PMTILES}
+      mapLibreIsHere(maplibregl);
     }
 
-    try {
-      // MapLibre 6 is ESM-only. Its entry module imports the shared chunk by the
-      // RELATIVE specifier './maplibre-gl-shared.mjs' (exactly once per chunk -
-      // scripts/vendor-map-runtime.mjs fails the regen if that stops holding),
-      // and it derives its worker URL from import.meta.url. Neither resolves in
-      // a document with no base URL, so both become blob: URLs here. blob: was
-      // already granted on script-src/worker-src - MapLibre has always spawned
-      // its render workers from blob URLs - so the CSP is unchanged.
-      var sharedUrl = blobUrl(chunk('mlgl-shared'));
-
-      // The render worker cannot be handed sharedUrl, and cannot be a module
-      // worker at all, because this document ALWAYS has an opaque origin: it is
-      // given to the WebView as a raw HTML string, so it loads at about:blank.
-      // At an opaque origin Chromium refuses module workers outright, and refuses a worker any blob
-      // the DOCUMENT minted (it counts as a local resource). A worker may still
-      // import a blob it minted itself, so the shim below is a CLASSIC script
-      // that carries both chunks and mints its own. It buffers messages that
-      // arrive before the dynamic import installs MapLibre's listeners and
-      // replays them: unlike a static import, the shim's own evaluation
-      // finishes - opening the message port - before the module is in.
-      // Both specifier rewrites below pass a replacer FUNCTION, not a string: a
-      // string replacement would interpret the $-patterns ($&, $n and friends)
-      // inside the blob: URL it substitutes.
-      var workerUrl = blobUrl(
-        'var s=URL.createObjectURL(new Blob([' +
-          JSON.stringify(chunk('mlgl-shared')) +
-          '],{type:"text/javascript"}));' +
-          'var w=URL.createObjectURL(new Blob([' +
-          JSON.stringify(chunk('mlgl-worker')) +
-          '.replace("./maplibre-gl-shared.mjs",function(){return s})],{type:"text/javascript"}));' +
-          'var q=[],ready=false;' +
-          'self.addEventListener("message",function(e){if(!ready)q.push(e.data);});' +
-          'import(w).then(function(){ready=true;' +
-          'for(var i=0;i<q.length;i++)self.dispatchEvent(new MessageEvent("message",{data:q[i]}));' +
-          'q=[];});',
-      );
-
-      // MapLibre reaches the Worker constructor by several routes, always
-      // asking for a module (it even re-wraps the URL in a second module shim
-      // when it reads it as cross-origin), and every one of those routes is refused at an opaque origin.
-      // So the document supplies the worker instead of the URL: the shim
-      // above is the only worker this page may run, and MapLibre's own
-      // module/classic and same/cross-origin branching drops out. Nothing else
-      // in this document constructs a Worker.
-      var NativeWorker = window.Worker;
-      window.Worker = function () {
-        return new NativeWorker(workerUrl);
-      };
-
-      import(blobUrl(chunk('mlgl-main').replace('./maplibre-gl-shared.mjs', function () { return sharedUrl; }))).then(
-        init,
-        // Same contract as the old script.onerror path: RN falls back to the
-        // honest list rather than showing a dead canvas.
-        function () { post({ type: 'error', reason: 'no-maplibre' }); },
-      );
-    } catch (e) {
-      post({ type: 'error', reason: 'no-maplibre' });
-    }
+    ${LOAD_MAPLIBRE}
   </script>
 </body>
 </html>`;

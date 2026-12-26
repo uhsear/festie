@@ -3,7 +3,7 @@
 
 /**
  * mapStyle.ts — pure MapLibre style selection for the festival map (Phase 3A),
- * shared by web (CrewMap, OfflineMap.web) and the native WebView document.
+ * shared by web (OfflineMap.web) and the native WebView document.
  *
  * A festival with NO `offlineBasemap.pmtilesUrl` renders the online OpenFreeMap
  * vector basemap (themed). Only when a festival carries a valid https PMTiles URL

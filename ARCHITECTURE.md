@@ -371,7 +371,7 @@ A festival has two independent ways to leave the main list. They differ in what 
 
 ### Offline queue replay
 
-- Web persists the queue in IndexedDB. `useOfflineQueueBridge` (`packages/web/src/hooks/`) hands it to `registerOfflineQueue` in `@festie/shared`. Mobile uses `packages/shared/src/services/offlineQueue.ts`, which persists to the storage adapter that `packages/mobile/bootstrap.ts` configures (AsyncStorage).
+- Web persists the queue in IndexedDB. Until IndexedDB has committed a write, a copy in localStorage (`festie-offline-unstored:*`) covers a reload. The next page load or drain moves a leftover copy into IndexedDB, and a sign-out removes it. A create that may be saved already is not sent again after 23 hours, because the server keeps its idempotency reply for 24: it surfaces as a failed sync (web only). `useOfflineQueueBridge` (`packages/web/src/hooks/`) hands it to `registerOfflineQueue` in `@festie/shared`. Mobile uses `packages/shared/src/services/offlineQueue.ts`, which persists to the storage adapter that `packages/mobile/bootstrap.ts` configures (AsyncStorage).
 - Replay is oldest-first. `drainQueue` runs from `packages/mobile/components/OfflineBanner.tsx` on a NetInfo change, on app foreground, and on a backoff timer while writes stay pending. `markOnlineAndDrain` in `packages/shared/src/services/api.ts` also drains it when a successful request shows the app is back online.
 - Entries older than 7 days (`MAX_QUEUE_AGE_MS`) are dropped and surface as a failed sync. A transient failure retries up to 5 times. A permanent 4xx moves the entry to `uiStore.failedSync` for the user to retry or dismiss.
 - SOS routes are never queued. They are online-only (see the comment in `api.ts`).

@@ -116,6 +116,8 @@ export default defineConfig({
             { name: 'icons', test: /lucide-react/, tags: ['$initial'], priority: 5 },
             { name: 'export-tools', test: /html-to-image/, priority: 4 },
             { name: 'telemetry', test: /@sentry|web-vitals|workbox/, tags: ['$initial'], priority: 3 },
+            // The other icons that two lazy pages share: one file of 4 KB. Each was a file of its own, up to 19 for one page.
+            { name: 'icons-late', test: /lucide-react/, minShareCount: 2, priority: 1 },
           ],
         },
       },
@@ -201,6 +203,10 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
       '@festie/shared': path.resolve(__dirname, '../shared/src'),
+      // The reader for saved maps. The package's built file is for old browsers and keeps every part, so the build takes its
+      // source, which leaves out what the map does not use.
+      pmtiles: path.resolve(__dirname, './node_modules/pmtiles/src/index.ts'),
+      fflate: path.resolve(__dirname, './noFflate.ts'),
     },
   },
   server: {

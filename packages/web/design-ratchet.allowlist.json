@@ -625,18 +625,6 @@
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
-      "file": "src/components/crew/CrewMap.tsx",
-      "rule": "loop",
-      "max": 1,
-      "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
-    },
-    {
-      "file": "src/components/crew/CrewMap.tsx",
-      "rule": "raw-button",
-      "max": 10,
-      "reason": "Offender today. A part of src/components/ui replaces it, then the entry is deleted."
-    },
-    {
       "file": "src/components/crew/CrewPhotosCard.tsx",
       "rule": "button-class",
       "max": 2,
@@ -1880,32 +1868,14 @@
     },
     {
       "file": "src/styles/components.css",
-      "rule": "capitals",
-      "max": 1,
-      "reason": "Offender today. A label is 14/600 in sentence case (sectionHeading), then the entry is deleted."
-    },
-    {
-      "file": "src/styles/components.css",
-      "rule": "hex",
-      "max": 7,
-      "reason": "Map marker rings and label ink: white in both themes so a marker reads on any basemap."
-    },
-    {
-      "file": "src/styles/components.css",
-      "rule": "loop",
-      "max": 2,
-      "reason": "Offender today. Only a spinner, a skeleton and the waving flag may repeat; else the entry is deleted."
-    },
-    {
-      "file": "src/styles/components.css",
       "rule": "radius",
-      "max": 5,
+      "max": 1,
       "reason": "Offender today. Corner 12 is rounded, 20 is rounded-xl and a pill is rounded-full; then the entry is deleted."
     },
     {
       "file": "src/styles/components.css",
       "rule": "rgb",
-      "max": 8,
+      "max": 1,
       "reason": "Shadow alpha, the --accent-coral-rgb channel variable for marker glow, and the zone outline fallback: shadows are not theme colours."
     },
     {

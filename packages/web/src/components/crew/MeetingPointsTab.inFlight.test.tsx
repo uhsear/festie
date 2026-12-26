@@ -14,9 +14,10 @@ vi.mock('../../lib/toastContext', () => ({
 }));
 vi.mock('./CrewStatus', () => ({ default: () => null }));
 vi.mock('./LiveLocationControls', () => ({ default: () => null }));
-vi.mock('./CrewMap', () => ({ default: () => null }));
+vi.mock('./crew-map/PlainMap', () => ({ default: () => null }));
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => ({}),
+  useLocation: () => ({ state: {} }),
   useNavigate: () => vi.fn(),
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));

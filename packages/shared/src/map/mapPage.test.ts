@@ -94,7 +94,7 @@ describe('names', () => {
       'First aid',
       'Main Stage. Playing now: Volt, until 10:30',
       'Maya Cruz, live',
-      'Meeting spot: Totem, meet at 11:00',
+      'Meeting point: Totem, meet at 11:00',
       'Sub. Next: Marlow at 11:00',
     ]);
     expect(root.querySelector('[aria-label="Map marker"]')).toBeNull();
@@ -197,7 +197,7 @@ describe('people', () => {
     open();
     page.set({ friends: [MAYA, { ...FINN, age: '12 min' }] });
     vi.advanceTimersByTime(1000);
-    const old = button('Finn Moore, last seen 12 min ago').parentElement!;
+    const old = button('Finn Moore, Seen 12 min ago').parentElement!;
     expect(old.querySelector('.fm-old')).not.toBeNull();
     expect(old.querySelector('.fm-name')!.textContent).toBe('Finn 12 min');
     page.set({ friends: [MAYA, FINN] });
@@ -361,6 +361,22 @@ describe('a tap', () => {
 });
 
 describe('an open card', () => {
+  it('takes the marks under it out of the way of the keyboard, and gives them back when it closes', () => {
+    open();
+    const stops = () => [...root.querySelectorAll<HTMLElement>('.fm-hit')].filter((e) => e.tabIndex === 0).length;
+    expect(stops()).toBe(names().length);
+    const main = 'Main Stage. Playing now: Volt, until 10:30';
+    page.covers([{ l: 0, t: middle('stage:main').y - 30, r: SCREEN.w, b: SCREEN.h }]);
+    expect(button(main).tabIndex).toBe(-1);
+    expect(button('Sub. Next: Marlow at 11:00').tabIndex).toBe(0);
+    // Whoever closes the card can still give the focus back to its mark.
+    expect(page.focus('stage:main')).toBe(true);
+    page.covers([{ l: 0, t: 0, r: SCREEN.w, b: SCREEN.h }]);
+    expect(stops()).toBe(0);
+    page.covers(COVERS);
+    expect(stops()).toBe(names().length);
+  });
+
   it('whose mark goes away leaves the focus on the map', () => {
     open();
     button('Sub. Next: Marlow at 11:00').focus();

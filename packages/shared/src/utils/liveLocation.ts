@@ -33,7 +33,7 @@ export function decideBackgroundFix(
 }
 
 // ── Phase 4C presentation helpers (heading / battery / share-window) ──────────
-// Pure formatters shared by the web CrewMap + mobile OfflineMap peer renderers so
+// Pure formatters shared by the web PlainMap + mobile OfflineMap peer renderers so
 // a peer's direction-of-travel, battery, and remaining share window read
 // identically on every surface. All total/defensive: absent/invalid => null so a
 // caller can simply skip the chip.
