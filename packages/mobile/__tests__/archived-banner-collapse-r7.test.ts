@@ -23,7 +23,7 @@ describe('ArchivedBanner collapse', () => {
 
   it('links the Wrap from the opened detail, for a signed-in person, at a 44pt target', () => {
     expect(src).toMatch(
-      /\{open && signedIn \? \(\s*<AppPressable style=\{s\.wrapLink\} onPress=\{\(\) => router\.push\('\/wrap'\)\} accessibilityRole="button">\s*<Text [^>]*>\{COPY\.wrap\.openNeutral\}/,
+      /\{open && signedIn \? \(\s*<AppPressable style=\{s\.wrapLink\} onPress=\{\(\) => leaveSheet\(\(\) => router\.push\('\/wrap'\)\)\}accessibilityRole="button">\s*<Text [^>]*>\{COPY\.wrap\.openNeutral\}/,
     );
     expect(src).toMatch(/wrapLink: \{[^}]*minHeight: 44/);
   });
