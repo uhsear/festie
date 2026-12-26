@@ -44,6 +44,18 @@ describe('Dialog', () => {
     expect(screen.getByRole('button', { name: 'Inside' })).toBeInTheDocument();
   });
 
+  it('has its description read out with the title', () => {
+    renderDialog();
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Pick a new name.');
+  });
+
+  it('lets a long description scroll away: only the title and Close stay in view', () => {
+    renderDialog();
+    const header = screen.getByRole('button', { name: 'Close' }).parentElement!;
+    expect(header).toContainElement(screen.getByRole('heading', { name: 'Rename crew' }));
+    expect(header).not.toContainElement(screen.getByText('Pick a new name.'));
+  });
+
   it('uses an opaque surface and an overlay level that stacks nested dialogs', () => {
     renderDialog();
     const dialog = screen.getByRole('dialog', { name: 'Rename crew' });
@@ -61,8 +73,6 @@ describe('Dialog', () => {
     renderDialog();
     const header = screen.getByRole('button', { name: 'Close' }).parentElement!;
     expect(header).toHaveClass('sticky', '-top-5');
-    // Pinned with it at 200% text on a small phone, the description would cover the buttons.
-    expect(header).not.toContainElement(screen.getByText('Pick a new name.'));
   });
 
   it('keeps the last row at the bottom edge while the body scrolls, and a question has no X', () => {

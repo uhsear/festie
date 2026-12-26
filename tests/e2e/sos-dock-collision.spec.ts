@@ -241,7 +241,6 @@ async function crewOfTwo(page: Page, browser: Browser, app: { baseUrl: string },
 
 /** A tap where the finger lands, whatever lies there. `click()` would wait until the button is free. */
 async function tapMiddle(page: Page, button: Locator) {
-  await button.scrollIntoViewIfNeeded();
   const box = await boxOf(button);
   await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
 }
@@ -258,6 +257,7 @@ for (const [width, height] of [[320, 568], [568, 320]] as const) {
     await expect(page.locator('[data-sos] button')).toBeVisible();
     // By its role, so it is found only where a screen reader finds it: outside the part that the dialog hides.
     await expect(page.getByRole('alert').filter({ hasText: 'needs help' })).toHaveCount(1);
+    await send.scrollIntoViewIfNeeded();
     await tapMiddle(page, send);
     await expect.poll(crew.raisers).toContain(crew.username);
     await crew.friend.close();
@@ -337,12 +337,20 @@ for (const [width, height] of [[320, 568], [568, 320]] as const) {
       const dialog = page.getByRole('dialog');
       const act = dialog.getByRole('button', { name: end });
       await expect(act).toBeVisible();
-      await act.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      // The best of all scroll positions, because a person scrolls until the button shows.
       const reached = await act.evaluate((el) => {
-        const { left, top, width: w, height: h } = el.getBoundingClientRect();
-        let points = 0;
-        for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) if (el.contains(document.elementFromPoint(left + (w * i) / 12, top + (h * j) / 12))) points++;
-        return points / 121;
+        const card = el.closest('[role="dialog"]')!;
+        let best = 0;
+        let bestAt = 0;
+        for (let at = 0; at <= card.scrollHeight - card.clientHeight + 10; at += 10) {
+          card.scrollTop = at;
+          const { left, top, width: w, height: h } = el.getBoundingClientRect();
+          let points = 0;
+          for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) if (el.contains(document.elementFromPoint(left + (w * i) / 12, top + (h * j) / 12))) points++;
+          if (points / 121 > best) [best, bestAt] = [points / 121, at];
+        }
+        card.scrollTop = bestAt;
+        return best;
       });
       expect(reached, `the part of "${end}" that takes a tap`).toBeGreaterThan(0.95); // The rest is outside its round corners.
       await tapMiddle(page, act);

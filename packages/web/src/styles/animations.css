@@ -279,7 +279,8 @@
 }
 
 /* Page enter. CSS instead of motion/react so first paint does not load the motion runtime. The reduced-motion
-   block below collapses it. */
+   block below collapses it. `backwards`: with `both`, Safari keeps the page in a layer of its own once it ends, and an
+   SOS then lies over the open crew list. */
 @keyframes page-fade-in {
   from {
     opacity: 0;
@@ -290,7 +291,7 @@
 }
 
 .page-fade-in {
-  animation: page-fade-in var(--duration-fast) var(--ease-out) both;
+  animation: page-fade-in var(--duration-fast) var(--ease-out) backwards;
 }
 
 /* Day change on the Lineup and the Grid: one short move from the side of the new day. `backwards` leaves no transform
