@@ -290,8 +290,15 @@ test.describe('festival planner browser regression', () => {
       await context.setOffline(true);
       await page.goto(`${app.baseUrl}/map`);
       // The fixture festival has no map to download, so only the streets are missing and the page says so.
-      await expect(page.getByRole('region', { name: /map with/i }).getByRole('button', { name: /^Main Stage/ })).toBeVisible();
-      await expect(page.getByText('Streets need signal').first()).toBeAttached();
+      const drawsMaps = await page.evaluate(() => document.createElement('canvas').getContext('webgl2') !== null);
+      if (drawsMaps) {
+        await expect(page.getByRole('region', { name: /map with/i }).getByRole('button', { name: /^Main Stage/ })).toBeVisible();
+        await expect(page.getByText('Streets need signal').first()).toBeAttached();
+      } else {
+        // Firefox on a CI runner has no WebGL. The page says that only once every map script is there, and keeps the list.
+        await expect(page.getByText(/This browser can’t draw the map/)).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Stages' }).getByRole('button', { name: /^Main Stage/ })).toBeVisible();
+      }
       await expect(page.getByText('The map couldn’t load. Check your connection and try again.')).toHaveCount(0);
       expect(pageErrors).toEqual([]);
     } finally {
