@@ -33,6 +33,10 @@ describe('top picks card', () => {
     expect(card).not.toContain(needle);
   });
 
+  it('wraps its heading inside the card at large text', () => {
+    expect(card).toMatch(/ {2}cardTitle: \{[^}]*flexShrink: 1,/);
+  });
+
   it('gives way to the fallback before the festival ends and for a crew of one', () => {
     expect(card).toContain('if (!hub.isPast || hub.memberCount < 2) return fallback;');
   });
