@@ -379,6 +379,20 @@ describe('AdminFestivals in organizer mode', () => {
     expect(screen.getAllByRole('button', { name: 'Back to my festivals' }).length).toBeGreaterThan(0);
   });
 
+  it('says that the festival was deleted, also when the list was read before the deletion', async () => {
+    let listReads = 0;
+    mockGet.mockImplementation(async (path: string) => {
+      if (path !== '/manage/festivals') throw new ApiClientError('Not found', 404, 'NOT_FOUND');
+      listReads += 1;
+      return [{ id: 'f1', name: 'Fest', location: 'Here', organizationId: 'org-a', slug: null, published: false, deleted: listReads > 1, publishRequestedAt: null, publishReviewNote: null, updatedAt: FULL.updatedAt }];
+    });
+    render([org()]);
+    expect(await screen.findByText('Fest was deleted')).toBeInTheDocument();
+    expect(screen.getByText(/Festie can restore a deleted festival if you ask\. Write to support@festie\.us\./)).toBeInTheDocument();
+    expect(screen.queryByText(/removed from its team/)).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Back to my festivals' }).length).toBeGreaterThan(0);
+  });
+
   it('creates a draft in the chosen organization with the browser time zone', async () => {
     search = { view: 'edit' };
     mockPost.mockResolvedValue({ id: 'new1' });

@@ -635,6 +635,26 @@ export function describeDeleteImpact(impact: DeleteImpact | null, scope: 'admin'
   return `${p} joined this festival and ${c}. They lose access. ${after}`;
 }
 
+/** What an organizer reads in place of festivals that were deleted. Null when none of them was. */
+export function describeDeletedFestivals(festivals: { name: string; deleted: boolean }[]): { title: string; message: string } | null {
+  const gone = festivals.filter((f) => f.deleted);
+  if (gone.length === 0) return null;
+  return {
+    title: gone.length === 1 ? `${gone[0]!.name} was deleted` : 'Your festivals were deleted',
+    message: `Festie can restore a deleted festival if you ask. Write to support@festie.us. ${DELETED_FESTIVAL_PURGE}`,
+  };
+}
+
+const peopleText = (n: number) => (n === 1 ? '1 person' : `${n} people`);
+
+/** Asked before the held alerts of a festival go out. Each person gets one alert, however many changes it covers. */
+export const heldAlertQuestion = (people: number, changes: number): string =>
+  `${peopleText(people)} ${people === 1 ? 'gets' : 'get'} one alert about ${pluralize(changes, 'change')}. Pressing it twice sends nothing more.`;
+
+/** Said after they went out. */
+export const heldAlertSent = (people: number, changes: number): string =>
+  `Told ${peopleText(people)} about ${pluralize(changes, 'change')}.`;
+
 interface HeldChangeLike {
   kind: 'moved' | 'removed' | 'entry_cancelled';
   artist: string;

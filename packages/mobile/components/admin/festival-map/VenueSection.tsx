@@ -3,13 +3,16 @@ import AppPressable from '../../AppPressable';
 import SectionLabel from '../../SectionLabel';
 import { LabeledTextInput } from '..';
 import type { Dispatch, SetStateAction } from 'react';
-import type { ArmedTarget } from '@festie/shared/utils';
+import type { ArmedTarget, FarPoint, Vertex } from '@festie/shared/utils';
+import FarPointNote from './FarPointNote';
 import { useStyles } from './styles';
 
 interface VenueSectionProps {
   applyVenueText: () => void;
   armVenue: () => void;
   armed: ArmedTarget;
+  far: FarPoint | null;
+  onSwap: (coord: Vertex) => void;
   setVenueError: Dispatch<SetStateAction<string | null>>;
   setVenueText: Dispatch<SetStateAction<string>>;
   venue: { latitude: number; longitude: number; } | null;
@@ -21,6 +24,8 @@ export default function VenueSection({
   applyVenueText,
   armVenue,
   armed,
+  far,
+  onSwap,
   setVenueError,
   setVenueText,
   venue,
@@ -71,6 +76,7 @@ export default function VenueSection({
         >
           <Text style={styles.armBtnText}>Use</Text>
         </AppPressable>
+        <FarPointNote far={far} onSwap={onSwap} />
       </View>
     </>
   );

@@ -27,6 +27,7 @@ import {
   createManageFestival,
   describeStaleSave,
   organizerFestivalDates,
+  fetchDeletedNotice,
   fetchManageFestivals,
   fetchManageMe,
   isOrgOwner,
@@ -58,6 +59,22 @@ describe('organizer API paths', () => {
     expect(api.post).toHaveBeenNthCalledWith(1, '/manage/festivals', { name: 'Fest', organizationId: 'org-a' });
     expect(api.post).toHaveBeenNthCalledWith(2, '/manage/festivals/a%20b%2F1/publish-request');
     expect(api.delete).toHaveBeenCalledWith('/manage/festivals/a%20b%2F1/publish-request');
+  });
+});
+
+describe('fetchDeletedNotice', () => {
+  it('names the refused festival only when the list says it was deleted', async () => {
+    for (const [id, title] of [['f1', 'Gone Fest was deleted'], ['f2', undefined], ['f3', undefined]] as const) {
+      api.get.mockResolvedValueOnce([{ id: 'f1', name: 'Gone Fest', deleted: true }, { id: 'f2', name: 'Here Fest', deleted: false }]);
+      expect((await fetchDeletedNotice(id))?.title).toBe(title);
+    }
+  });
+
+  it('is null when the list cannot be read, so the screen keeps its plain refusal', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    api.get.mockRejectedValueOnce(new Error('offline'));
+    expect(await fetchDeletedNotice('f1')).toBeNull();
+    warn.mockRestore();
   });
 });
 
