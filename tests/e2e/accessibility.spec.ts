@@ -1,6 +1,6 @@
 import { test, expect, createCrewViaApi, registerViaApi, signIn } from './fixtures.js';
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Automated accessibility scan (axe-core) over the key guest-reachable routes,
@@ -261,6 +261,20 @@ test.describe('accessibility (axe) — signed-in routes', () => {
   });
 });
 
+test('accessibility (axe) — the letters of a face are not the visible label of its button', async ({ app, page }) => {
+  // Two names give two letters. Axe skips a single one, so the accounts above never showed this.
+  const [username, password] = ['Jane Doe', 'Str0ngTest!Pw7'];
+  const made = await page.context().request.post(`${app.baseUrl}/api/v1/auth/register`, {
+    headers: { 'content-type': 'application/json', 'x-festie-request': '1' },
+    data: { username, password, confirmPassword: password, dateOfBirth: '1995-01-01', tosAccepted: true, email: 'jane.doe@example.com' },
+  });
+  expect(made.ok(), await made.text()).toBe(true);
+  await signIn(page, app, username, password);
+  const face = page.getByRole('button', { name: 'Open user menu' }).getByRole('img', { name: username });
+  expect(await face.evaluate((el) => getComputedStyle(el, '::before').content)).toContain('JD');
+  await expectNoGatingViolations(page, 'a page with a two-letter face');
+});
+
 test.describe('accessibility (axe) — open dialog', () => {
   test('no serious/critical a11y violations in the Create Crew dialog', async ({ app, page }) => {
     await registerViaApi(page.context(), app, `a11ydialog_${Date.now()}`);
@@ -269,4 +283,126 @@ test.describe('accessibility (axe) — open dialog', () => {
     await expect(page.getByRole('dialog')).toBeVisible();
     await expectNoGatingViolations(page, 'the Create Crew dialog');
   });
+});
+
+/** What a reader cannot read: a word cut in two, or one that comes closer than `air` px to the sides of its control. */
+async function badWords(root: Locator, air = 0) {
+  return root.evaluate((el, room) => {
+    const bad: string[] = [];
+    const range = document.createRange();
+    const nodes = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    while (nodes.nextNode()) {
+      const node = nodes.currentNode as Text;
+      const holder = node.parentElement!;
+      if (holder.closest('.sr-only') || !holder.getClientRects().length) continue;
+      const box = (holder.closest('button, a, [role="tab"]') ?? el).getBoundingClientRect();
+      for (const word of node.data.matchAll(/[^\s-]+/g)) {
+        range.setStart(node, word.index);
+        range.setEnd(node, word.index + word[0].length);
+        const at = range.getBoundingClientRect();
+        if (at.width <= 1) continue;
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) bad.push(`${word[0]} is cut in two`);
+        const left = Math.floor(Math.min(at.left - box.left, box.right - at.right));
+        if (left < room) bad.push(`${word[0]} has ${left} px beside it`);
+      }
+    }
+    return bad;
+  }, air);
+}
+
+test.describe('accessibility (text size) — signed-in parts at 200 % text', () => {
+  // The two ways a reader gets large text: a larger root size, and a larger browser font, which also moves the rem breakpoints.
+  const WAYS = ['page', 'browser'] as const;
+
+  async function openAs(page: Page, app: { baseUrl: string }, username: string) {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await registerViaApi(page.context(), app, username);
+    await createCrewViaApi(page.context(), app, 'Night Owls');
+  }
+
+  async function enlarge(page: Page, way: (typeof WAYS)[number]) {
+    if (way === 'page') await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    else await (await page.context().newCDPSession(page)).send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  }
+
+  for (const way of WAYS) {
+    test.describe(`with a larger ${way} font`, () => {
+      test.skip(({ browserName }) => way === 'browser' && browserName !== 'chromium', 'Only Chromium lets a test set the browser font.');
+
+      test('the crew tabs keep every word inside its own tab', async ({ app, page }) => {
+        const username = `tabs_${Date.now()}`;
+        await openAs(page, app, username);
+        await signIn(page, app, username);
+        await page.goto(`${app.baseUrl}/crew?tab=members`);
+        const tabs = page.getByRole('tablist', { name: 'Crew tabs' });
+        await expect(tabs).toBeVisible();
+        await enlarge(page, way);
+        for (const width of [320, 360, 390, 430, 600, 767, 768, 900, 1023, 1024, 1100, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          await expect.poll(() => badWords(tabs, 4), `at ${width} px`).toEqual([]);
+        }
+      });
+
+      test('the kinds of meeting point keep air beside their words at 390 px', async ({ app, page }) => {
+        const username = `kinds_${Date.now()}`;
+        await openAs(page, app, username);
+        await signIn(page, app, username);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(`${app.baseUrl}/crew?tab=find`);
+        await page.getByRole('button', { name: /meeting point/i }).first().click();
+        const kinds = page.getByRole('group', { name: 'Meeting point type' });
+        await expect(kinds).toBeVisible();
+        await enlarge(page, way);
+        await expect.poll(() => badWords(kinds, 8)).toEqual([]);
+      });
+
+      test('the status choices keep air beside their words at 390 px', async ({ app, page }) => {
+        const username = `status_${Date.now()}`;
+        await openAs(page, app, username);
+        await signIn(page, app, username);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(`${app.baseUrl}/crew?tab=find`);
+        await page.getByRole('button', { name: 'Share status' }).click();
+        const choices = page.getByRole('group', { name: 'Status presets' });
+        await expect(choices).toBeVisible();
+        await enlarge(page, way);
+        await expect.poll(() => badWords(choices, 8)).toEqual([]);
+      });
+
+      test('the clash heading is whole at 320 px', async ({ app, page }) => {
+        const username = `clash_${Date.now()}`;
+        await openAs(page, app, username);
+        const headers = { 'content-type': 'application/json', 'x-festie-request': '1' };
+        const joined = await page.context().request.post(`${app.baseUrl}/api/v1/profiles`, { headers, data: { festivalId: 'fest-1' } });
+        const { data } = (await joined.json()) as { data: { id: string } };
+        const saved = await page.context().request.put(`${app.baseUrl}/api/v1/profiles/${data.id}`, {
+          headers,
+          data: { picks: { 'set-a': 'must', 'set-b': 'maybe' } },
+        });
+        expect(saved.ok(), await saved.text()).toBe(true);
+        await signIn(page, app, username);
+        await page.setViewportSize({ width: 320, height: 700 });
+        await page.goto(`${app.baseUrl}/picks`);
+        const clashes = page.getByRole('region', { name: 'Schedule clashes' });
+        await expect(clashes).toBeVisible();
+        await enlarge(page, way);
+        // The heading with the overlap and the walk, not the rows under it.
+        const head = clashes.getByRole('heading', { name: /^Schedule clash/ }).locator('xpath=..');
+        await expect(head).toContainText('min walk');
+        await expect.poll(() => badWords(head)).toEqual([]);
+      });
+
+      test('the account menu cuts no word at 320 px', async ({ app, page }) => {
+        // A name of ten letters, longer than the room beside the face.
+        await openAs(page, app, 'Montgomery');
+        await signIn(page, app, 'Montgomery');
+        await page.setViewportSize({ width: 320, height: 700 });
+        await page.getByTestId('profile-badge').click();
+        const menu = page.getByRole('dialog', { name: 'User menu' });
+        await expect(menu).toBeVisible();
+        await enlarge(page, way);
+        await expect.poll(() => badWords(menu)).toEqual([]);
+      });
+    });
+  }
 });

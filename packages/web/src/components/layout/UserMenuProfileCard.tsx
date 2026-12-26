@@ -24,7 +24,8 @@ export default function UserMenuProfileCard({ user }: UserMenuProfileCardProps) 
     <div className="mb-2 flex items-center gap-3 max-md:[--spacing:4px]" data-testid="user-menu-profile">
       <Avatar name={name} image={user.avatarUrl} size="lg" decorative />
       <div className="min-w-0">
-        <p className="type-display-sm line-clamp-2 wrap-anywhere">{name}</p>
+        {/* Grows up to 28px, like the title of the guide: larger, and a name of ten letters breaks inside the word at 320px. */}
+        <p className="type-display-sm line-clamp-2 wrap-anywhere text-[min(1.25rem,28px)]">{name}</p>
         <p className="mt-0.5 line-clamp-3 text-sm text-text-secondary wrap-anywhere">{line}</p>
       </div>
     </div>

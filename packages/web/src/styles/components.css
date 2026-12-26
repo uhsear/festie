@@ -45,8 +45,7 @@
   }
 }
 @media (max-width: 319px) {
-  .crew-category-grid,
-  .crew-type-grid {
+  .crew-category-grid {
     grid-template-columns: repeat(2, 1fr) !important;
   }
 }
