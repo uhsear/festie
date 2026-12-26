@@ -443,7 +443,7 @@ describe('Notification Service — retryQueue / isConfigured', () => {
 
 // Spotify's token endpoint answers 400 invalid_client for bad credentials. The tests stub fetch with that
 // answer instead of calling accounts.spotify.com: the real call flaked on 429s and timeouts from shared CI
-// addresses, and its TLS teardown raced --test-force-exit on Windows (a libuv abort after all tests passed).
+// addresses, and its TLS teardown raced the forced exit that test runs then used on Windows (a libuv abort after all tests passed).
 const realFetch = globalThis.fetch;
 
 describe('lib/spotify edge cases', () => {
