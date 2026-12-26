@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 import type { PictureName } from '@festie/shared/illustrations/meta';
-import { useAuthStore } from '@festie/shared/stores/authStore';
 import GuestFooter from '../layout/GuestFooter';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
@@ -21,8 +20,6 @@ interface MessagePageProps {
 
 /** A page outside the app that says one thing: the name at the top, the words in the middle, the legal links at the end. */
 export default function MessagePage({ title, line, picture, role, waiting, children }: MessagePageProps) {
-  // router.tsx draws the legal links under these pages for a guest only.
-  const signedIn = useAuthStore((s) => s.user != null);
   return (
     <div className="relative z-[1] flex w-full max-w-[44rem] flex-1 flex-col">
       <HomeName />
@@ -42,7 +39,7 @@ export default function MessagePage({ title, line, picture, role, waiting, child
         </div>
         {children && <div className="mt-5 grid max-w-full gap-2">{children}</div>}
       </div>
-      {signedIn && <GuestFooter />}
+      <GuestFooter />
     </div>
   );
 }
