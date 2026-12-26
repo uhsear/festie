@@ -8,10 +8,12 @@ import { useToast } from '../../lib/toastContext';
 import { useIdentities } from '../../hooks/useIdentities';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
 import Button from '../ui/Button';
-import ChangeEmailModal from '../layout/ChangeEmailModal';
 import { Card } from '../ui/Card';
+import { createLazyMount } from '../../lib/lazyMount';
 import SectionTitle from './SectionTitle';
 import { useOfflineControl } from './useOfflineControl';
+
+const lazyChangeEmail = createLazyMount(() => import('../layout/ChangeEmailModal'));
 
 export default function EmailSection() {
   const { toast } = useToast();
@@ -25,6 +27,7 @@ export default function EmailSection() {
   );
   const { cooldown } = useVerificationSent();
   const [showChange, setShowChange] = useState(false);
+  const ChangeEmailModal = lazyChangeEmail.useLazyMount(showChange, () => setShowChange(false));
   // A provider-only account has no password; it confirms the change with a recent re-auth instead.
   const { data: identities } = useIdentities();
   const providerOnly = identities?.hasPassword === false;
@@ -67,11 +70,11 @@ export default function EmailSection() {
             {ACCOUNT_COPY.verifySendLink}
           </Button>
         ) : null}
-        <Button variant="secondary" size="sm" {...offline()} onClick={() => setShowChange(true)} className="min-h-[44px]">
+        <Button variant="secondary" size="sm" {...offline()} onPointerDown={lazyChangeEmail.prefetch} onFocus={lazyChangeEmail.prefetch} onClick={() => setShowChange(true)} className="min-h-[44px]">
           {user.email ? ACCOUNT_COPY.emailChange : ACCOUNT_COPY.emailAdd}
         </Button>
       </div>
-      {showChange && (
+      {showChange && ChangeEmailModal && (
         <ChangeEmailModal
           currentEmail={user.email}
           pendingEmail={user.pendingEmail}

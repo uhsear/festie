@@ -17,7 +17,8 @@ vi.mock('@festie/shared/hooks', () => ({
 vi.mock('@tanstack/react-router', () => ({ useNavigate: () => nav }));
 vi.mock('../../hooks/useSetStatus', () => ({ useNow: () => nowMs }));
 
-import NowNextStrip, { useNowNextFocus, useNowNextToday } from './NowNextStrip';
+import NowNextStrip from './NowNextStrip';
+import { useNowNextFocus, useNowNextToday } from '../../hooks/useNowNext';
 
 const local = (y: number, mo: number, d: number, h: number, mi = 0) => new Date(y, mo, d, h, mi).getTime();
 const mk = (id: string, date: string, startTime: string, endTime: string, dayIndex: number) => ({

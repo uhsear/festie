@@ -30,12 +30,17 @@ vi.mock('@festie/shared/services/admin', () => ({
   withReauth: (run: () => Promise<unknown>, ask: unknown) => mockWithReauth(run, ask),
 }));
 let submitted = 'new@x.us';
-vi.mock('../layout/ChangeEmailModal', () => ({
-  default: ({ onSubmit, needsPassword, pendingEmail }: { onSubmit: (e: string, p?: string) => Promise<void>; needsPassword: boolean; pendingEmail?: string | null }) => (
-    <button data-pending={pendingEmail} onClick={() => onSubmit(submitted, needsPassword ? 'pw' : undefined)}>submit-change</button>
-  ),
-}));
+const form = vi.hoisted(() => ({ fail: false }));
+vi.mock('../layout/ChangeEmailModal', () => {
+  if (form.fail) throw new Error('chunk failed');
+  return {
+    default: ({ onSubmit, needsPassword, pendingEmail }: { onSubmit: (e: string, p?: string) => Promise<void>; needsPassword: boolean; pendingEmail?: string | null }) => (
+      <button data-pending={pendingEmail} onClick={() => onSubmit(submitted, needsPassword ? 'pw' : undefined)}>submit-change</button>
+    ),
+  };
+});
 
+import { onLazyLoadFailed } from '../../lib/lazyMount';
 import EmailSection from './EmailSection';
 
 function setAuth(user: Record<string, unknown>) {
@@ -54,6 +59,26 @@ beforeEach(() => {
 });
 
 describe('EmailSection', () => {
+  // Keep this first: the form stays loaded for the rest of the file.
+  it('says so when the change form does not load, and opens it on the next tap', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const told = vi.fn();
+    const stop = onLazyLoadFailed(told);
+    form.fail = true;
+    setAuth({ id: 'u1', email: 'a@x.us', emailVerified: true });
+    render(<EmailSection />);
+    const change = screen.getByRole('button', { name: ACCOUNT_COPY.emailChange });
+    await userEvent.click(change);
+    await waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('submit-change')).not.toBeInTheDocument();
+    form.fail = false;
+    await userEvent.click(change);
+    expect(await screen.findByText('submit-change')).toBeInTheDocument();
+    expect(told).toHaveBeenCalledTimes(1);
+    stop();
+    logged.mockRestore();
+  });
+
   it('shows Resend only for an unverified email', () => {
     setAuth({ id: 'u1', email: 'a@x.us', emailVerified: false });
     const { unmount } = render(<EmailSection />);

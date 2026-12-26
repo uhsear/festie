@@ -284,6 +284,20 @@ describe('the way on the screen', () => {
     expect(guide.now.walk?.onCourse).toBe(false);
   });
 
+  it('leaves the arrow where it was through a short loss of direction, and has none after it', async () => {
+    const guide = open({ key: 'stage:mesa' });
+    face(8);
+    await walk(guide, [0]);
+    h.heading.value = null;
+    h.reactions[0]!();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(guide.now.walk?.trust).toBe('sure');
+    expect(guide.now.aims.heading.value).toBe(8);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(guide.now.walk?.trust).toBe('none');
+    expect(guide.now.aims.heading.value).toBeNaN();
+  });
+
   it('turns the bearing the short way when the place changes sides of north', async () => {
     const guide = open({ name: 'Tent', coord: { latitude: 35.002, longitude: -86.0002 } });
     await walk(guide, [0]);

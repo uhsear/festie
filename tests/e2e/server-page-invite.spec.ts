@@ -83,8 +83,8 @@ for (const scheme of ['dark', 'light'] as const) {
         expect(colours).not.toContain('rgb(214, 21, 79)'); // #d6154f
         expect(colours).not.toContain('rgb(255, 92, 133)'); // #ff5c85
 
+        // WebKit gives the name without quotes.
         const family = await page.locator('h1').evaluate((el) => getComputedStyle(el).fontFamily);
-        // WebKit and Firefox write the name without quotes.
         expect(family.split(',')[0]!.replace(/["']/g, '')).toBe('Clash Display');
 
         const { ink, fill } = await page.locator('main .ds-cta').first().evaluate((el) => {

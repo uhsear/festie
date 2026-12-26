@@ -1,17 +1,14 @@
 import { useEffect, useRef } from 'react';
-import { ActivityIndicator, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { DISCORD_COPY } from '@festie/shared/constants/discordCopy';
 import { DISCORD_MOBILE_COPY } from '@festie/shared/constants/discordMobileCopy';
 import { useUIStore } from '@festie/shared/stores';
+import LoadingState from '../../components/LoadingState';
+import MessagePage from '../../components/MessagePage';
 import { stashPendingSignup } from '../../components/ProviderButtons';
 import { discordErrorMessage, redeemDiscordLogin } from '../../lib/discordAuth';
 import { afterSignedIn } from '../../lib/afterSignedIn';
 import { discordFlow } from '../../lib/nativeProviders';
-import { makeStyles } from '../../hooks/useTokens';
-
-const useStyles = makeStyles((t) => ({
-  container: { flex: 1, backgroundColor: t.colors.bg.primary, alignItems: 'center', justifyContent: 'center' },
-}));
 
 /**
  * Target of festie://oauth/discord?code=... It finishes only a sign-in this app started and still holds a
@@ -19,7 +16,6 @@ const useStyles = makeStyles((t) => ({
  * code someone sends the user, finds no verifier and is ignored, so it never signs the app in.
  */
 export default function DiscordRedirectScreen() {
-  const styles = useStyles();
   const router = useRouter();
   const { code, error } = useLocalSearchParams<{ code?: string; error?: string }>();
   const started = useRef(false);
@@ -53,8 +49,8 @@ export default function DiscordRedirectScreen() {
   }, [code, error, router]);
 
   return (
-    <View style={styles.container}>
-      <ActivityIndicator />
-    </View>
+    <MessagePage>
+      <LoadingState label={DISCORD_COPY.signingIn} />
+    </MessagePage>
   );
 }

@@ -13,8 +13,14 @@ vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: un
 
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { closeForPageBack } from '../../hooks/usePageBackCloses';
+import { onLazyLoadFailed } from '../../lib/lazyMount';
 import UserMenu from './UserMenu';
 
+const question = vi.hoisted(() => ({ fail: false }));
+vi.mock('../ui/ConfirmDialog', (importOriginal) => {
+  if (question.fail) throw new Error('chunk failed');
+  return importOriginal();
+});
 const { contentLoads } = vi.hoisted(() => ({ contentLoads: vi.fn() }));
 vi.mock('./UserMenuContent', async (importOriginal) => {
   contentLoads();
@@ -33,6 +39,29 @@ describe('UserMenu content', () => {
 });
 
 describe('UserMenu sign out', () => {
+  // Keep this first: the question stays loaded for the rest of the file.
+  it('says so when the question does not load, and asks on the next tap', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const told = vi.fn();
+    const stop = onLazyLoadFailed(told);
+    question.fail = true;
+    render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
+    const signOut = async () => {
+      fireEvent.click(screen.getByTestId('profile-badge'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, { timeout: 5000 }));
+    };
+    await signOut();
+    await waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog', { name: /sign out/i })).toBeNull();
+    question.fail = false;
+    await signOut();
+    expect(await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 })).toBeInTheDocument();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(logout).not.toHaveBeenCalled();
+    stop();
+    logged.mockRestore();
+  });
+
   it('asks before signing out, like Account > Sign out, and removes the browser push token first', async () => {
     let finishCleanup!: () => void;
     unregisterPush.mockReturnValue(new Promise<void>((resolve) => { finishCleanup = resolve; }));
