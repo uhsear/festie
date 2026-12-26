@@ -28,7 +28,8 @@ vi.mock('../lib/toastContext', () => ({
   useToast: () => ({ toast: mockToast }),
 }));
 
-vi.mock('../components/auth/ProviderButtons', () => ({ default: () => null }));
+const mockProviderButtons = vi.hoisted(() => vi.fn((_props: { mode: string; next?: string }) => null));
+vi.mock('../components/auth/ProviderButtons', () => ({ default: mockProviderButtons }));
 
 const mockHandoff = vi.hoisted(() => ({ prefetchFestivalList: vi.fn(), startSignedInHandoff: vi.fn() }));
 vi.mock('../hooks/useFestivalLoader', () => mockHandoff);
@@ -191,6 +192,12 @@ describe('LoginPage', () => {
     await user.type(screen.getByLabelText('Password'), 'secret123');
     await user.click(screen.getByRole('button', { name: 'Sign in' }));
   }
+
+  it('gives the next path to the company buttons', () => {
+    mockSearch = { next: '/set/abc' };
+    render(<LoginPage />);
+    expect(mockProviderButtons.mock.calls.at(-1)![0]).toEqual({ mode: 'signin', next: '/set/abc' });
+  });
 
   it('returns to the next path after sign-in', async () => {
     mockSearch = { next: '/set/abc' };

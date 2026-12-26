@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as ImagePicker from 'expo-image-picker';
-import { api, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
+import { api, fetchDeletedNotice, isApiClientError, mapErrorToUserMessage, uploadSiteplanImage } from '@festie/shared/services';
 import type { FestivalScope } from '@festie/shared/services';
 import { useAuthStore } from '@festie/shared/stores';
 import {
@@ -16,6 +16,7 @@ import {
   setAmenityLabel as renameAmenity,
   setZoneLabel as renameZone,
   parseLatLng,
+  farMapPoints,
   LAT_LNG_ERROR,
   mapDetailAfterSave,
   mapFormFrom,
@@ -112,6 +113,7 @@ export default function FestivalMapEditorScreen() {
   const [loading, setLoading] = useState(!!editingId);
   const [loadError, setLoadError] = useState(false);
   const [forbidden, setForbidden] = useState(false);
+  const [deletedNotice, setDeletedNotice] = useState<Awaited<ReturnType<typeof fetchDeletedNotice>>>(null);
   const [saving, setSaving] = useState(false);
   // A fresh object per error, so the same message twice still scrolls to the top and is announced.
   const [formNotice, setFormNotice] = useState<{ text: string; ok?: boolean } | null>(null);
@@ -208,8 +210,10 @@ export default function FestivalMapEditorScreen() {
       setSiteplanUrl(form.siteplanUrl);
       setSiteplanOpacity(form.siteplanOpacity);
     } catch (err: unknown) {
-      if (isApiClientError(err) && err.status === 403) setForbidden(true);
-      else setLoadError(true);
+      if (isApiClientError(err) && (err.status === 403 || (scope === 'manage' && err.status === 404))) {
+        if (scope === 'manage') setDeletedNotice(await fetchDeletedNotice(editingId));
+        setForbidden(true);
+      } else setLoadError(true);
     }
   }, [editingId, routeStageId, scope]);
 
@@ -326,20 +330,31 @@ export default function FestivalMapEditorScreen() {
   }, [armed]);
 
   // ── Placement: a map tap landed ─────────────────────────────────────────────
-  const handleMapPress = useCallback(
-    (coord: Vertex) => {
-      const edit = applyMapTap(armed, coord, amenityLabel);
+  const placePoint = useCallback(
+    (target: ArmedTarget, coord: Vertex) => {
+      const edit = applyMapTap(target, coord, amenityLabel);
       if (edit.draftVertices) setDraftVertices(edit.draftVertices);
       if (edit.draftCorners) setDraftCorners(edit.draftCorners);
       if (edit.venue) setVenue(edit.venue);
       if (edit.stages) updateStages(edit.stages);
       if (edit.mapConfig) updateMapConfig(edit.mapConfig);
       if (edit.amenityLabel !== undefined) setAmenityLabel(edit.amenityLabel);
-      // Matches the WebView, which also disarms itself after a one-shot tap.
-      if (edit.done) setArmed(null);
+      return edit.done;
     },
-    [armed, amenityLabel, updateStages, updateMapConfig, setVenue],
+    [amenityLabel, updateStages, updateMapConfig, setVenue],
   );
+  const handleMapPress = useCallback(
+    (coord: Vertex) => {
+      // Matches the WebView, which also disarms itself after a one-shot tap.
+      if (placePoint(armed, coord)) setArmed(null);
+    },
+    [armed, placePoint],
+  );
+
+  // Points that are most likely typing errors. A swap replaces only that point and leaves the armed tool alone.
+  const far = useMemo(() => farMapPoints({ stages, mapConfig, venue }, draftVertices), [stages, mapConfig, venue, draftVertices]);
+  const farCorner = useMemo(() => farMapPoints({ stages, mapConfig, venue }, draftCorners).draft, [stages, mapConfig, venue, draftCorners]);
+  const replaceAt = (index: number, coord: Vertex) => (prev: Vertex[]) => prev.map((p, i) => (i === index ? coord : p));
 
   const armStage = (stageId: string) =>
     setArmed((prev) => (prev?.kind === 'stage' && prev.stageId === stageId ? null : { kind: 'stage', stageId }));
@@ -606,7 +621,11 @@ export default function FestivalMapEditorScreen() {
     return (
       <View style={styles.screen}>
         <Stack.Screen options={{ title: headerTitle, headerShown: true }} />
-        <EmptyState icon="lock-closed-outline" title="No access" message="You can't edit the map for this festival." />
+        {deletedNotice ? (
+          <EmptyState icon="lock-closed-outline" title={deletedNotice.title} message={deletedNotice.message} />
+        ) : (
+          <EmptyState icon="lock-closed-outline" title="No access" message="You can't edit the map for this festival." />
+        )}
       </View>
     );
   }
@@ -679,6 +698,8 @@ export default function FestivalMapEditorScreen() {
             applyVenueText={applyVenueText}
             armVenue={armVenue}
             armed={armed}
+            far={far.venue}
+            onSwap={(coord) => placePoint({ kind: 'venue' }, coord)}
             setVenueError={setVenueError}
             setVenueText={setVenueText}
             venue={venue}
@@ -692,6 +713,8 @@ export default function FestivalMapEditorScreen() {
             armStage={armStage}
             armed={armed}
             clearStagePin={clearStagePin}
+            far={far.byId}
+            onSwap={(stageId, coord) => placePoint({ kind: 'stage', stageId }, coord)}
             goToFestivalEditor={goToFestivalEditor}
             organizer={manage}
             setShowLeaveConfirm={setShowLeaveConfirm}
@@ -709,6 +732,8 @@ export default function FestivalMapEditorScreen() {
             armed={armed}
             cancelZone={cancelZone}
             draftVertices={draftVertices}
+            far={far}
+            onSwapVertex={(index, coord) => setDraftVertices(replaceAt(index, coord))}
             finishZone={finishZone}
             isDrawingZone={isDrawingZone}
             mapConfig={mapConfig}
@@ -731,6 +756,8 @@ export default function FestivalMapEditorScreen() {
             cancelSiteplanCorners={cancelSiteplanCorners}
             committedSiteplan={committedSiteplan}
             draftCorners={draftCorners}
+            farCorner={farCorner}
+            onSwapCorner={(index, coord) => setDraftCorners(replaceAt(index, coord))}
             isPlacingSiteplan={isPlacingSiteplan}
             onSiteplanOpacityChange={onSiteplanOpacityChange}
             onSiteplanUrlChange={onSiteplanUrlChange}
@@ -753,6 +780,8 @@ export default function FestivalMapEditorScreen() {
             armAmenity={armAmenity}
             armMoveAmenity={armMoveAmenity}
             armed={armed}
+            far={far.byId}
+            onSwap={(amenityId, coord) => placePoint({ kind: 'move-amenity', id: amenityId }, coord)}
             mapConfig={mapConfig}
             removeAmenityById={removeAmenityById}
             renameAmenityById={renameAmenityById}

@@ -6,7 +6,7 @@ describe('guest legal footer (source-level guards)', () => {
 
   it('uses the shared copy, typeStyle and 44pt targets', () => {
     expect(src).toContain('GUEST_LEGAL_COPY');
-    expect(src).toContain("typeStyle('caption')");
+    expect(src).toContain("typeStyle('label', 400)");
     expect(src).toContain('minHeight: 44');
     expect(src).toContain('minWidth: 44');
   });
@@ -60,7 +60,7 @@ describe('guest legal footer (source-level guards)', () => {
     const text = read('app/(auth)/register.tsx');
     const fields = read('components/DobTermsFields.tsx');
     expect(fields.match(/accessibilityRole="link"/g)).toHaveLength(2);
-    expect(text.match(/accessibilityRole="link"/g)).toHaveLength(1);
+    expect(text).not.toContain('accessibilityRole="link"');
     expect(text).not.toContain('tosTextWrap');
     expect(fields).not.toContain('tosTextWrap');
   });
