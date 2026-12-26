@@ -46,6 +46,33 @@ describe('RenameCrewDialog', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('says Working while it saves and sends the name once, however often Enter is pressed', async () => {
+    let answer!: () => void;
+    updateCrew.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    const user = userEvent.setup();
+    render(<RenameCrewDialog crewId="c1" crewName="Squad" />);
+    await user.click(screen.getByRole('button', { name: 'Rename crew' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Rename crew' }), 'x{Enter}{Enter}{Enter}');
+    expect(updateCrew).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Working…' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+    answer();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it('can be sent again after a failure', async () => {
+    updateCrew.mockRejectedValueOnce(new Error('nope')).mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    render(<RenameCrewDialog crewId="c1" crewName="Squad" />);
+    await user.click(screen.getByRole('button', { name: 'Rename crew' }));
+    await user.type(await screen.findByRole('textbox', { name: 'Rename crew' }), 'x{Enter}');
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(updateCrew).toHaveBeenCalledTimes(2);
+  });
+
   it('returns focus to the Rename button when closed with Escape', async () => {
     const user = userEvent.setup();
     render(<RenameCrewDialog crewId="c1" crewName="Squad" />);
