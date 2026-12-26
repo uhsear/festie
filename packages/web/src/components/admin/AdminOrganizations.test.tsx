@@ -356,7 +356,8 @@ describe('AdminOrganizations', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send the alerts for Live Fest' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Send alert' }));
     await waitFor(() => expect(svc.releaseHeldAlerts).toHaveBeenCalledWith('f2'));
-    expect(toast).toHaveBeenCalledWith('Sent 3 alerts to 41 people.', 'success');
+    // One alert covers all the changes, so the answer counts changes, as the question did.
+    expect(toast).toHaveBeenCalledWith('Told 41 people about 3 changes.', 'success');
     await userEvent.click(screen.getByRole('button', { name: 'Discard the alerts for Live Fest' }));
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Discard' }));
     await waitFor(() => expect(svc.discardHeldAlerts).toHaveBeenCalledWith('f2'));

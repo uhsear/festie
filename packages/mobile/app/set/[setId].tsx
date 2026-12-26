@@ -27,7 +27,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Ionicons } from '@expo/vector-icons';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useCanGoBack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCanGoBack, useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useFestivalDataStore, selectMyPicks, useAuthStore, useUIStore, useNotificationPrefsStore } from '@festie/shared/stores';
 import {
   usePicks,
@@ -83,6 +83,7 @@ import {
 import { duration as motionDuration } from '@festie/shared/tokens';
 import type { Priority } from '@festie/shared/types';
 import { useTokens, useLargeText, typeScaleCap, MAX_FONT_SCALE } from '../../hooks/useTokens';
+import { leaveSheet } from '../../lib/leaveSheet';
 import { setReturnTo } from '../../lib/returnTo';
 import { safeStageColor } from '../../lib/stageColor';
 import { spotifySmallImage } from '../../lib/spotifyImage';
@@ -283,8 +284,9 @@ export default function SetDetailScreen() {
     }
   }, [router]);
 
+  const openTab = useCallback((href: Href) => leaveSheet(() => router.dismissTo(href)), [router]);
   // Not-found and load-error states lead home: the user may have arrived from Picks, a crew message or a notification.
-  const backToSchedule = useCallback(() => router.replace('/(tabs)'), [router]);
+  const backToSchedule = useCallback(() => openTab('/(tabs)'), [openTab]);
 
   useFocusEffect(
     useCallback(() => {
@@ -614,7 +616,7 @@ export default function SetDetailScreen() {
   const goToAuth = useCallback(
     (route: '/(auth)/register' | '/(auth)/login') => {
       if (set) setReturnTo(`/set/${set.id}`);
-      router.push(route);
+      leaveSheet(() => router.push(route));
     },
     [set, router],
   );
@@ -949,7 +951,7 @@ export default function SetDetailScreen() {
               icon="map-outline"
               label={MAP_COPY.showStageOnMap}
               maxFontSizeMultiplier={MAX_FONT_SCALE}
-              onPress={() => router.navigate(stageMapHref(set.stageId))}
+              onPress={() => openTab(stageMapHref(set.stageId))}
             />
           </View>
         ) : null}
@@ -1052,7 +1054,10 @@ export default function SetDetailScreen() {
                   accessibilityLabel={`${o.name}, ${meta.label}`}
                 >
                   <Avatar name={o.name} image={o.avatarUrl} size="xs" decorative />
-                  <Text style={styles.crewName}>{o.name}</Text>
+                  {/* A name of one word has no place to wrap, so it ends in "…" instead of breaking inside the word. */}
+                  <Text style={styles.crewNameLine} numberOfLines={/\s/.test(o.name) ? undefined : 1}>
+                    <Text style={styles.crewName}>{o.name}</Text>
+                  </Text>
                   <PriorityIcon priority={o.priority} size={t.iconSize.xs} color={priorityColor(t, o.priority)} filled />
                   <Text style={[styles.crewPriority, { color: priorityColor(t, o.priority) }]} maxFontSizeMultiplier={MAX_FONT_SCALE}>{meta.label}</Text>
                 </View>
@@ -1061,7 +1066,7 @@ export default function SetDetailScreen() {
                     style={styles.viewAsButton}
                     onPress={() => {
                       viewAs.start(o.profileId);
-                      router.navigate('/(tabs)');
+                      openTab('/(tabs)');
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={viewAsButtonLabel(o.name)}
@@ -1134,7 +1139,7 @@ export default function SetDetailScreen() {
                           </Text>
                           <AppPressable
                             style={styles.statusAction}
-                            onPress={() => router.push({ pathname: '/(tabs)/account', params: { section: 'notifications' } })}
+                            onPress={() => openTab({ pathname: '/(tabs)/account', params: { section: 'notifications' } })}
                             accessibilityRole="button"
                           >
                             <Text style={styles.statusActionText}>Turn off in More</Text>
@@ -1172,7 +1177,7 @@ export default function SetDetailScreen() {
                           <AppPressable
                             style={styles.statusAction}
                             onPress={() =>
-                              deliveryProblem === 'denied' ? Linking.openSettings() : router.push({ pathname: '/(tabs)/account', params: { section: 'notifications' } })
+                              deliveryProblem === 'denied' ? Linking.openSettings() : openTab({ pathname: '/(tabs)/account', params: { section: 'notifications' } })
                             }
                             accessibilityRole="button"
                           >

@@ -123,8 +123,9 @@ vi.mock('react-native-reanimated', () => ({
   useAnimatedReaction: (prepare: () => unknown, react: (now: unknown) => void) => void h.reactions.push(() => react(prepare())),
   useSharedValue: (value: unknown) => {
     if (h.next) return h.shared[h.next.shared++];
-    h.shared.push({ value });
-    return h.shared.at(-1);
+    const made = { value, set: (next: unknown) => void (made.value = next) };
+    h.shared.push(made);
+    return made;
   },
   withSequence: (...steps: unknown[]) => steps[0],
   withTiming: (to: number, config: { duration: number; reduceMotion?: string }, done?: Timing['done']) => {
@@ -752,6 +753,58 @@ describe('the ring and what stands round it', () => {
     expect([all({}), all({ onCourse: true })]).toEqual([1, 0]);
     expect(label(names({}, turnOf(40))).opacity).toBe(1);
     expect(label(names({ trust: 'rough' }, turnOf(40))).opacity).toBe(0);
+  });
+
+  /** Draws the next frame with these stages and this heading, and says how strongly each name shows. */
+  const face = (stages: GuideLandmark[], target: number) => {
+    fresh();
+    const turn = turnOf(target);
+    const draw = (now: GuideLandmark[]) => <GuideLandmarks width={390} radius={157} stages={now} aim={AIM} turn={turn} door={sv(14)} spread={sv(9)} />;
+    render(draw(stages));
+    return (heading: number, now = stages) => {
+      Object.assign(turn.heading, { value: heading });
+      Object.assign(turn.off, { value: wrap180(target - heading) });
+      h.reactions = [];
+      const html = again(draw(now));
+      h.reactions.forEach((react) => react());
+      return looks(html).filter((look) => look.paddingHorizontal).map((look) => look.opacity!);
+    };
+  };
+  const jumps = (a: number[], b: number[]) => a.some((alpha, i) => Math.abs(alpha - b[i]!) > 0.5);
+
+  it('no name blinks while the hand shakes, wherever the phone points', () => {
+    const frame = face([20, 95, 150, 215, 300].map((bearingDeg, i) => ({ id: `s${i}`, name: `Stage ${i}`, bearingDeg })), 60);
+    const blinks: number[] = [];
+    let shown = 0;
+    for (let heading = 0; heading < 360; heading += 2.5) {
+      // The first shake can bring a name or take one away. After it the names stand still.
+      const [, , , a, b] = [0.25, -0.25, 0.25, -0.25, 0.25].map((shake) => frame(heading + shake));
+      if (jumps(a!, b!)) blinks.push(heading);
+      shown += b!.filter((alpha) => alpha > 0.5).length;
+    }
+    expect(blinks).toEqual([]);
+    // Two names or so at each heading.
+    expect(shown / 144).toBeGreaterThan(1.5);
+  });
+
+  it('the name that shows stays when each new position makes another stage the closest', () => {
+    const [near, far] = [{ id: 'a', name: 'Mesa', bearingDeg: 170 }, { id: 'b', name: 'Hollow', bearingDeg: 185 }];
+    const frame = face([near, far], 60);
+    expect(frame(0)).toEqual([1, 0]);
+    expect(frame(0, [far, near])).toEqual([0, 1]);
+    expect(frame(0, [near, far])).toEqual([1, 0]);
+    // A stage that is gone keeps no place.
+    expect(frame(0, [far])).toEqual([1]);
+  });
+
+  it('a new name beside one that shows is the one that fades, in each frame', () => {
+    // 3 dp between the two boxes: half way to gone.
+    const half = (Math.asin((96 + 3) / 2 / 159) * 180) / Math.PI;
+    const [first, second] = [{ id: 'a', name: 'Mesa', bearingDeg: 180 - half }, { id: 'b', name: 'Hollow', bearingDeg: 180 + half }];
+    // At first its direction is in the gap at the top, where no name stands.
+    const frame = face([{ ...first, bearingDeg: 0 }, second], 0);
+    expect(frame(0)).toEqual([0, 1]);
+    for (let i = 0; i < 4; i++) expect(frame(0, [first, second])).toEqual([expect.closeTo(0.5), 1]);
   });
 
   it('a stage name stays on one line and grows with large text up to 1.2, with the room for it', () => {
