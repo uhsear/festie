@@ -66,7 +66,7 @@ export default function ArchivedBanner({ padTop, onActiveChange }: ArchivedBanne
       </AppPressable>
       {open ? <Text style={s.detail} maxFontSizeMultiplier={MAX_FONT_SCALE}>{ARCHIVE_COPY.bannerDetail}</Text> : null}
       {open && signedIn ? (
-        <AppPressable style={s.wrapLink} onPress={() => leaveSheet(() => router.push('/wrap'))}accessibilityRole="button">
+        <AppPressable style={s.wrapLink} onPress={() => leaveSheet(() => router.push('/wrap'))} accessibilityRole="button">
           <Text style={s.wrapLinkText} maxFontSizeMultiplier={MAX_FONT_SCALE}>{COPY.wrap.openNeutral}</Text>
         </AppPressable>
       ) : null}
