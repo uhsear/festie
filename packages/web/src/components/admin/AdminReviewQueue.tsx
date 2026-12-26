@@ -3,7 +3,7 @@ import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { CheckCircle2 } from 'lucide-react';
 import { mapErrorToUserMessage } from '@festie/shared/services/api';
 import { publishFestival } from '@festie/shared/services/festivalAdmin';
-import { auditActionLabel, describeHeldChange } from '@festie/shared/utils';
+import { auditActionLabel, describeHeldChange, heldAlertQuestion, heldAlertSent } from '@festie/shared/utils';
 import {
   declinePublishRequest,
   discardHeldAlerts,
@@ -90,7 +90,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
   const release = (held: HeldAlertGroup) =>
     run(async () => {
       const sent = await releaseHeldAlerts(held.festivalId);
-      return `Sent ${pluralize(sent.released, 'alert')} to ${people(sent.people)}.`;
+      return heldAlertSent(sent.people, sent.released);
     }, "Couldn't send the alerts. Try again.");
 
   const discard = (held: HeldAlertGroup) =>
@@ -257,7 +257,7 @@ export default function AdminReviewQueue({ section, queue }: Props) {
         title={action?.kind === 'release' ? `Send the alerts for ${action.held.name}?` : ''}
         description={
           action?.kind === 'release'
-            ? `${people(action.held.people)} get one alert about ${pluralize(action.held.changes, 'change')}. Pressing it twice sends nothing more.`
+            ? heldAlertQuestion(action.held.people, action.held.changes)
             : undefined
         }
         confirmLabel="Send alert"
