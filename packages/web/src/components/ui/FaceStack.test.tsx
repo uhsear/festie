@@ -27,7 +27,7 @@ describe('Avatar with an old position', () => {
   it('is a dashed ring with the initials in place of the photo, and says so', () => {
     render(<Avatar name="Jane Doe" image="/a.png" size={32} old />);
     const face = screen.getByRole('img', { name: 'Jane Doe, last seen a while ago' });
-    expect(face).toHaveTextContent('JD');
+    expect(face).toHaveAttribute('data-letters', 'JD');
     expect(face).toHaveClass('border-dashed', 'w-8');
     expect(face.style.backgroundColor).toBe('');
   });

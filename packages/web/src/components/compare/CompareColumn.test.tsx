@@ -42,9 +42,9 @@ describe('CompareColumn', () => {
   });
 
   it('renders an avatar component', () => {
-    renderInTable(<CompareColumn id="me" name="Alice" isMe color="hsl(35 70% 58%)" />);
-    // Avatar renders the first letter of the name
-    expect(screen.getByText('A')).toBeInTheDocument();
+    const { container } = renderInTable(<CompareColumn id="me" name="Alice" isMe color="hsl(35 70% 58%)" />);
+    // Avatar draws the first letter of the name
+    expect(container.querySelectorAll('[data-letters="A"]')).toHaveLength(1);
   });
 
   it('draws a colour bar in the given colour', () => {

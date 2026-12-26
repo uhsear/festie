@@ -70,7 +70,7 @@ const tapFile = path.join(tapDir, 'results.tap');
 const r = spawnSync(
   process.execPath,
   ['--import', 'tsx/esm', '--import', './tests/_db-per-file.mjs', '--import', './tests/_redis-slot-preload.mjs',
-    '--test', '--test-force-exit', `--test-concurrency=${concurrency}`,
+    '--test', `--test-concurrency=${concurrency}`,
     '--test-reporter=spec', '--test-reporter-destination=stdout',
     '--test-reporter=tap', `--test-reporter-destination=${tapFile}`,
     ...(files.length ? files : ['tests/*.test.ts'])],
