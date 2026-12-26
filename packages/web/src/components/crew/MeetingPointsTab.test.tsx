@@ -47,12 +47,14 @@ vi.mock('lucide-react', () => ({
   Maximize2: () => <span data-testid="maximize-icon" />,
 }));
 
-const { routeSearch, mockNavigate } = vi.hoisted(() => ({
+const { routeSearch, routeState, mockNavigate } = vi.hoisted(() => ({
   routeSearch: { value: {} as Record<string, unknown> },
+  routeState: { state: {} as Record<string, unknown> },
   mockNavigate: vi.fn(),
 }));
 vi.mock('@tanstack/react-router', () => ({
   useSearch: () => routeSearch.value,
+  useLocation: () => routeState,
   useNavigate: () => mockNavigate,
   Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
     <a href={to} {...rest}>
@@ -260,6 +262,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   festivalZone.value = undefined;
   routeSearch.value = {};
+  routeState.state = {};
   festivalState.currentFestival = null;
   activeCrewState.activeCrew = null;
   pastData = [];
@@ -601,6 +604,17 @@ describe('MeetingPointsTab', () => {
     expect(mockNavigate).toHaveBeenCalledWith({ to: '/crew', search: { tab: 'find' }, replace: true });
     rerender(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
     expect(mockNavigate).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the form once from the spot that the map hands over beside the address, then clears it', () => {
+    routeSearch.value = { tab: 'find' };
+    routeState.state = { mpLat: 3, mpLng: 4, mpLabel: 'Meet at this spot', mpLocation: 'this spot' };
+    const { rerender } = render(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    expect(screen.getByDisplayValue('Meet at this spot')).toBeInTheDocument();
+    expect(screen.getByText(/3\.0000, 4\.0000/)).toBeInTheDocument();
+    rerender(<MeetingPointsTab crewId="c1" currentUserId="u1" />);
+    // Without `state` the new history entry has none, so Back and a reload do not open the form again.
+    expect(mockNavigate.mock.calls).toEqual([[{ to: '/crew', search: { tab: 'find' }, replace: true }]]);
   });
 
   it('brings the filled form into view once the points have loaded, and holds it there when the crew status above it lands', () => {

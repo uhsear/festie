@@ -105,9 +105,10 @@ function MapViewInner() {
   const now = useNow();
   const currentPoints = useMemo(() => splitMeetingPoints(points, [], now).current, [points, now]);
 
-  // Setting a point reuses the Meet tab form: hand it the place and let it open prefilled.
+  // Setting a point reuses the Meet tab form: hand it the place and let it open prefilled. The place can be where the
+  // person stands, so it goes in the history state: an address reaches logs, Sentry and other people.
   const setMeetingPointAt = (place: MapPlace) =>
-    navigate({ to: '/crew', search: { tab: 'find', ...meetingPointPrefillSearch(place) } });
+    navigate({ to: '/crew', search: { tab: 'find' }, state: meetingPointPrefillSearch(place) as never });
   const onFocusHandled = useCallback(() => void navigate({ to: '/map', search: {}, replace: true }), [navigate]);
 
   const loadState = useFestivalStore((s) => festivalLoadState(s));

@@ -48,7 +48,7 @@ import {
   List,
   Maximize2,
 } from 'lucide-react';
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate, useSearch } from '@tanstack/react-router';
 import { meetingPointKind } from '@festie/shared/constants';
 import { dropInFlightRow, insertInFlightRow, meetingPointsQuery, settleInFlightRow } from '../../lib/queryPersist';
 import { changedMeetingPointFields } from '@festie/shared/utils/crewWrites';
@@ -252,14 +252,16 @@ export default function MeetingPointsTab({
   });
   const { current, past } = splitMeetingPoints(points, pastPoints, nowMs);
 
-  // /crew?mpLat=...: a map place hands over a spot to prefill the add form. Read once, then clear the URL.
+  // The map hands over a spot in the history state to prefill the add form. An old link has it in the URL
+  // (/crew?mpLat=...). Read once, then clear both.
   const search = useSearch({ from: '/crew' });
+  const { state: handedOver } = useLocation();
   const navigate = useNavigate();
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const prefillRead = useRef(false);
   const focusPointId = search.mp;
   useEffect(() => {
-    const prefill = parseMeetingPointPrefillSearch(search);
+    const prefill = parseMeetingPointPrefillSearch({ ...handedOver }) ?? parseMeetingPointPrefillSearch(search);
     if (!prefill) {
       prefillRead.current = false;
       return;
@@ -273,7 +275,7 @@ export default function MeetingPointsTab({
     }
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- read once per arrival; handleSetMeetingPoint is recreated each render
-  }, [search, readOnly]);
+  }, [handedOver, search, readOnly]);
 
   // /crew?mp=<id>: "Where we meet" aims at one point. Highlight and scroll to it once the list has it, then clear the URL.
   useEffect(() => {

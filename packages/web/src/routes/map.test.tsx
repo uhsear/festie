@@ -175,7 +175,9 @@ describe('MapView', () => {
     });
     expect(h.navigate).toHaveBeenCalledWith({
       to: '/crew',
-      search: { tab: 'find', mpLat: 28.5, mpLng: -81.4, mpLabel: 'Meet at Mainstage', mpLocation: 'Mainstage', mpStage: 'Mainstage' },
+      // The exact spot never stands in the address, because an address reaches logs and Sentry.
+      search: { tab: 'find' },
+      state: { mpLat: 28.5, mpLng: -81.4, mpLabel: 'Meet at Mainstage', mpLocation: 'Mainstage', mpStage: 'Mainstage' },
     });
   });
 
