@@ -13,7 +13,8 @@ import {
 import { router, useFocusEffect, useIsFocused, type Href } from 'expo-router';
 import { LINE_COPY, MAP_NOTE } from '@festie/shared/constants/mapCopy';
 import { useFestivalEnded } from '@festie/shared/hooks';
-import { useFestivalModeStore, useLiveLocationStore } from '@festie/shared/stores';
+import { useGoneCard } from '@festie/shared/hooks/useGoneCard';
+import { useFestivalModeStore, useLiveLocationStore, useUIStore } from '@festie/shared/stores';
 import { iconButton } from '@festie/shared/tokens';
 import type { CrewMeetingPoint, Festival, PeerLocation, SosEntry, Stage } from '@festie/shared/types';
 import { MAP_COPY, farNoticeDistanceM, type Coord, type MapPlace } from '@festie/shared/utils';
@@ -86,14 +87,24 @@ export default function FestivalMap(props: FestivalMapProps) {
   const over = useFestivalEnded();
   const wantsCard = view.kind !== 'rest' && view.kind !== 'list';
   const location = useMapLocation({ auto: !over, precise: wantsCard || precise });
-  const { model, sosInDock, saveMap } = useMapModel({ festival, crewId, readOnly, meetingPoints, peers, sosList, view, location, asked });
+  const { model, input, sosInDock, saveMap } = useMapModel({ festival, crewId, readOnly, meetingPoints, peers, sosList, view, location, asked });
   const { marks, shape } = model;
   const open = model.view.kind !== 'rest' && model.view.kind !== 'list';
   const listOver = model.view.kind === 'list' && shape.form !== 'panel';
   const home = mapHome(model);
 
-  // What was open is gone: a friend stopped sharing, an SOS ended, a meeting is over.
-  if (view.kind !== 'rest' && model.view.kind === 'rest') setView(REST);
+  const focused = useIsFocused();
+  useGoneCard({
+    view,
+    model,
+    input,
+    crewId,
+    // Over another screen the word would be about a map that nobody sees, and the guide says it itself.
+    say: (title) => {
+      if (focused) useUIStore.getState().showToast(title);
+    },
+    close: closeDock,
+  });
 
   const { fix } = location;
   const far = !!fix && farNoticeDistanceM(fix, model.home, fix.accuracyM) !== null;

@@ -6,17 +6,19 @@ import type { GeoJSONSource, Map as GlMap, PaddingOptions } from 'maplibre-gl';
 import { ArrowUpRight, CircleAlert, Clock, Footprints, TriangleAlert } from 'lucide-react';
 import { FIND_FRIEND_COPY } from '@festie/shared/constants';
 import { GUIDE_BUTTON, GUIDE_MESSAGE, goneMessage } from '@festie/shared/constants/guideCopy';
+import { CARD_COPY } from '@festie/shared/constants/mapCopy';
 import { useNudge } from '@festie/shared/hooks';
 import { useFestivalModeStore } from '@festie/shared/stores/festivalModeStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { colors, colorsDaylight } from '@festie/shared/tokens';
+import type { SosEntry } from '@festie/shared/types';
 import { farNoticeDistanceM, formatClock, haversineDistance, locationPromptCopy, type Coord, type GeoState } from '@festie/shared/utils';
 import {
   acceptFix, aimAt, arrowTrust, plantsFlag, positionErrorM, START_ARRIVAL, stepArrival, type Arrival, type Trust,
 } from '@festie/shared/utils/guide';
 import { isMoving, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
-  cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
+  ageWords, cardinalFor,distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
   START_VOICE, timingLine, troubleFor, troubleLine, type GuideFacts, type GuideWords, type Units, type VoiceState,
 } from '@festie/shared/utils/guideWords';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
@@ -64,6 +66,8 @@ export interface GuideLineProps {
    * `ended`. After a crew switch or a sign-out call onEnd instead, because then nobody knows whether an SOS is over.
    */
   lost?: 'ended' | 'no-position' | null;
+  /** The call of the person to whom the way leads. */
+  sos?: SosEntry;
   fix: GuideFix | null;
   geoState: GeoState;
   /** Starts the location, or starts it again. It may show the browser's question, so it runs only on a tap. */
@@ -532,7 +536,7 @@ function Actions({ view, place, crewId, onRetry, onChangePlace, onEnd }: Actions
   );
 }
 
-function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTHING_COVERED, crewId, ...given }: GuideLineProps) {
+function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTHING_COVERED, crewId, sos, ...given }: GuideLineProps) {
   const { place, atMs, lost, geoState, dayEndMs, timeZone } = given;
   const [units] = useState(deviceUnits);
   const [fix, ask] = useNewestFix(given.fix);
@@ -568,6 +572,7 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
     if (focusedRef.current && !focusedRef.current.isConnected && document.activeElement === document.body) focusTitle();
   }, [view.stage]);
 
+  const sosAgeMs = sos ? walk.now - Date.parse(sos.raisedAt) : 0;
   const flag = view.stage === 'here' && plantsFlag(place.kind);
   return (
     <section
@@ -589,6 +594,12 @@ function Guiding({ onLocate, onChangePlace, onEnd, map = null, mapPadding = NOTH
           {view.body && <p className="break-words text-sm text-text-secondary">{view.body}</p>}
           {view.set && <Line icon={Clock}>{view.set}</Line>}
           {view.words && <WayWords words={view.words} spoken={view.spoken} place={place} timed={isPerson(place.kind) || !!place.set} />}
+          {sos && (
+            <p className="break-words text-sm text-text-primary">
+              <span className="font-semibold">{CARD_COPY.sentSos(sosAgeMs >= 60_000 ? ageWords(sosAgeMs) : null)}</span>
+              {sos.message && <span className="block">{sos.message}</span>}
+            </p>
+          )}
           {view.trouble && <Line icon={TriangleAlert} warn>{view.trouble}</Line>}
           {view.way && place.noGo && <Line icon={TriangleAlert} warn>{NO_GO_LINE}</Line>}
         </div>

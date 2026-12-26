@@ -81,6 +81,11 @@ export function miniReact() {
     useLayoutEffect: useEffect,
     useSyncExternalStore,
     useCallback: (fn: unknown, deps?: unknown[]) => memo(() => fn, deps),
+    useEffectEvent: (fn: (...args: unknown[]) => unknown) => {
+      const latest = useRef() as { current: typeof fn };
+      latest.current = fn;
+      return (...args: unknown[]) => latest.current(...args);
+    },
   };
 
   function mount<P extends object, R>(hook: (props: P) => R, first: P): Mounted<P, R> {

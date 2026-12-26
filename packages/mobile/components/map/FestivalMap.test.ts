@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement, ReactNode } from 'react';
 import { DOCK_NOW, dockPeer, dockSos, mapDockInput } from '@festie/shared/test-fixtures/mapDockInput';
+import type { PeerLocation } from '@festie/shared/types';
 import type { Coord, GeoState } from '@festie/shared/utils';
 import { buildMapDock, type DockAction, type MapDockInput, type MapDockModel, type MapView } from '@festie/shared/utils/mapDock';
 
@@ -31,6 +32,8 @@ const h = vi.hoisted(() => ({
   openURL: vi.fn(async (_url: string) => {}),
   endShare: vi.fn(),
   saveMap: vi.fn(),
+  toast: vi.fn(),
+  focused: true,
   tap: vi.fn(),
   focus: vi.fn(),
 }));
@@ -57,12 +60,13 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({
   router: { push: h.push, navigate: h.navigate },
   useFocusEffect: (effect: () => (() => void) | undefined) => react.api.useEffect(effect, [effect]),
-  useIsFocused: () => true,
+  useIsFocused: () => h.focused,
 }));
 vi.mock('@festie/shared/hooks', () => ({ useFestivalEnded: () => h.ended }));
 vi.mock('@festie/shared/stores', () => ({
   useFestivalModeStore: (pick: (s: object) => unknown) => pick({ lowPowerMode: false }),
   useLiveLocationStore: { getState: () => ({ endShare: h.endShare }) },
+  useUIStore: { getState: () => ({ showToast: h.toast }) },
 }));
 vi.mock('../../hooks/useAnnounce', () => ({ useAnnounceIos: () => {} }));
 vi.mock('../../hooks/useHaptics', () => ({ useHaptics: () => ({ tap: h.tap }) }));
@@ -77,13 +81,10 @@ vi.mock('../../hooks/useMapLocation', () => ({
   },
 }));
 vi.mock('../../hooks/useMapModel', () => ({
-  useMapModel: ({ view, location, sosList, peers, asked }: { view: MapView; location: { fix: MapDockInput['fix']; geoState: GeoState } } & Record<string, never>) => ({
-    model: buildMapDock(
-      mapDockInput({ ...h.data, view, fix: location.fix, location: location.geoState, sos: sosList, peers, asked, screen: { width: 390, height: 844, textScale: 1, sosInDock: true } }),
-    ),
-    sosInDock: true,
-    saveMap: h.saveMap,
-  }),
+  useMapModel: ({ view, location, sosList, peers, asked }: { view: MapView; location: { fix: MapDockInput['fix']; geoState: GeoState } } & Record<string, never>) => {
+    const input = mapDockInput({ ...h.data, view, fix: location.fix, location: location.geoState, sos: sosList, peers, asked, screen: { width: 390, height: 844, textScale: 1, sosInDock: true } });
+    return { model: buildMapDock(input), input, sosInDock: true, saveMap: h.saveMap };
+  },
 }));
 const page = { call: (...call: unknown[]) => void h.calls.push(call), run: (script: string) => void h.scripts.push(script) };
 vi.mock('../../hooks/useMapPage', () => ({
@@ -157,7 +158,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.back.clear();
   Object.assign(h, {
-    os: 'ios', data: {}, ended: false, screenReader: false, options: null, phase: 'ready', streets: true, calls: [], scripts: [], heading: null,
+    os: 'ios', data: {}, ended: false, focused: true,screenReader: false, options: null, phase: 'ready', streets: true, calls: [], scripts: [], heading: null,
     geo: { fix: here, geoState: 'on' },
   });
 });
@@ -308,6 +309,56 @@ describe('an SOS', () => {
   it('calls 911 from its card', () => {
     open().act({ do: 'call-911' });
     expect(h.openURL).toHaveBeenCalledWith('tel:911');
+  });
+});
+
+describe('what is open goes away', () => {
+  const maya = dockSos('maya', 'Maya Cruz');
+  const withCall = (peers: PeerLocation[]) => {
+    const map = open({ peers, sosList: [maya] });
+    map.pick('sos', 'sos:maya');
+    expect(map.dock().model.card?.title).toBe('Maya Cruz');
+    return map;
+  };
+
+  it('an SOS: says that it ended, and closes the card of who does not share', () => {
+    h.data = { members: [{ userId: 'maya', name: 'Maya Cruz' }] };
+    const map = withCall([]);
+    map.map.update({ sosList: [] });
+    expect(h.toast).toHaveBeenCalledExactlyOnceWith('SOS ended');
+    expect(map.view()).toEqual({ kind: 'rest' });
+  });
+
+  it('an SOS of a friend who shares: says that it ended, and the card is about the friend', () => {
+    const map = withCall([...evening.peers]);
+    map.map.update({ sosList: [] });
+    expect(h.toast).toHaveBeenCalledExactlyOnceWith('SOS ended');
+    expect(map.dock().model.card).toMatchObject({ title: 'Maya Cruz', main: { label: 'Guide me' } });
+  });
+
+  it.each([
+    ['stage', 'stage:main', { stages: [] }],
+    ['meet', 'meet:totem', { meetingPoints: [] }],
+  ] as const)('a %s: says that it is gone from the map, once', (kind, id, data) => {
+    const map = open();
+    map.pick(kind, id);
+    const name = map.dock().model.card!.title;
+    h.data = data;
+    map.map.update();
+    map.map.update();
+    expect(h.toast).toHaveBeenCalledExactlyOnceWith(`${name} is gone from the map`);
+    expect(map.view()).toEqual({ kind: 'rest' });
+  });
+
+  it('says nothing about another crew, and nothing under another screen', () => {
+    const map = withCall([]);
+    map.map.update({ crewId: 'c2', sosList: [] });
+    expect(map.view()).toEqual({ kind: 'rest' });
+    const covered = withCall([]);
+    h.focused = false;
+    covered.map.update({ sosList: [] });
+    expect(covered.view()).toEqual({ kind: 'rest' });
+    expect(h.toast).not.toHaveBeenCalled();
   });
 });
 

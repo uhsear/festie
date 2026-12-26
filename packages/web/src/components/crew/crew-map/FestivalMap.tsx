@@ -11,6 +11,8 @@ export type MapFestivalWithStages = Festival & { stages?: Stage[] };
 
 /** "Guide me" is on. The names are those of the guide's own props, so the caller can spread this. */
 export interface MapGuide extends GuideFacts {
+  /** The call of the person to whom the way leads. */
+  sos?: SosEntry;
   crewId: string | null;
   map: import('maplibre-gl').Map | null;
   /** What the header and the dock cover, in px. */

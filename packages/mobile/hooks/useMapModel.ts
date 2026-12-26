@@ -80,7 +80,7 @@ export function useMapModel({ festival, crewId, readOnly, meetingPoints, peers, 
     ],
   );
   const model = useMemo(() => buildMapDock(input), [input]);
-  return { model, sosInDock, saveMap: map.save };
+  return { model, input, sosInDock, saveMap: map.save };
 }
 
 /** Whether the festival's map is saved on this phone, and the way to save it with a word about how it went. */

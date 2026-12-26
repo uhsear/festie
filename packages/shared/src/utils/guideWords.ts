@@ -150,7 +150,7 @@ export function timingLine(set: GuideSet, t: Timing, clock: (ms: number) => stri
   return t.state === 'tight' ? `Tight: there by about ${there}. ${starts}` : `There by about ${there}. ${starts}`;
 }
 
-function ageWords(ms: number): string {
+export function ageWords(ms: number): string {
   const s = Math.max(1, Math.round(ms / 1000));
   if (s < 60) return `${s < 10 ? s : Math.floor(s / 10) * 10} s`;
   return s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h`;

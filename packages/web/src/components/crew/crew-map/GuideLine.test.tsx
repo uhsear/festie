@@ -524,6 +524,19 @@ describe('GuideLine, at the place', () => {
   });
 });
 
+it('shows the SOS of the person and its message as soon as they send one, on the way and at their side', () => {
+  const guide = show({ place: maya() });
+  expect(text()).not.toContain('SOS');
+  const sos = { crewId: 'c1', userId: 'u1', username: 'Maya', message: 'Lost my group', raisedAt: new Date(T0 - 125_000).toISOString() };
+  guide.set({ place: maya({ key: 'sos:u1', kind: 'sos' }), sos });
+  expect(text()).toContain('Sent an SOS 2 min ago');
+  expect(text()).toContain('Lost my group');
+  guide.set({ place: maya({ key: 'sos:u1', kind: 'sos', coord: HOME }) });
+  arrive();
+  expect(text()).toContain('Lost my group');
+  expect(buttons()).toContain('Call 911');
+});
+
 describe('GuideLine, the target goes away', () => {
   it.each([
     ['ended', cactus(), 'The big cactus is gone from the map', ['Change place', 'End']],

@@ -134,8 +134,8 @@ export default function WayBar({ target, place, fix, nowMs, geoState, peer, deta
       </div>
       {peer && <PeerNudgeButton crewId={peer.crewId} userId={peer.userId} name={target.label} />}
       <IconButton icon={<X className="w-4 h-4" aria-hidden="true" />} label={MAP_COPY.stopShowingWay} onClick={onClose} />
-      {notes.map((note) => <p key={note as string} className="basis-full text-xs text-text-primary">{note}</p>)}
-      {detail && <p className="basis-full text-xs text-text-secondary">{detail}</p>}
+      {notes.map((note) => <p key={note as string} className="min-w-0 basis-full break-words text-xs text-text-primary">{note}</p>)}
+      {detail && <p className="min-w-0 basis-full break-words text-xs text-text-secondary">{detail}</p>}
       {sos && (sos.message || sos.userId !== selfId) && (
         <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3">
           {/* A long message scrolls here, so the bar never grows over the marker. With large text the link goes below it. */}

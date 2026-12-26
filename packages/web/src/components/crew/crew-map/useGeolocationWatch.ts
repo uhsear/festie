@@ -22,7 +22,12 @@ export interface GeolocationWatch {
   enableLocation: () => void;
   /** Stop any watch and start again (after a weak signal or a blocked prompt). */
   retryLocation: () => void;
+  /** Start the watch again when it gave nothing for this long. Safe to call on a timer. */
+  reviveLocation: (silentMs: number) => void;
 }
+
+const ROUGH_WATCH: PositionOptions = { enableHighAccuracy: false, maximumAge: 30_000, timeout: 20_000 };
+const PRECISE_WATCH: PositionOptions = { enableHighAccuracy: true, maximumAge: 5_000, timeout: 15_000 };
 
 /** A held fix this fresh is better than the browser's cached one, which can be minutes old and rough. */
 const FRESH_FIX_MS = 60_000;
@@ -51,6 +56,7 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
   const noFixTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // True once the watch itself delivered a fix, so a late cached seed never overwrites it.
   const watchFixRef = useRef(false);
+  const startedAtRef = useRef(0);
 
   const clearNoFixTimer = useCallback(() => {
     if (noFixTimerRef.current) clearTimeout(noFixTimerRef.current);
@@ -73,6 +79,7 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
     if (watchIdRef.current != null) return; // already watching
     setGeoState((s) => (s === 'on' ? s : 'locating'));
     watchFixRef.current = false;
+    startedAtRef.current = Date.now();
     const take = (pos: GeolocationPosition) => {
       const { latitude, longitude, accuracy } = pos.coords;
       heldAtRef.current = Number.isFinite(pos.timestamp) ? pos.timestamp : Date.now();
@@ -125,9 +132,7 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
         // A timeout or lost signal is not a refusal: keep watching so a later fix wins.
         setGeoState((s) => (s === 'on' ? s : 'unavailable'));
       },
-      coarseRef.current
-        ? { enableHighAccuracy: false, maximumAge: 30_000, timeout: 20_000 }
-        : { enableHighAccuracy: true, maximumAge: 5_000, timeout: 15_000 },
+      coarseRef.current ? ROUGH_WATCH : PRECISE_WATCH,
     );
   }, [clearWatch, clearNoFixTimer]);
 
@@ -140,6 +145,15 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
     clearWatch();
     enableLocation();
   }, [clearWatch, enableLocation]);
+
+  const reviveLocation = useCallback((silentMs: number) => {
+    const now = Date.now();
+    if (heldAtRef.current === null || now - heldAtRef.current <= silentMs) return;
+    // A new watch gets its whole timeout first. Started again before that, a slow receiver never delivers.
+    const { timeout } = coarseRef.current ? ROUGH_WATCH : PRECISE_WATCH;
+    if (!watchFixRef.current && now - startedAtRef.current < timeout!) return;
+    retryLocation();
+  }, [retryLocation]);
 
   // Restart with the new options when low-power mode or `precise` flips mid-watch.
   const firstRunRef = useRef(true);
@@ -165,5 +179,5 @@ export function useGeolocationWatch(precise = true): GeolocationWatch {
     };
   }, [clearWatch, startWatch]);
 
-  return { selfCoord, accuracyM, fixAtMs, geoState, enableLocation, retryLocation };
+  return { selfCoord, accuracyM, fixAtMs, geoState, enableLocation, retryLocation, reviveLocation };
 }

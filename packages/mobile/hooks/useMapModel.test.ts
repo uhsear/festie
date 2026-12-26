@@ -31,7 +31,7 @@ vi.mock('@festie/shared/stores', () => {
 vi.mock('@festie/shared/stores/moderationStore', () => ({
   useModerationStore: (pick: (s: object) => unknown) => pick({ blockedUserIds: ['maya'] }),
 }));
-vi.mock('./useNow',() => ({ useNow: () => DOCK_NOW }));
+vi.mock('./useNow', () => ({ useNow: () => DOCK_NOW }));
 vi.mock('./useOfflineDownload', () => ({ useOfflineDownload: () => ({ download: h.download, ...h.map }) }));
 vi.mock('@festie/shared/utils/mapDock', () => ({ buildMapDock: (input: object) => (h.built(input), input) }));
 

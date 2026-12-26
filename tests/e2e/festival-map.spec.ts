@@ -327,7 +327,7 @@ for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
     const position = { ...FOREST, accuracy: 8, capturedAt: new Date(Date.parse(raisedAt) - 2 * HOUR).toISOString() };
     const stop = page.getByRole('button', { name: 'Stop showing the way' });
     await expect(async () => {
-      emit('sos:raised', { userId: 'maya', username: 'Maximiliana', message: 'Lost my group', raisedAt, position });
+      emit('sos:raised', { userId: 'maya', username: 'Maximiliana Constantinopel',message: 'Lost my group', raisedAt, position });
       await expect(stop).toBeVisible({ timeout: 1000 });
     }).toPass();
     const bar = stop.locator('xpath=..');

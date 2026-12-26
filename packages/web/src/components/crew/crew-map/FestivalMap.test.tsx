@@ -747,6 +747,24 @@ describe('what is open on the map page moves or goes away', () => {
     expect(slot.model.card?.title).toBe('Finn');
   });
 
+  it('leads to the SOS of the friend whom you walk to, with the message, and leaves the camera to the guide', async () => {
+    const { rerender } = await show(docked());
+    act(() => slot.onAct({ do: 'guide', target: { id: 'peer:u1', label: 'Maya', coord: at(1.5, -2.5) } }));
+    expect(guide).toMatchObject({ place: { key: 'peer:u1' }, sos: undefined });
+    await settled();
+    const moves = map().eases.length;
+    const activeSosList = [{ ...sosOf(MAYA), message: 'Lost my group' }];
+    rerender(docked({ activeSosList }));
+    expect(guide).toMatchObject({ place: { key: 'sos:u1', kind: 'sos' }, lost: null, sos: { message: 'Lost my group' } });
+    await settled();
+    expect(map().eases.length).toBe(moves);
+    // The SOS of somebody else changes nothing on this way.
+    rerender(docked({ activeSosList: [...activeSosList, sosOf(FINN)] }));
+    expect(guide).toMatchObject({ place: { key: 'sos:u1' }, sos: { message: 'Lost my group' } });
+    rerender(docked());
+    expect(guide).toMatchObject({ lost: 'ended', sos: undefined });
+  });
+
   it('never says that an SOS of another crew ended', async () => {
     const { rerender } = await show(docked({ peers: [], activeSosList: [sosOf(MAYA)] }));
     fireEvent.click(mark(/^SOS from Maya/));
@@ -1005,6 +1023,23 @@ describe('the map without a dock', () => {
       here(8, Date.now() - 30_000);
       expect(bar()).toMatch(/· about \d.*No GPS for 30 s\. This is from your last spot/);
       expect(firmArrow()).toBe(false);
+    });
+
+    it('says "You\'re here" only when the position is fresh and narrow enough to know it', async () => {
+      await show(small());
+      wayTo(/^Main Stage/);
+      turnOn();
+      const at5m = (accuracy: number, ageMs = 0) =>
+        act(() => watchPosition.mock.lastCall![0]({ coords: { ...at(-3.05, -1), accuracy }, timestamp: Date.now() - ageMs }));
+      at5m(5);
+      expect(bar()).toContain("You're here");
+      // A wide position, then an old one that would still be narrow enough.
+      at5m(60);
+      expect(bar()).not.toContain("You're here");
+      expect(bar()).toMatch(/· about \d/);
+      at5m(5, 11_000);
+      expect(bar()).not.toContain("You're here");
+      expect(bar()).toMatch(/· about \d.*This is from your last spot/);
     });
 
     it('asks the browser again when it stays silent on the way', async () => {

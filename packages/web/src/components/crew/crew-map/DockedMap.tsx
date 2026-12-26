@@ -5,6 +5,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { LocateFixed, MapPin } from 'lucide-react';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
 import { useFestivalEnded } from '@festie/shared/hooks';
+import { useGoneCard } from '@festie/shared/hooks/useGoneCard';
 import { freePadding } from '@festie/shared/map/mapCamera';
 import type { CrewMeetingPoint, PeerLocation, SosEntry } from '@festie/shared/types';
 import { extractStagePins, farNoticeDistanceM, MAP_COPY, type Coord } from '@festie/shared/utils';
@@ -31,8 +32,6 @@ const REST: MapView = { kind: 'rest' };
 const NO_PEERS: PeerLocation[] = [];
 const NO_SOS: SosEntry[] = [];
 const NO_POINTS: CrewMeetingPoint[] = [];
-/** The open card of one thing, and how guideTargets() names it. */
-const KEY_OF = { stage: 'stage', place: 'amenity', friend: 'peer', meet: 'mp' } as const;
 /** The panel stands 12 from the edge, and the buttons over the map 12 above the dock. */
 const GAP = 12;
 const CREDIT_PX = 26;
@@ -130,9 +129,7 @@ export default function DockedMap({
   const wantsCard = view.kind !== 'rest' && view.kind !== 'list';
   const geo = useGeolocationWatch(wantsCard || precise || guideTo !== null);
   useAllowedLocation(geo.enableLocation, !over);
-  useVisibleInterval(() => {
-    if (geo.fixAtMs !== null && Date.now() - geo.fixAtMs > OLD_FIX_MS) geo.retryLocation();
-  }, OLD_FIX_MS / 4, geo.geoState === 'on');
+  useVisibleInterval(() => geo.reviveLocation(OLD_FIX_MS), OLD_FIX_MS / 4,geo.geoState === 'on');
 
   const { model, input, saveMap } = useMapModel({ festival, crewId, meetingPoints, peers, sosList: activeSosList, view, geo, asked: asks > 0 });
   const { marks, shape } = model;
@@ -149,35 +146,28 @@ export default function DockedMap({
     setGuideTo(null);
   }, [guideTo, guide, input, toast]);
 
-  // Another crew: nobody knows whether an SOS of the old one is over, so its card and its way close without a word.
+  // Another crew: nobody knows whether an SOS of the old one is over, so its way closes without a word.
   const [shownCrew, setShownCrew] = useState(crewId);
   if (crewId !== shownCrew) {
     setShownCrew(crewId);
-    if (shownCrew) {
-      setGuideTo(null);
-      setView(REST);
-    }
+    if (shownCrew) setGuideTo(null);
   }
 
-  // What was open is gone: a place was removed, an SOS ended. Say so, except when the guide in its place says it.
-  const openKey = view.kind in KEY_OF ? `${KEY_OF[view.kind as keyof typeof KEY_OF]}:${(view as { id: string }).id}` : null;
-  const openCall = view.kind === 'friend' && activeSosList.some((s) => s.userId === view.id);
-  const openLive = view.kind === 'friend' && peers.some((p) => p.userId === view.id);
-  const cardTitle = model.card?.title;
-  const was = useRef<{ key: string; name: string; call: boolean } | null>(null);
-  const sayGone = useEffectEvent((title: string) => {
-    if (!guideTo) toast(title, 'info', 5000);
+  // The friend whom somebody walks to sends an SOS: the way leads to the call.
+  const guideId = guideTo?.startsWith('peer:') || guideTo?.startsWith('sos:') ? guideTo.slice(guideTo.indexOf(':') + 1) : null;
+  if (guideTo?.startsWith('peer:') && marks.sos.some((s) => s.id === guideId)) setGuideTo(`sos:${guideId}`);
+
+  useGoneCard({
+    view,
+    model,
+    input,
+    crewId,
+    // The guide in the place of the card says it itself.
+    say: (title) => {
+      if (!guideTo) toast(title, 'info', 5000);
+    },
+    close: () => setView(REST),
   });
-  const goneWords = useEffectEvent((key: string, name: string) => goneTitle(input, key, name));
-  useEffect(() => {
-    const before = was.current?.key === openKey ? was.current : null;
-    const gone = view.kind !== 'rest' && model.view.kind === 'rest';
-    was.current = openKey && cardTitle && !gone ? { key: openKey, name: before?.name ?? cardTitle, call: openCall } : null;
-    if (before?.call && !openCall) sayGone(goneWords(openKey!.replace('peer:', 'sos:'), before.name));
-    else if (before && gone) sayGone(goneWords(before.key, before.name));
-    // Without the call the card would go on about a friend who perhaps never shared. Who shares is a friend again.
-    if (gone || (before?.call && !openCall && !openLive)) setView(REST);
-  }, [view, model.view, openKey, openCall, openLive, cardTitle]);
 
   const placeAt = (at: Coord) => {
     const name = nearStageName(at, extractStagePins(festival)) ?? 'this spot';
@@ -279,6 +269,8 @@ export default function DockedMap({
   const openId = model.view.kind === 'friend' && marks.selected === `sos:${model.view.id}` ? model.view.id : null;
   const held = guideTo?.startsWith('sos:') ? guideTo.slice(4) : model.view.kind === 'placing' ? 'placing' : openId;
   const showCaller = useEffectEvent((id: string) => {
+    // The guide keeps you and the caller in view.
+    if (guideTo === `sos:${id}`) return;
     const caller = marks.sos.filter((s) => s.id === id);
     page?.show(id === openId ? model.frame : { points: caller, maxZoom: SOS_ZOOM });
   });
@@ -401,6 +393,7 @@ export default function DockedMap({
         },
         guide && {
           ...guide,
+          sos: activeSosList.find((s) => s.userId === guideId),
           crewId: crewId ?? null,
           map: status === 'ready' && page ? (page.map as unknown as import('maplibre-gl').Map) : null,
           mapPadding: freePadding({ w: width, h: height }, bars),
