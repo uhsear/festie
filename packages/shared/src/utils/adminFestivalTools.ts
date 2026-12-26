@@ -9,8 +9,11 @@
 import { colors } from '../tokens/colors';
 import type { FestivalMapConfig } from '../types/domain';
 import { sameValue } from './festivalAdmin';
+import { formatDistance, haversineDistance, type Coord } from './geo';
 import { isValidLatLng } from './mapAuthoring';
+import { extractAmenityPins, FAR_POINT_M } from './mapPins';
 import { extractSiteplan, SITEPLAN_DEFAULT_OPACITY } from './mapSiteplan';
+import { extractZones } from './mapZones';
 
 export function setEngagementLabel(e: { picks: number; reminders: number } | undefined): string {
   if (!e) return '';
@@ -30,6 +33,58 @@ export function parseLatLng(text: string): { latitude: number; longitude: number
   const coord = { latitude: Number(m[1]), longitude: Number(m[2]) };
   return isValidLatLng(coord) ? coord : null;
 }
+
+/** A point that is most likely a typing error. `swap` is the pair the other way round, when that lands on the site. */
+export interface FarPoint {
+  text: string;
+  swap: Coord | null;
+}
+
+/** Null while `point` is within 100 km of one of the `sites`, or there is nothing to compare it with. */
+function farPoint(point: Coord, sites: readonly Coord[], from: string, what: 'point' | 'zone' = 'point'): FarPoint | null {
+  const nearest = (to: Coord) => Math.min(...sites.map((site) => haversineDistance(to, site)));
+  const distance = nearest(point);
+  if (sites.length === 0 || distance <= FAR_POINT_M) return null;
+  const swapped = { latitude: point.longitude, longitude: point.latitude };
+  // A swap would also mirror the shape of a zone, so a zone never offers one.
+  const swap = what === 'point' && isValidLatLng(swapped) && nearest(swapped) <= FAR_POINT_M ? swapped : null;
+  const hint = swap ? 'Latitude and longitude look swapped.' : `Move ${what === 'zone' ? 'or remove it' : 'it, or check its coordinates'}.`;
+  // Whole kilometers or miles: a decimal says nothing at this distance.
+  return { text: `This ${what} is ${formatDistance(distance).replace(/\.\d/, '')} from ${from}. ${hint}`, swap };
+}
+
+/**
+ * The points of the map form that lie far from the venue, or from every other point when the venue is not set. The
+ * editors only warn: nothing moves by itself, and a save stays possible. `drafts` are the zone points or site-plan
+ * corners in progress; `draft` is the first far one of them.
+ */
+export function farMapPoints(
+  form: Pick<ReturnType<typeof mapFormFrom>, 'stages' | 'mapConfig' | 'venue'>,
+  drafts: readonly Coord[] = [],
+): { venue: FarPoint | null; byId: Record<string, FarPoint>; draft: (FarPoint & { index: number }) | null } {
+  const points: (Coord & { id: string })[] = [
+    ...form.stages.flatMap(({ id, latitude, longitude }) => (latitude === null || longitude === null ? [] : [{ id, latitude, longitude }])),
+    ...extractAmenityPins(form.mapConfig),
+  ];
+  const zones = extractZones(form.mapConfig).flatMap((z) => (z.centroid ? [{ id: z.id, ...z.centroid }] : []));
+  const from = form.venue ? 'the venue' : 'every other point';
+  const placed = [...points, ...zones];
+  // What a point is measured against: the venue, or without one every point but itself.
+  const sites = (self: Coord) => (form.venue ? [form.venue] : [...placed, ...drafts].filter((p) => p !== self));
+  const byId: Record<string, FarPoint> = {};
+  for (const p of placed) {
+    const far = farPoint(p, sites(p), from, zones.some((z) => z === p) ? 'zone' : 'point');
+    if (far) byId[p.id] = far;
+  }
+  const farDrafts = drafts.flatMap((p, index) => {
+    const far = farPoint(p, sites(p), from);
+    return far ? [{ ...far, index }] : [];
+  });
+  return { venue: form.venue && farPoint(form.venue, placed, 'every other point'), byId, draft: farDrafts[0] ?? null };
+}
+
+/** The swap button names the pair it sets. */
+export const swapPointLabel = ({ latitude, longitude }: Coord): string => `Swap to ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
 
 /**
  * Why the festival map cannot be saved yet: the save would leave this started work out without a word.

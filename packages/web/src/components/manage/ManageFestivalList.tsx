@@ -12,6 +12,7 @@ import {
   type ManageFestival,
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
+import { describeDeletedFestivals } from '@festie/shared/utils/festivalAdmin';
 import { formatFestivalDateRange, localShortDate } from '@festie/shared/utils/format';
 import { useToast } from '../../lib/toastContext';
 import { cn } from '../../lib/utils';
@@ -179,24 +180,28 @@ export default function ManageFestivalList({ query, organizations, onOpen, onNew
   } else if (festivals.length === 0 && all.length > 0) {
     body = <p role="status" className="text-sm text-text-muted">No festival matches that search.</p>;
   } else if (festivals.length === 0) {
+    const gone = describeDeletedFestivals(query.data);
     body = (
       <EmptyState
         headingLevel={3}
         icon={<CalendarPlus className="w-9 h-9" aria-hidden="true" />}
-        title="No festivals yet"
-        description={emptyDescription}
+        title={gone?.title ?? 'No festivals yet'}
+        description={gone?.message ?? emptyDescription}
       />
     );
   } else if (organizations.length > 1) {
     body = (
       <div className="space-y-6">
         {organizations.map((org) => {
-          const mine = festivals.filter((f) => f.organizationId === org.id);
+          const ofOrg = (f: ManageFestival) => f.organizationId === org.id;
+          const mine = festivals.filter(ofOrg);
+          // A search can also leave the section empty; only an organization with nothing left says why.
+          const gone = all.some(ofOrg) ? null : describeDeletedFestivals(query.data.filter(ofOrg));
           return (
             <section key={org.id} aria-label={org.name} className="space-y-3">
               <h3 className="type-label text-text-primary">{org.name}</h3>
               {mine.length === 0 ? (
-                <p className="text-sm text-text-muted">No festivals yet.</p>
+                <p className="text-sm text-text-muted">{gone ? `${gone.title}. ${gone.message}` : 'No festivals yet.'}</p>
               ) : (
                 <ul className="list-none space-y-3 p-0">{mine.map((f) => renderRow(f, org))}</ul>
               )}

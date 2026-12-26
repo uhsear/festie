@@ -189,7 +189,12 @@ export default function createManageRoutes(
     try {
       const organizations = await stores.organizations.listForUser(req.user.userId);
       const festivals = await stores.organizations.listFestivals(organizations.map((org: any) => org.id));
-      return sendSuccess(res, festivals);
+      // Only a person who could edit a festival learns that it was deleted.
+      const viewed = new Set(organizations.filter((org: any) => org.role === 'viewer').map((org: any) => org.id));
+      return sendSuccess(
+        res,
+        festivals.filter((f: any) => !(f.deleted && viewed.has(f.organizationId))),
+      );
     } catch (error) {
       log.error('manage festival list failed', { error: (error as Error).message });
       return sendError(res, 500, 'Failed to load festivals', ErrorCodes.INTERNAL_ERROR);
