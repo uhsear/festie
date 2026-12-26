@@ -11,7 +11,7 @@ export async function fetchCrewExpenses(crewId: string): Promise<CrewExpense[]> 
 
 export async function fetchCrewSettlementPlan(crewId: string): Promise<CrewSettlementPlan> {
   const res = await api.get<CrewSettlementPlan>(`${expensesPath(crewId)}/settlement-plan`);
-  return { balances: res?.balances ?? [], settlements: res?.settlements ?? [], currency: res?.currency };
+  return { balances: res?.balances ?? [], settlements: res?.settlements ?? [], currency: res?.currency, left: res?.left };
 }
 
 export const createCrewExpense = (crewId: string, payload: CreateCrewExpenseRequest) =>

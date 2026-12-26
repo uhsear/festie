@@ -11,6 +11,7 @@ import BrandMark from '../../components/BrandMark';
 import Button from '../../components/Button';
 import { makeStyles, typeStyle } from '../../hooks/useTokens';
 import { useAnnounce } from '../../hooks/useAnnounce';
+import { leaveLink } from '../../lib/leaveSheet';
 
 /**
  * Festival route reached via festie.us/f/<slug>[?view=lineup|times] (universal link or festie:// link).
@@ -71,7 +72,7 @@ export default function FestivalLinkScreen() {
       if (cancelled) return;
       // After a failed switch the tabs show the previous festival, so its remembered view must not change.
       const scheduleView = switched ? scheduleViewForLink(view) : undefined;
-      router.dismissTo(scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
+      leaveLink(router, scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
     })();
     return () => { cancelled = true; };
   }, [slug, view, router, attempt]);
@@ -97,7 +98,7 @@ export default function FestivalLinkScreen() {
               setOutcome('busy');
               setAttempt((n) => n + 1);
             }} />
-          <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />
+          <Button label="Go to schedule" variant="ghost" onPress={() => leaveLink(router, '/(tabs)')} />
         </>
       ) : missing ? (
         <>
@@ -111,7 +112,7 @@ export default function FestivalLinkScreen() {
               void WebBrowser.openBrowserAsync(buildFestivalPageUrl(slug));
             }}
           />
-          <Button label="Go to schedule" variant="ghost" onPress={() => router.dismissTo('/(tabs)')} />
+          <Button label="Go to schedule" variant="ghost" onPress={() => leaveLink(router, '/(tabs)')} />
         </>
       ) : (
         <ActivityIndicator accessibilityLabel="Opening festival" />

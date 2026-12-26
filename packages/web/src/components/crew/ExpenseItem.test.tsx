@@ -83,27 +83,54 @@ describe('ExpenseItem', () => {
     expect(screen.queryByText(/split/)).not.toBeInTheDocument();
   });
 
-  it('shows remove button when canRemove is true', () => {
+  /** Edit and Remove stand in the sheet that a tap on the row opens. */
+  const openSheet = () => userEvent.click(screen.getByRole('button', { name: /^Pizza for the crew/ }));
+
+  it('shows remove button when canRemove is true', async () => {
     render(<ExpenseItem {...makeProps({ canRemove: true })} />);
+    await openSheet();
     expect(screen.getByRole('button', { name: /^Remove expense/ })).toBeInTheDocument();
   });
 
-  it('hides remove button when canRemove is false, even for the payer', () => {
-    render(<ExpenseItem {...makeProps({ paidByMe: true, canRemove: false })} />);
+  it('hides remove button when canRemove is false, even for the payer', async () => {
+    const { rerender } = render(<ExpenseItem {...makeProps({ paidByMe: true, canRemove: false })} />);
+    // Nothing to do, so nothing to open.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    rerender(<ExpenseItem {...makeProps({ paidByMe: true, canRemove: false, canEdit: true })} />);
+    await openSheet();
+    expect(screen.getByRole('button', { name: /^Edit expense/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Remove expense/ })).not.toBeInTheDocument();
+  });
+
+  it('does not open while the create is in flight, so it offers no Edit', () => {
+    render(<ExpenseItem {...makeProps({ canEdit: true, canRemove: true, saving: true })} />);
+    expect(screen.getByText('Pizza for the crew')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Edit/)).not.toBeInTheDocument();
   });
 
   it('calls onRemove with the expense id when remove is clicked', async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();
     render(<ExpenseItem {...makeProps({ canRemove: true, id: 'exp-42', onRemove })} />);
+    await openSheet();
     await user.click(screen.getByRole('button', { name: /^Remove expense/ }));
     expect(onRemove).toHaveBeenCalledWith('exp-42');
   });
 
-  it('disables remove button when isRemoving is true', () => {
+  it('disables remove button when isRemoving is true', async () => {
     render(<ExpenseItem {...makeProps({ canRemove: true, isRemoving: true })} />);
+    await openSheet();
     expect(screen.getByRole('button', { name: /^Remove expense/ })).toBeDisabled();
+  });
+
+  it('says in the sheet what the row leaves out', async () => {
+    render(<ExpenseItem {...makeProps({ canEdit: true, shareLine: 'Your share $11.38', trailLine: 'Added by Bob', addedLine: '22h ago' })} />);
+    expect(screen.getByText('Alice paid. Your share $11.38')).toBeInTheDocument();
+    await openSheet();
+    const sheet = screen.getByRole('dialog', { name: 'Pizza for the crew' });
+    expect(sheet).toHaveAccessibleDescription('Alice paid, split 4 ways');
+    for (const line of ['$45.50', 'Your share $11.38', 'Added by Bob', '22h ago']) expect(sheet).toHaveTextContent(line);
   });
 
   it('marks an offline-queued expense "Not sent yet"', () => {
@@ -117,6 +144,7 @@ describe('ExpenseItem', () => {
     const { rerender } = render(<ExpenseItem {...makeProps({ canEdit: false, onEdit })} />);
     expect(screen.queryByRole('button', { name: /^Edit expense/ })).not.toBeInTheDocument();
     rerender(<ExpenseItem {...makeProps({ canEdit: true, id: 'exp-7', onEdit })} />);
+    await openSheet();
     await user.click(screen.getByRole('button', { name: /^Edit expense/ }));
     expect(onEdit).toHaveBeenCalledWith('exp-7');
   });

@@ -274,7 +274,7 @@ export default function NowHero({
       {phase !== 'after' && (
         <h2 id="fm-now-title" className="type-label font-semibold text-text-primary flex items-center gap-1">
           {live ? (
-            <span className="fm-live-dot motion-reduce:after:animate-none" aria-hidden="true" />
+            <span className="fm-live-dot" aria-hidden="true" />
           ) : (
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-text-muted mr-1" aria-hidden="true" />
           )}

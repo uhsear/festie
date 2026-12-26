@@ -16,6 +16,7 @@ import LiveText from '../../components/LiveText';
 import DisplayWords from '../../components/DisplayWords';
 import { useAnnounce } from '../../hooks/useAnnounce';
 import { useHaptics } from '../../hooks/useHaptics';
+import { leaveLink } from '../../lib/leaveSheet';
 import { setPendingInvite } from '../../lib/pendingInvite';
 import { makeStyles, typeStyle, useTokens, MAX_FONT_SCALE } from '../../hooks/useTokens';
 import { useAuthStyles } from '../../hooks/useAuthStyles';
@@ -103,19 +104,19 @@ export default function JoinInviteScreen() {
       setPendingInvite(null);
       if (outcome.kind === 'joined') {
         haptics.success();
-        router.dismissTo({ pathname: '/(tabs)/crew', params: { tab: 'members', joined: outcome.crew.id } });
+        leaveLink(router, { pathname: '/(tabs)/crew', params: { tab: 'members', joined: outcome.crew.id } });
         return;
       }
       if (outcome.kind === 'already') {
         useUIStore.getState().showToast(`You're already in ${outcome.crew.name}`, { kind: 'info' });
-        router.dismissTo({ pathname: '/(tabs)/crew', params: { tab: 'members' } });
+        leaveLink(router, { pathname: '/(tabs)/crew', params: { tab: 'members' } });
         return;
       }
       if (outcome.kind === 'queued') {
         // A toast, not screen text: the global Toaster outlives the replace below.
         useUIStore.getState().showToast("We'll join you when you're back online.", { kind: 'info' });
       }
-      router.dismissTo('/(tabs)/crew');
+      leaveLink(router, '/(tabs)/crew');
     } catch {
       // Error is set in the store.
     } finally {
@@ -126,7 +127,7 @@ export default function JoinInviteScreen() {
 
   const leave = () => {
     setPendingInvite(null);
-    router.dismissTo('/(tabs)');
+    leaveLink(router, '/(tabs)');
   };
 
   // Without a crew to return to, sign-in and sign-up go on to the app.
@@ -142,7 +143,7 @@ export default function JoinInviteScreen() {
         size="lg"
         onPress={() => {
           setPendingInvite(null);
-          router.dismissTo({ pathname: '/(tabs)/crew', params: { sheet: 'join' } });
+          leaveLink(router, { pathname: '/(tabs)/crew', params: { sheet: 'join' } });
         }}
       />
     ) : null;
@@ -235,7 +236,7 @@ export default function JoinInviteScreen() {
                   keepInvite.current = true;
                   setLineupBusy(true);
                   selectFestival(preview.festivalId!).then(
-                    () => router.dismissTo('/(tabs)'),
+                    () => leaveLink(router, '/(tabs)'),
                     (err: unknown) => {
                       Sentry.captureException(err);
                       keepInvite.current = false;

@@ -327,7 +327,8 @@ Where to start reading when one of these features misbehaves.
 
 ### Expense settle-up
 
-- `GET /crews/:crewId/expenses/settlement-plan` in `routes/expenses.ts` reads each member's balance in integer cents from `getBalancesCents` in `lib/db/stores/expenses.ts`.
+- `GET /crews/:crewId/expenses/settlement-plan` in `routes/expenses.ts` reads each member's balance in integer cents from `computeLedger` in `lib/db/stores/expenses.ts`.
+- When a member leaves, `settleLedger` in that store counts everything they paid and forgives only their open balance. The plan lists those balances in `left`, and web and mobile print why.
 - `simplifyDebts` in the same store is a pure greedy function. It matches the largest creditor with the largest debtor, so N members need at most N-1 transfers. It ignores any transfer of 1 cent or less.
 - The route adds only the payee's payment handles to each transfer.
 - A recorded payment is an expense with category `settlement`. `packages/shared/src/utils/money.ts` (`isSettlement`, `spendingExpenses`) keeps it out of spending totals.

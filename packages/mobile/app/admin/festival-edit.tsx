@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, findNodeHandle, View, Text, ScrollView, type HostInstance, type ScrollViewInstance } from 'react-native';
 import AppPressable from '../../components/AppPressable';
 import Button from '../../components/Button';
-import { Stack, useFocusEffect, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -54,6 +54,7 @@ import LoadingState from '../../components/LoadingState';
 import {
   ConfirmDialog,
   LabeledTextInput,
+  useLeaveGuard,
   useNoticeScroll,
   useReauthPrompt,
   isValidDate,
@@ -210,14 +211,6 @@ function setLink(s: DetailSet): string {
   return links?.spotify || links?.soundcloud || s.linkUrl || '';
 }
 
-interface LeaveGuardNavigation {
-  addListener: (
-    type: 'beforeRemove',
-    listener: (e: { preventDefault: () => void; data: { action: unknown } }) => void,
-  ) => () => void;
-  dispatch: (action: never) => void;
-}
-
 export default function FestivalEditScreen() {
   const t = useTokens();
   const styles = useStyles();
@@ -274,7 +267,6 @@ export default function FestivalEditScreen() {
   // hydration below), so Cancel can tell an untouched form from one with
   // unsaved edits. Simplest honest signal — no deep compare.
   const [touched, setTouched] = useState(false);
-  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   // A day or stage the admin asked to remove while it still holds sets; removed only after they confirm.
   const [pendingRemove, setPendingRemove] = useState<{ title: string; message: string; run: () => void } | null>(null);
   // Festival version the form was loaded from; sent back as expectedUpdatedAt.
@@ -499,22 +491,10 @@ export default function FestivalEditScreen() {
   useEffect(() => {
     touchedRef.current = touched;
   }, [touched]);
-  // Header back, the iOS swipe and Android hardware back all reach beforeRemove: hold them while the form
-  // has unsaved edits and ask first. `allowLeave` lets the confirmed or finished exit through.
-  // beforeRemove is a documented React Navigation event that expo-router's useNavigation types leave out.
-  const navigation = useNavigation() as unknown as LeaveGuardNavigation;
-  const allowLeave = useRef(false);
-  const blockedAction = useRef<unknown>(null);
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (e) => {
-        if (allowLeave.current || !touchedRef.current) return;
-        e.preventDefault();
-        blockedAction.current = e.data.action;
-        setShowCancelConfirm(true);
-      }),
-    [navigation],
-  );
+  // Hold every way out while the form has unsaved edits and ask first. Not in a state that shows no form: the
+  // question is not drawn there.
+  const formShown = allowed && !(manage && forbidden) && !loading && !loadError;
+  const leaveGuard = useLeaveGuard(touched && formShown);
   const seenFirstFocus = useRef(false);
   useFocusEffect(
     useCallback(() => {
@@ -630,15 +610,11 @@ export default function FestivalEditScreen() {
     else router.replace('/admin');
   }, [router]);
 
-  const discardAndLeave = useCallback(() => {
+  const discardAndLeave = () => {
     // Kept edits still on offer are not in the form, so this discard is not about them.
     if (editingId && keptKind !== 'restore') clearEditBackup(backupStorage, userId, editingId);
-    allowLeave.current = true;
-    const action = blockedAction.current;
-    blockedAction.current = null;
-    if (action) navigation.dispatch(action as never);
-    else goBack();
-  }, [navigation, goBack, userId, editingId, backupStorage, keptKind]);
+    leaveGuard.discard(goBack);
+  };
 
   // Open the dedicated map editor for this festival. The map screen loads the
   // festival by id and persists stage pins + amenities itself, so geo authoring
@@ -925,7 +901,7 @@ export default function FestivalEditScreen() {
           : await createAdminFestival(payload);
         if (!createdFestival.id) throw new Error('The server did not return the new festival.');
         setTouched(false);
-        allowLeave.current = true;
+        leaveGuard.allowLeave();
         router.replace({
           pathname: '/admin/festival-edit',
           params: {
@@ -1083,7 +1059,7 @@ export default function FestivalEditScreen() {
         return true;
       }, askReauthPassword);
       if (done) {
-        allowLeave.current = true;
+        leaveGuard.allowLeave();
         goBack();
       }
     } catch (err: unknown) {
@@ -1502,7 +1478,7 @@ export default function FestivalEditScreen() {
         <Button
           label="Cancel"
           variant="secondary"
-          onPress={() => (touched ? setShowCancelConfirm(true) : goBack())}
+          onPress={() => (touched ? leaveGuard.ask() : goBack())}
           disabled={saving}
           maxFontSizeMultiplier={MAX_FONT_SCALE}
           style={styles.flexBtn}
@@ -1584,19 +1560,13 @@ export default function FestivalEditScreen() {
       />
       {reauthDialog}
       <ConfirmDialog
-        visible={showCancelConfirm}
+        visible={leaveGuard.asking}
         title="Discard changes?"
         message="You have unsaved edits. Leaving now discards them."
         confirmLabel="Discard"
         destructive
-        onConfirm={() => {
-          setShowCancelConfirm(false);
-          discardAndLeave();
-        }}
-        onCancel={() => {
-          blockedAction.current = null;
-          setShowCancelConfirm(false);
-        }}
+        onConfirm={discardAndLeave}
+        onCancel={leaveGuard.stay}
       />
     </View>
   );
