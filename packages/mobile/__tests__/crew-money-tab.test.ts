@@ -54,24 +54,24 @@ describe('expense list', () => {
     expect(src).toContain('Nothing spent yet.');
   });
 
-  it('draws the filter under the totals in one column, and over the list beside them', () => {
-    const inFlow = src.indexOf('{paneWidth === null ? filterRow : null}');
-    expect(inFlow).toBeGreaterThan(src.indexOf('Planned (budget)</Text>'));
-    expect(inFlow).toBeLessThan(src.indexOf('>Payments to confirm</Text>'));
-    expect(between('const list = (', '{expenses.length === 0')).toContain('{paneWidth === null ? null : filterRow}');
-    expect(src.match(/\bfilterRow : null\}|: filterRow\}/g)).toHaveLength(2);
+  it('draws the filter once, under the Expenses label and over the rows it filters', () => {
+    expect(between('const list = (', '{expenses.length === 0')).toMatch(/\{head\}\s*\{filterRow\}/);
+    expect(src.match(/\{filterRow\}/g)).toHaveLength(1);
   });
 
-  it('gives a row one menu instead of a pencil next to a bin', () => {
-    expect(src).not.toContain('trash-outline');
-    expect(src).toMatch(/\{canRemove \? \(\s*<RowActions\s+name=\{e\.description\}/);
-    expect(src).toMatch(/\) : canEdit \? \(\s*<AppPressable\s+onPress=\{\(\) => startEdit\(e\)\}/);
-    expect(src).toContain("onSelect={(key) => (key === 'edit' ? startEdit(e) : handleRemove(e))}");
-    expect(src).toContain('onLongPress: () => handleRemove(e)');
+  it('gives a row one sheet instead of a pencil next to a bin', () => {
+    expect(src).not.toMatch(/trash-|RowActions/);
+    expect(src).toMatch(/<ExpenseRow\s+item=\{e\}\s+name=\{e\.description\}/);
+    expect(src).toContain("onSelect={(act) => (act === 'edit' ? startEdit(e) : handleRemove(e))}");
+    const row = read('components/crew/ExpenseRow.tsx');
+    expect(row).toMatch(/\{e\.canEdit \? \(\s*<Row [^\n]*name="Edit" onPress=\{choose\('edit'\)\} \/>/);
+    expect(row).toMatch(/\{e\.canRemove \? \(\s*<Row\s[^?]*name="Remove"\s+tone="danger"[^?]*onPress=\{choose\('remove'\)\}/);
   });
 
-  it('lets the payer line wrap once', () => {
-    expect(src).toContain('<Text style={styles.expenseMeta} numberOfLines={2}>');
+  it('lets the lines about the payer and the share wrap as often as they need', () => {
+    const row = read('components/crew/ExpenseRow.tsx');
+    expect(row).toContain('<Text key={line} style={styles.line}>');
+    expect(row).not.toContain('numberOfLines');
   });
 });
 

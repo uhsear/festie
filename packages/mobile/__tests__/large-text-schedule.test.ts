@@ -19,14 +19,14 @@ describe('T10 schedule large-text guards', () => {
     expect(src).not.toContain('adjustsFontSizeToFit');
   });
 
-  it('no text shrinks to fit but the fixed expense filter labels: React Native ignores minimumFontScale, so a name has no floor', () => {
+  it('no text shrinks to fit: React Native ignores minimumFontScale, so a name has no floor', () => {
     const shrinking = ['app', 'components'].flatMap((dir) =>
       readdirSync(join(__dirname, '..', dir), { recursive: true, encoding: 'utf8' })
         .filter((file) => file.endsWith('.tsx'))
         .map((file) => `${dir}/${file.replaceAll('\\', '/')}`)
         .filter((file) => read(file).includes('adjustsFontSizeToFit')),
     );
-    expect(shrinking).toEqual(['components/CrewExpenses.tsx']);
+    expect(shrinking).toEqual([]);
   });
 
   it('the fixed page titles stay whole in large text: the native header caps the scale, Privacy policy included', () => {
