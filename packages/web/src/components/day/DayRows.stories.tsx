@@ -87,14 +87,14 @@ export const TimeRows: Story = {
   ),
 };
 
-/** The lead over the lineup, and on Now & Next. */
+/** The lead over the lineup, and on Now & Next. Each has its own label, because a real page shows only one. */
 export const Leads: Story = {
   render: () => (
     <div className="grid gap-6">
       <NextLead {...lead} size="list" />
-      <NextLead {...lead} size="page" walk="2 min walk" crewLine="jordan, sam and 3 more go" timing="There by about 6:33 PM. Beta Collective starts 7:10 PM" onGuide={open} />
-      <NextLead {...lead} size="page" name="Victor" big="in 5 min" stageName="Sub" stageColor="#7c5cff" leaveNow walk="7 min walk" timing="About 5 min late. Victor starts 6:35 PM" onGuide={open} />
-      <NextLead {...lead} size="list" name={LONG} big="in 2 h 40 min" leaveNow stageName="The Stage at the Far End of the Second Field" />
+      <NextLead {...lead} label="Next up" size="page" walk="2 min walk" crewLine="jordan, sam and 3 more go" timing="There by about 6:33 PM. Beta Collective starts 7:10 PM" onGuide={open} />
+      <NextLead {...lead} label="Leave now" size="page" name="Victor" big="in 5 min" stageName="Sub" stageColor="#7c5cff" leaveNow walk="7 min walk" timing="About 5 min late. Victor starts 6:35 PM" onGuide={open} />
+      <NextLead {...lead} label="Next for your crew" size="list" name={LONG} big="in 2 h 40 min" leaveNow stageName="The Stage at the Far End of the Second Field" />
       <ProgressLine value={3} max={12} label="Sets rated" />
     </div>
   ),
