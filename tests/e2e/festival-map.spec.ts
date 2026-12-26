@@ -194,7 +194,7 @@ test('a meeting point starts with a tap on the map, and is on the map once it is
   const box = (await mapBox(page).boundingBox())!;
   await page.mouse.click(box.x + box.width / 2, box.y + 200);
   await expect(page).toHaveURL(/\/crew\?.*tab=find/);
-  await page.getByRole('textbox', { name: 'Label' }).fill('Tall flag');
+  await page.getByRole('textbox', { name: 'Name' }).fill('Tall flag');
   // The spot can be where the person stands, so it is never in an address, and the history forgets it.
   expect(addresses.length).toBeGreaterThan(0);
   expect(addresses.join(' ')).not.toMatch(/mpL|41\.8|87\.6/);
