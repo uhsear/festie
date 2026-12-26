@@ -60,7 +60,7 @@ describe('index.html boot shell', () => {
   });
 
   it('gives a failed start a button of 52 and a still flag of 48, and draws that flag without JavaScript too', () => {
-    const rule = (selector: string) => new RegExp(`\\n {6}${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`).exec(html)![1]!;
+    const rule = (selector: string) => html.split(`\n      ${selector} {`)[1]!.split('}')[0]!;
     expect(rule('.boot-shell button')).toMatch(/min-height: 52px;[\s\S]*border-radius: 999px;/);
     expect(rule('.boot-flag.still')).toMatch(/width: 48px;\s*height: 48px;/);
     // The mark is drawn once; the no-JavaScript page points to it.
