@@ -49,6 +49,18 @@ describe('FollowButton', () => {
     expect(toast).toHaveBeenCalledWith('Stopped following Alpha.', 'success');
   });
 
+  it('keeps the focus while it saves, and a second press sends nothing', async () => {
+    follow.setFollowing.mockReturnValueOnce(new Promise(() => {}));
+    render(<FollowButton festivalId="f1" festivalName="Alpha" />);
+    const button = screen.getByRole('button', { name: 'Follow Alpha' });
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(button).toBeEnabled();
+    expect(button).toHaveFocus();
+    await userEvent.click(button);
+    expect(follow.setFollowing).toHaveBeenCalledTimes(1);
+  });
+
   it('shows an error toast when the write fails', async () => {
     follow.setFollowing.mockRejectedValueOnce(new Error('offline'));
     render(<FollowButton festivalId="f1" festivalName="Alpha" />);

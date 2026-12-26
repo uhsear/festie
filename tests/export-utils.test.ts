@@ -260,6 +260,11 @@ describe('label builders', () => {
       exportUtils.formatSetRangeLabel({ dayLabel: 'Fri' }),
       'Fri · TBA',
     );
+    // A set after midnight has the day it starts on.
+    assert.equal(
+      exportUtils.formatSetRangeLabel({ dayLabel: 'Fri', dayDate: '2026-06-12', startTime: '00:30', endTime: '02:00' }),
+      'Sat · 12:30 AM - 2:00 AM',
+    );
   });
 
   test('formatSetLocationLabel appends stage name (or Stage TBA)', () => {

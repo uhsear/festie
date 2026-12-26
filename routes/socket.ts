@@ -251,6 +251,16 @@ export default function setupSocketHandlers(deps: SocketHandlerDeps | RouteDeps)
     }
     const profile = await stores.profiles.readByUserAndFestival(session.userId, festivalId);
     if (!profile) {
+      // Signed in, but in no festival room: the user room alone tells this device about the profile the same
+      // person makes on another one. `authenticated` keeps the 5 s auth timeout from dropping the socket.
+      if (!socket.disconnected && !socket.authenticated) {
+        socket.join(`user:${session.userId}`);
+        socket.data.userId = session.userId;
+        socket.data.username = session.username;
+        socket.data.crewName = crewNameOf(session);
+        socket.data.userSessionToken = sessionToken;
+        socket.authenticated = true;
+      }
       return { ok: false, error: 'Not a member of this festival', code: 'NOT_A_MEMBER' };
     }
     // A socket that dropped during a lookup above already ran its disconnect cleanup, so presence set

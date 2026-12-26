@@ -123,7 +123,7 @@ function AnalyticsDashboard() {
               <div className="h-2 rounded-full bg-bg-primary/30 overflow-hidden">
                 <div
                   style={{ width: `${Math.min(100, parseInt(step.pctOfStart, 10) || 0)}%` }}
-                  className="h-full bg-accent-aqua"
+                  className="h-full bg-accent-aqua forced-colors:bg-[Highlight]"
                 />
               </div>
             </div>

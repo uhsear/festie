@@ -4,6 +4,7 @@ import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-rou
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { LEAVE_COPY } from '@festie/shared/constants/leaveCopy';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
 import { nameAfterBy } from '@festie/shared/constants/manageTeamCopy';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
@@ -108,6 +109,7 @@ const RULES = [
 const NOT_MAPPED = '-1';
 const FIELD_LABEL: Record<string, string> = {
   artist: 'Artist',
+  displayName: 'Display name',
   day: 'Day',
   date: 'Date (YYYY-MM-DD)',
   stage: 'Stage',
@@ -467,7 +469,8 @@ export default function LineupImportScreen() {
         const file = new File(Paths.cache, `${safeName}-${suffix}-${new Date().toISOString().slice(0, 10)}.csv`);
         const csv = await makeCsv();
         file.create({ overwrite: true });
-        file.write(csv);
+        // U+FEFF marks UTF-8. Without it Excel reads another encoding and "Björk" comes back damaged.
+        file.write(`\uFEFF${csv}`);
         if (await Sharing.isAvailableAsync()) {
           await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', UTI: 'public.comma-separated-values-text' });
         } else {
@@ -1196,15 +1199,16 @@ export default function LineupImportScreen() {
 
       <ConfirmDialog
         visible={leaveGuard.asking}
-        title="Discard this import?"
-        message="Leaving now drops the pasted data, the column match and the preview."
-        confirmLabel="Discard"
+        title={LEAVE_COPY.title}
+        message={LEAVE_COPY.body({ name: festivalName })}
+        cancelLabel={LEAVE_COPY.stay}
+        confirmLabel={LEAVE_COPY.discard}
         destructive
         onConfirm={() => leaveGuard.discard(goBack)}
         onCancel={leaveGuard.stay}
       />
 
-      <Stack.Screen options={{ headerShown: true, title: festivalName ? `Import: ${festivalName}` : 'Import lineup' }} />
+      <Stack.Screen options={{ headerShown: true, title: festivalName ? `Import: ${festivalName}` : 'Import lineup', gestureEnabled: !hasWork }} />
     </View>
   );
 }

@@ -50,6 +50,27 @@ describe('lineup import for organizers (scope manage)', () => {
     expect(screen).toMatch(/if \(result\?\.importId === target\.id\) handleAgain\(\);\s*say\(\s*`Import undone\./);
   });
 
+  it('asks the shared question before a half-done import closes, and holds the iOS swipe', () => {
+    expect(screen).toContain('title={LEAVE_COPY.title}');
+    expect(screen).toContain('LEAVE_COPY.body({ name: festivalName })');
+    expect(screen).toContain('cancelLabel={LEAVE_COPY.stay}');
+    expect(screen).toContain('confirmLabel={LEAVE_COPY.discard}');
+    expect(screen).toContain('gestureEnabled: !hasWork');
+    expect(screen).toContain(
+      "const hasWork = step === 'map' || step === 'preview' || (step === 'source' && importText.trim().length > 0);",
+    );
+    expect(screen).toContain('const leaveGuard = useLeaveGuard(hasWork && allowed && !noAccess);');
+    expect(screen).toContain('visible={leaveGuard.asking}');
+    expect(screen).toContain('onConfirm={() => leaveGuard.discard(goBack)}');
+    expect(screen).toContain('onCancel={leaveGuard.stay}');
+    // expo-router never sends beforeRemove, so a guard that listens for it does nothing.
+    expect(screen).not.toContain('beforeRemove');
+  });
+
+  it('shares CSV files with the mark that makes Excel read UTF-8', () => {
+    expect(screen).toContain('file.write(`\\uFEFF${csv}`)');
+  });
+
   it('calls the import step Import, because Approve means a Festie review', () => {
     expect(screen).toContain('title="Import lineup?"');
     expect(screen).not.toContain('Approve');

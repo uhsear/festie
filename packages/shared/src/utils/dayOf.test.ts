@@ -433,9 +433,9 @@ describe('festivalStartCopy', () => {
     expect(cairo('2027-04-28T22:00:00Z')).toBe('1 day');
     expect(cairo('2027-04-28T23:30:00Z')).toBe('1 day');
     expect(cairo('2027-04-28T21:30:00Z')).toBe('2 days');
-    // With a set time a part of a day still counts as a day: 35 hours, then 14.
-    expect(lead('2026-12-28T01:00:00Z', '2026-12-26T14:00:00Z', true)).toBe('2 days');
-    expect(lead('2026-12-28T01:00:00Z', '2026-12-27T11:00:00Z', true)).toBe('1 day');
+    // A set time does not change the count: 8 PM on Dec 27, seen from the morning before and from that morning.
+    expect(lead('2026-12-28T01:00:00Z', '2026-12-26T14:00:00Z', true)).toBe('1 day');
+    expect(lead('2026-12-28T01:00:00Z', '2026-12-27T11:00:00Z', true)).toBe('Today');
     // Without a zone it counts in the days of the device.
     expect(festivalStartCopy(new Date(2027, 10, 12).getTime(), false, new Date(2027, 9, 31, 0, 30).getTime()).lead).toBe('12 days');
     expect(festivalStartCopy(new Date(2027, 10, 12).getTime(), false, new Date(2027, 9, 30, 23, 30).getTime()).lead).toBe('13 days');

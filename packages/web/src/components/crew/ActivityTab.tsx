@@ -13,6 +13,7 @@ import { loadErrorMessage } from './loadErrorMessage';
 import Button from '../ui/Button';
 import { Activity } from 'lucide-react';
 import { useNow } from '@/hooks/useSetStatus';
+import { useShowMoreFocus } from '@/hooks/useShowMoreFocus';
 import { RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 
 interface Props {
@@ -63,6 +64,8 @@ export default function ActivityTab({ crewId }: Props) {
     refetchInterval: 30_000,
   });
   const items = visibleCrewActivity(data?.pages.flatMap((p) => p.items) ?? []);
+  const listRef = React.useRef<HTMLUListElement>(null);
+  const focusNewRows = useShowMoreFocus();
 
   if (isLoading) {
     return (
@@ -107,7 +110,7 @@ export default function ActivityTab({ crewId }: Props) {
   return (
     <div className="space-y-2">
       <StaleNote show={isError} onRetry={() => void refetch()} />
-      <ul aria-label="Crew activity" className="space-y-2">
+      <ul ref={listRef} aria-label="Crew activity" className="space-y-2">
       {(expanded ? items : items.slice(0, COLLAPSED_LIMIT)).map((it) => {
         const { verb, detail, action } = describeCrewActivity(it, timeZone, { members, activeSosUserIds: sosOnMapUserIds });
         return (
@@ -138,12 +141,27 @@ export default function ActivityTab({ crewId }: Props) {
       })}
       </ul>
       {!expanded && items.length > COLLAPSED_LIMIT && (
-        <Button variant="secondary" fullWidth onClick={() => setExpanded(true)}>
+        <Button
+          variant="secondary"
+          fullWidth
+          onClick={(e) => {
+            focusNewRows(e.currentTarget, listRef.current?.lastElementChild);
+            setExpanded(true);
+          }}
+        >
           Show {items.length - COLLAPSED_LIMIT} more
         </Button>
       )}
       {(expanded || items.length <= COLLAPSED_LIMIT) && hasNextPage && (
-        <Button variant="secondary" fullWidth isLoading={isFetchingNextPage} onClick={() => void fetchNextPage()}>
+        <Button
+          variant="secondary"
+          fullWidth
+          isLoading={isFetchingNextPage}
+          onClick={(e) => {
+            focusNewRows(e.currentTarget, listRef.current?.lastElementChild);
+            void fetchNextPage();
+          }}
+        >
           Show older
         </Button>
       )}

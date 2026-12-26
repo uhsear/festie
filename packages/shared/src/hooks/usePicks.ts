@@ -133,7 +133,9 @@ export function usePickActions(): Pick<UsePicksReturn, 'canPick' | 'savePick' | 
       savePick: (festivalId: string, setId: string, priority: Priority | null) =>
         savePick({ festivalId, setId, priority }),
       removePick: (festivalId: string, setId: string) => removePick(festivalId, setId),
-      saveNote: (festivalId: string, setId: string, note: string) => saveNote({ festivalId, setId, note }),
+      saveNote: async (festivalId: string, setId: string, note: string) => {
+        await saveNote({ festivalId, setId, note });
+      },
       saveReminder: (festivalId: string, setId: string, minutes: number | null) =>
         saveReminder({ festivalId, setId, minutes }),
     }),

@@ -42,6 +42,12 @@ describe('AlsoPickedSection', () => {
     expect(setDetailSet).toHaveBeenCalledWith(other);
   });
 
+  it('names the day a set after midnight starts on', () => {
+    result = { sets: [{ ...other, startTime: '00:30' }], status: 'ready' };
+    render(<AlsoPickedSection set={current} />);
+    expect(screen.getByText('Sat, May 30 · 12:30 AM · Main')).toBeInTheDocument();
+  });
+
   it.each(['idle', 'loading', 'error'])('renders nothing while %s', (status) => {
     result = { sets: [other], status };
     const { container } = render(<AlsoPickedSection set={current} />);

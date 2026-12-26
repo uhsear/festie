@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { CHECKIN_COPY } from '@festie/shared/constants';
 import { ApiClientError } from '@festie/shared';
 import { fmtZonedClock, formatCountdown } from '@festie/shared/utils';
@@ -10,7 +11,8 @@ vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast }) }));
 const start = vi.fn();
 const done = vi.fn();
 let checkin: { dueAt: string; minutes: number } | null = null;
-vi.mock('@festie/shared/hooks', () => ({ useCheckIn: () => ({ checkin, busy: false, start, done }) }));
+let busy = false;
+vi.mock('@festie/shared/hooks', () => ({ useCheckIn: () => ({ checkin, busy, start, done }) }));
 
 import { useLiveLocationStore } from '@festie/shared/stores/liveLocationStore';
 import CheckInCard from './CheckInCard';
@@ -19,6 +21,7 @@ describe('CheckInCard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     checkin = null;
+    busy = false;
     start.mockResolvedValue({ dueAt: '2026-06-06T13:40:00.000Z', minutes: 30 });
     done.mockResolvedValue(true);
     Object.defineProperty(navigator, 'geolocation', {
@@ -141,6 +144,61 @@ describe('CheckInCard', () => {
     render(<CheckInCard crewId="c1" />);
     expect(screen.getByText(/^Check in by /)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: CHECKIN_COPY.okA11y })).toBeInTheDocument();
+  });
+
+  it('I am OK keeps the focus while it saves, and a second press sends nothing', () => {
+    checkin = { dueAt: new Date(Date.now() + 15 * 60_000).toISOString(), minutes: 15 };
+    const { rerender } = render(<CheckInCard crewId="c1" />);
+    const ok = screen.getByRole('button', { name: CHECKIN_COPY.okA11y });
+    ok.focus();
+    busy = true;
+    rerender(<CheckInCard crewId="c1" />);
+    expect(ok).toHaveAttribute('aria-busy', 'true');
+    expect(ok).toBeEnabled();
+    expect(ok).toHaveFocus();
+    fireEvent.click(ok);
+    expect(done).not.toHaveBeenCalled();
+  });
+
+  describe('when I am OK goes away', () => {
+    const page = () => (
+      <>
+        <CheckInCard crewId="c1" />
+        <input aria-label="Message" />
+      </>
+    );
+    const running = () => ({ dueAt: new Date(Date.now() + 15 * 60_000).toISOString(), minutes: 15 });
+
+    it('the card title takes the focus of the pressed button', async () => {
+      checkin = running();
+      const { rerender } = render(page());
+      await userEvent.click(screen.getByRole('button', { name: CHECKIN_COPY.okA11y }));
+      checkin = null;
+      rerender(page());
+      expect(screen.getByText(CHECKIN_COPY.title)).toHaveFocus();
+    });
+
+    it('the focus stays where the person moved it', async () => {
+      checkin = running();
+      const { rerender } = render(page());
+      await userEvent.click(screen.getByRole('button', { name: CHECKIN_COPY.okA11y }));
+      await userEvent.type(screen.getByRole('textbox', { name: 'Message' }), 'Hi');
+      checkin = null;
+      rerender(page());
+      expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus();
+    });
+
+    it('a timer that ends without a press takes no focus', async () => {
+      // A press that failed is no reason either.
+      done.mockRejectedValue(new ApiClientError('x', 0, undefined, undefined, true));
+      checkin = running();
+      const { rerender } = render(page());
+      await userEvent.click(screen.getByRole('button', { name: CHECKIN_COPY.okA11y }));
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.any(String), 'error'));
+      checkin = null;
+      rerender(page());
+      expect(document.body).toHaveFocus();
+    });
   });
 
   it('rests the countdown in a hidden tab and catches up on return', () => {

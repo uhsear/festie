@@ -147,6 +147,7 @@ describe('AdminReports', () => {
     expect(await screen.findByText(/Reported: carol/)).toBeInTheDocument();
     expect(svc.fetchAdminReports).toHaveBeenLastCalledWith('open', 'c2');
     expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Reported: carol/).closest('li')).toHaveFocus();
   });
 
   it('keeps the loaded reports and offers a retry when the next page fails', async () => {

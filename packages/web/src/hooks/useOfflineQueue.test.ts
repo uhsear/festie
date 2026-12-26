@@ -1279,6 +1279,22 @@ describe.each(['IndexedDB', 'localStorage'] as const)('useOfflineQueue replay sa
     expect(stored().map((m) => m.body)).toEqual([{ notes: { a: 'new', b: 'x' } }, { noteDeltas: { c: 'y' } }]);
   });
 
+  it('keeps the texts that a queued note was typed over when a newer one takes its place', async () => {
+    const { queue, stored } = await mountQueue(backend);
+    const note = (text: string, base: string) => ({
+      clientId: 'set-note-p1-a',
+      type: 'api' as const,
+      url: '/profiles/p1',
+      method: 'PUT' as const,
+      body: { noteDeltas: { a: text }, noteBases: { a: [base] } },
+    });
+    await act(async () => {
+      await queue().queueMutation(note('one two', 'one'));
+      await queue().queueMutation(note('one two three', 'one two'));
+    });
+    expect(stored().map((m) => m.body)).toEqual([{ noteDeltas: { a: 'one two three' }, noteBases: { a: ['one', 'one two'] } }]);
+  });
+
   it('takes the sets of a sent pick write out of an older held one, and drops it when none is left', async () => {
     const { queue, stored } = await mountQueue(backend);
     const sent: unknown[] = [];

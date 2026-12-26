@@ -37,6 +37,51 @@ function makeProps(overrides: Partial<PollItemProps> = {}): PollItemProps {
 }
 
 describe('PollItem', () => {
+  it('gives the focus of the Remind button to "Reminder sent", and only then', async () => {
+    const member = { userId: 'user-c', username: 'cee', name: 'Cee' } as CrewMember;
+    const props = makeProps({ isOwner: true, members: [member] });
+    const reminded = makePoll({ nudged_at: '2026-10-31T13:00:00.000Z' });
+    const { rerender, unmount } = render(<PollItem {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 person' }));
+    expect(screen.getByRole('button', { name: 'Remind 1 person' })).toHaveFocus();
+    rerender(<PollItem {...props} poll={reminded} />);
+    expect(screen.getByText('Reminder sent')).toHaveFocus();
+    unmount();
+    // A reminder that another person sent takes nothing.
+    render(<PollItem {...props} poll={reminded} />);
+    expect(document.body).toHaveFocus();
+  });
+
+  it('leaves the focus where the person moved it while the reminder was on its way', async () => {
+    const member = { userId: 'user-c', username: 'cee', name: 'Cee' } as CrewMember;
+    const props = makeProps({ isOwner: true, members: [member] });
+    const page = (poll: PollItemProps['poll']) => (
+      <>
+        <PollItem {...props} poll={poll} />
+        <input aria-label="New poll" />
+      </>
+    );
+    const { rerender } = render(page(props.poll));
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 person' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'New poll' }), 'Lunch');
+    rerender(page(makePoll({ nudged_at: '2026-10-31T13:00:00.000Z' })));
+    expect(screen.getByText('Reminder sent')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'New poll' })).toHaveFocus();
+  });
+
+  it('gives no focus to a later "Reminder sent" after its own reminder failed', async () => {
+    const member = { userId: 'user-c', username: 'cee', name: 'Cee' } as CrewMember;
+    const props = makeProps({ isOwner: true, members: [member] });
+    const { rerender } = render(<PollItem {...props} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Remind 1 person' }));
+    rerender(<PollItem {...props} isNudgePending />);
+    expect(screen.getByRole('button', { name: 'Remind 1 person' })).toHaveAttribute('aria-disabled', 'true');
+    rerender(<PollItem {...props} />);
+    (document.activeElement as HTMLElement).blur();
+    rerender(<PollItem {...props} poll={makePoll({ nudged_at: '2026-10-31T13:00:00.000Z' })} />);
+    expect(document.body).toHaveFocus();
+  });
+
   it('renders the poll question', () => {
     render(<PollItem {...makeProps()} />);
     expect(screen.getByText('Where should we camp?')).toBeInTheDocument();

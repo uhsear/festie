@@ -55,6 +55,19 @@ describe('diffPickedSchedule', () => {
     assert.equal(change.after.dayLabel, 'Sun');
   });
 
+  it('names the day a set after midnight starts on, in the alert too', () => {
+    const night = (startTime: string) => ({
+      name: 'Coachella',
+      stages: [{ id: 'sahara', name: 'Sahara' }],
+      days: [{ label: 'Wed', date: '2026-12-30', sets: [{ ...peggy, startTime, endTime: '02:00' }] }],
+    });
+    const changes = diffPickedSchedule(night('23:30'), night('00:30'));
+    assert.equal(
+      buildSchedulePushes('Coachella', changes, new Map([['set-1', ['u1']]]))[0]!.body,
+      'Now Thu 12:30 AM at Sahara. Was Wed 11:30 PM at Sahara.',
+    );
+  });
+
   it('reports a removed set', () => {
     const changes = diffPickedSchedule(festival([peggy, fred]), festival([fred]));
     assert.deepEqual(changes, [{ kind: 'removed', setId: 'set-1', artist: 'Peggy Gou' }]);

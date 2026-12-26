@@ -27,6 +27,47 @@ function mergeDeltas(
   return merged;
 }
 
+const MAX_NOTE_LENGTH = 1000;
+const NOTE_GAP = '\n\n';
+
+/**
+ * The note to store when a device saves `incoming`. `bases` are the texts it was typed over, and the ones that
+ * device sent since. A stored note that is none of them came from another device, so both texts stay, the
+ * stored one first. A stored note that ends with a base already holds this device's part, which `incoming` replaces.
+ */
+function joinNote(stored: string, incoming: string, bases: string[]): string {
+  if (!stored || stored === incoming || bases.includes(stored)) return incoming;
+  const own = [incoming, ...bases]
+    .filter((text) => text && stored.endsWith(NOTE_GAP + text))
+    .sort((a, b) => b.length - a.length)[0];
+  const others = own ? stored.slice(0, -(NOTE_GAP + own).length) : stored;
+  return incoming ? others + NOTE_GAP + incoming : others;
+}
+
+/** The note deltas with every note that names its bases joined to the stored one (see joinNote). */
+function keepBothNotes(
+  stored: Record<string, string>,
+  deltas: { set: Record<string, string>; remove: string[] },
+  noteBases: Record<string, string[]> = {},
+) {
+  const set = { ...deltas.set };
+  let { remove } = deltas;
+  for (const [setId, bases] of Object.entries(noteBases)) {
+    const removed = remove.includes(setId);
+    if (!Object.hasOwn(stored, setId) || !(removed || Object.hasOwn(set, setId))) continue;
+    const note = joinNote(stored[setId]!, removed ? '' : set[setId]!, bases);
+    if (note.length > MAX_NOTE_LENGTH) {
+      throw Object.assign(new Error('This note also changed on another device, and both texts together are too long'), {
+        code: 'NOTE_TOO_LONG',
+      });
+    }
+    if (removed && !note) continue;
+    set[setId] = note;
+    remove = remove.filter((id) => id !== setId);
+  }
+  return { set, remove };
+}
+
 export default function createProfilesStore(pool: Pool, utils: any) {
   const { mapProfileRow } = utils;
 
@@ -366,12 +407,13 @@ export default function createProfilesStore(pool: Pool, utils: any) {
         maxReminders,
       }: { expectedEtag?: string; maxPicks?: number; maxNotes?: number; maxReminders?: number } = {},
     ) {
-      // fields: picks, pickRemove, pickDeltas, notes, noteDeltas, reminders, reminderDeltas, interestAdd, interestRemove, interestPriority, userId, name, updatedAt
+      // fields: picks, pickRemove, pickDeltas, notes, noteDeltas, noteBases, reminders, reminderDeltas, interestAdd, interestRemove, interestPriority, userId, name, updatedAt
       // The deltas ({ set: {setId: value}, remove: [setId] }) change only the sets they name.
       // expectedEtag (the If-Match value) is checked under the row lock, so two writes that both
       // read the same version cannot both pass. A mismatch throws code VERSION_MISMATCH with the
       // current profile; a delta that pushes the pick map past maxPicks throws TOO_MANY_PICKS,
       // and a note or reminder delta that grows its map past its cap throws TOO_MANY_ENTRIES.
+      // noteBases ({setId: texts}) lets a note keep another device's text; NOTE_TOO_LONG when both do not fit.
       // Any throw rolls the transaction back.
       // Use transaction to ensure main record and normalized tables stay in sync (#CRITICAL)
       return withTransaction(pool, async (client) => {
@@ -408,7 +450,10 @@ export default function createProfilesStore(pool: Pool, utils: any) {
             profileId,
           ]);
           const current = mapProfileRow(rows[0]);
-          if (fields.noteDeltas !== undefined) notes = mergeDeltas(current.notes, fields.noteDeltas, maxNotes, 'notes');
+          if (fields.noteDeltas !== undefined) {
+            const noteDeltas = keepBothNotes(current.notes, fields.noteDeltas, fields.noteBases);
+            notes = mergeDeltas(current.notes, noteDeltas, maxNotes, 'notes');
+          }
           if (fields.reminderDeltas !== undefined) {
             reminders = mergeDeltas(current.reminders, fields.reminderDeltas, maxReminders, 'reminders');
           }

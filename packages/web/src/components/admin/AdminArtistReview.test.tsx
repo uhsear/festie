@@ -216,6 +216,19 @@ describe('AdminArtistReview', () => {
     await waitFor(() => expect(svc.fetchArtistReview.mock.calls.length).toBeGreaterThan(1));
   });
 
+  it('refuses a batch file whose names would lose letters, and takes the same file as UTF-8', async () => {
+    render();
+    await screen.findByText('Galactic Effect');
+    const json = '{"items":[{"name":"Björk"}]}';
+    const upload = (bytes: Uint8Array<ArrayBuffer>) => userEvent.upload(screen.getByLabelText('Batch file'), new File([bytes], 'batch.json', { type: 'application/json' }));
+    await upload(Uint8Array.from(json, (c) => c.charCodeAt(0)));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That file is not UTF-8 text');
+    expect(screen.getByRole('textbox', { name: 'Batch JSON' })).toHaveValue('');
+    await upload(new TextEncoder().encode(json));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Batch JSON' })).toHaveValue(json));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('names the item and field the server refused', async () => {
     svc.importArtistReview.mockRejectedValueOnce(
       new ApiClientError('items.0.kind: Invalid option: expected one of "link"|"merge"|"rename"', 400, 'VALIDATION_ERROR'),

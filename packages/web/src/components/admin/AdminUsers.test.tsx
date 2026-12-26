@@ -113,10 +113,14 @@ describe('AdminUsers', () => {
     expect(screen.getByRole('searchbox', { name: /Search users/ })).toBeInTheDocument();
   });
 
-  it('Load more calls the hook loadMore', async () => {
-    render(<AdminUsers />);
+  it('Load more calls the hook loadMore, and the first new row takes the focus', async () => {
+    const { rerender } = render(<AdminUsers />);
     await userEvent.click(screen.getByRole('button', { name: 'Load more' }));
     expect(loadMore).toHaveBeenCalled();
+    const users = listState.users as { id: string }[];
+    listState = { ...listState, users: [...users, { ...users[0]!, id: 'new-1' }], hasMore: false };
+    rerender(<AdminUsers />);
+    expect(screen.getAllByRole('row').at(-1)).toHaveFocus();
   });
 
   it('shows Searching and dims the list while a search loads over existing rows', () => {

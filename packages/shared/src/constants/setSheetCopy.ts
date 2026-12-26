@@ -34,6 +34,8 @@ export const SET_SHEET_COPY = {
   status: {
     pickNotSaved: 'Pick not saved.',
     reminderNotSaved: 'Reminder not saved.',
+    noteJoined: 'Saved. This note also changed on another device, so both texts are kept.',
+    noteTooLong: 'Not saved. This note also changed on another device, and both texts together are too long. Make yours shorter.',
     retry: RETRY_LABEL,
   },
   reminder: {

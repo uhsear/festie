@@ -7,10 +7,17 @@ import { PANEL_CLASS } from './adminStyles';
 const linkButton =
   'min-h-11 rounded text-sm text-accent-aqua underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
 
+/** A new message can start below the edge of the screen, with the button in view. */
+const showWhole = (message: HTMLElement | null) => {
+  message?.scrollIntoView?.({ block: 'nearest' });
+};
+
 interface LineupImportSourceProps {
   text: string;
   onTextChange: (value: string) => void;
   onChooseFile: (file: File | undefined) => void;
+  /** Why the last chosen file was not added, and what to do. */
+  fileProblem?: string;
   onExport: () => void;
   onNext: () => void;
   onCheckList: () => void;
@@ -24,6 +31,7 @@ export default function LineupImportSource({
   text,
   onTextChange,
   onChooseFile,
+  fileProblem,
   onExport,
   onNext,
   onCheckList,
@@ -54,9 +62,19 @@ export default function LineupImportSource({
           e.target.value = '';
         }}
       />
-      <button type="button" className={secondaryButton} onClick={() => fileInput.current?.click()}>
+      <button
+        type="button"
+        className={secondaryButton}
+        aria-describedby={fileProblem ? 'lineup-file-problem' : undefined}
+        onClick={() => fileInput.current?.click()}
+      >
         Choose file
       </button>
+      {fileProblem && (
+        <p ref={showWhole} id="lineup-file-problem" role="alert" className="w-full text-sm text-text-danger">
+          {fileProblem}
+        </p>
+      )}
       <button
         type="button"
         className={linkButton}

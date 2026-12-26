@@ -9,6 +9,7 @@ import {
   resolveFestivalTimeZone,
   topPickedGenres,
 } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import type { FestivalSet } from '@festie/shared/types';
 import { makeStyles, typeStyle, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useNow } from '../hooks/useNow';
@@ -40,7 +41,8 @@ export default function DiscoverRow({ hPad, hidden }: Props) {
   if (found.length === 0) return null;
 
   const when = (set: FestivalSet): string => {
-    const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
+    const listed = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
+    const day = listed && dayOfStart(listed, set.startTime);
     return [day?.label ?? day?.date, set.startTime ? formatTime(set.startTime) : 'Time TBA'].filter(Boolean).join(' · ');
   };
 

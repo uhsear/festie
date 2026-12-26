@@ -16,6 +16,7 @@ import {
   type ArtistReviewItem,
 } from '@festie/shared/services/adminArtistReview';
 import { useReauthPrompt } from '../../hooks/useReauthPrompt';
+import { readTextFile } from '../../lib/textFile';
 import { useToast } from '../../lib/toastContext';
 import EmptyState from '../ui/EmptyState';
 import LoadingState from '../ui/LoadingState';
@@ -248,8 +249,10 @@ export default function AdminArtistReview() {
   const readFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > MAX_BATCH_BYTES) return setImportError('That file is too large for one batch. Split it.');
+    const read = await readTextFile(file);
+    if (read.kind !== 'text' || !read.sure) return setImportError('That file is not UTF-8 text, so its names would be damaged. Save it as UTF-8.');
     setFileName(file.name);
-    setText(await file.text());
+    setText(read.text);
     setImportError(null);
   };
 
