@@ -375,6 +375,19 @@ describe('PicksView', () => {
     expect(screen.getByRole('status', { name: 'Loading picks' })).toBeInTheDocument();
   });
 
+  it('shows the skeleton while the profile loads and another festival downloads', () => {
+    setStoreState({ profile: null });
+    useFestivalStore.setState({ isLoading: true });
+    useOfflineReadinessStore.setState({ downloadingFestivalId: 'f2' });
+    try {
+      render(<PicksView />);
+      expect(screen.getByRole('status', { name: 'Loading picks' })).toBeInTheDocument();
+      expect(screen.queryByText('No picks yet')).toBeNull();
+    } finally {
+      act(() => useOfflineReadinessStore.setState({ downloadingFestivalId: null }));
+    }
+  });
+
   it('shows a retry, not "No picks yet", when the profile failed to load', () => {
     setStoreState({ profile: null, error: 'Network down' });
     render(<PicksView />);

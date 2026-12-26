@@ -182,8 +182,8 @@ function PicksViewInner() {
   const emptyTitle = ended ? 'You had no picks here' : 'No picks yet';
   const setDetailSet = useUIStore((state) => state.setDetailSet);
   const meetingPoints = useCrewStore((s) => s.meetingPoints);
-  // An offline download reads the festival again. The page stays up meanwhile, so the pressed Download keeps the focus.
-  const downloading = useOfflineReadinessStore((s) => s.downloadingFestivalId !== null);
+  // An offline download reads this festival again. The page stays up meanwhile, so the pressed Download keeps the focus.
+  const downloading = useOfflineReadinessStore((s) => s.downloadingFestivalId === currentFestival?.id);
   const isLoading = useFestivalStore((s) => s.isLoading) && !downloading;
   // A direct load never opens a crew screen, so nothing selects a crew and the crew suggestion strip stays empty.
   // The shared hook selects the first crew once and does not retry a failed select.

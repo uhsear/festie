@@ -186,13 +186,14 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
 
   return (
     <section
-      className={cn('rounded-lg border border-border bg-bg-card px-4', className)}
+      className={cn('rounded-lg border border-border bg-bg-card px-[min(1rem,16px)]', className)}
       aria-label="Download festival for offline"
     >
       {/* The chevron button's ::after covers the row, so a click on the title opens the details too. Download sits above it. */}
       {/* Laid out from the right end up, so at large text the words move up first and the two buttons share a line while they fit. */}
       <div className="relative isolate flex flex-row-reverse flex-wrap-reverse items-center gap-x-2 gap-y-1 min-h-11 py-1">
-        <span className="order-3 flex flex-1 items-center gap-2 min-w-[6.25rem]">
+        {/* The longest word is "offline", or "Downloading" during a download. */}
+        <span className={cn('order-3 flex flex-1 items-center gap-2', isDownloading ? 'min-w-[6.8rem]' : 'min-w-[6.25rem]')}>
           <span className="flex-shrink-0 flex items-center justify-center w-5 h-5">
             {summary.overall === 'ready' ? (
               <Check className="w-4 h-4 text-accent-aqua" aria-hidden="true" />
@@ -222,7 +223,8 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           disabled={offlineMode}
           isLoading={isDownloading}
           loadingLabel={offlineActionLabel(summary, offlineMode)}
-          className="order-2 relative z-10 shrink-0"
+          // At large text "Downloading…" is as wide as the card, so the side space stops growing and the spinner may stand above.
+          className="order-2 relative z-10 max-w-full flex-wrap gap-y-0 px-[min(0.75rem,12px)] max-[360px]:px-[min(0.75rem,12px)]"
         >
           {offlineActionLabel(summary, offlineMode)}
         </Button>
