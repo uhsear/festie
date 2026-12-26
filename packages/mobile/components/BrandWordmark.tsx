@@ -1,29 +1,31 @@
 import Animated, { FadeIn } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { AUTH_COPY } from '@festie/shared/constants';
-import { FESTIE_DISPLAY_NAME, festieNameArt } from '@festie/shared/brand';
+import { festieNameArt } from '@festie/shared/brand';
 import { duration as motionDuration } from '@festie/shared/tokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { makeStyles, useLargeText, useTokens } from '../hooks/useTokens';
 
-const DISPLAY_HEIGHT = 100;
-const ONE_LINE_HEIGHT = 40;
+const HEIGHT = 28;
+const LARGE_TEXT_HEIGHT = 40;
 
 const useStyles = makeStyles((t) => ({
   wordmark: {
-    alignSelf: 'center',
-    marginBottom: t.spacing[1],
+    alignSelf: 'flex-start',
+    // Undoes the clear space inside the drawing, so the F stands on the left edge.
+    marginLeft: -t.spacing[1],
+    marginBottom: t.spacing[6],
   },
 }));
 
-/** The FESTIE name on the sign-in screens: the large one, or the one-line one at large text, so the form keeps the room. `reveal` fades it in at the medium duration, with no delay, unless reduce motion is on. */
+/** The FESTIE name on one line, at the top left of the screens before the app. `reveal` fades it in at the medium duration, with no delay, unless reduce motion is on. */
 export default function BrandWordmark({ reveal }: { reveal?: boolean }) {
   const styles = useStyles();
   const reduceMotion = useReduceMotion();
   const largeText = useLargeText();
   const { colors } = useTokens();
-  const art = festieNameArt(colors, largeText ? undefined : FESTIE_DISPLAY_NAME);
-  const height = largeText ? ONE_LINE_HEIGHT : DISPLAY_HEIGHT;
+  const art = festieNameArt(colors);
+  const height = largeText ? LARGE_TEXT_HEIGHT : HEIGHT;
   return (
     <Animated.View
       style={styles.wordmark}

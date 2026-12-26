@@ -190,6 +190,27 @@ export function mergeInFlight<T extends Row>(listKey: string, list: T[], place: 
   return merged;
 }
 
+/** True when the row stands for the queued create `clientId`. A packing batch numbers its rows: `<clientId>-0`, `<clientId>-1`. */
+export const isRowOf = (rowId: string, clientId: string): boolean => rowId === clientId || rowId.startsWith(`${clientId}-`);
+
+/**
+ * A server list, plus the rows in `shown` whose create the server refused (`failed`). Without its row the person
+ * enters it again, and Try again then makes a second one. `place` is for a list that is not newest first.
+ * Returns `list` itself when nothing is missing.
+ */
+export function keepRefused<T extends Row & { _optimistic?: boolean }>(
+  list: T[],
+  shown: readonly T[],
+  failed: readonly { clientId: string }[],
+  place?: Placer<T>,
+): T[] {
+  const kept = shown.filter(
+    (row) => row._optimistic && failed.some((f) => isRowOf(row.id, f.clientId)) && !list.some((r) => r.id === row.id),
+  );
+  if (kept.length === 0) return list;
+  return place ? kept.reduce((rows, row) => place(rows, row), list) : [...kept, ...list];
+}
+
 /** The list without placeholders, for persistence. Returns `list` itself when it holds none. */
 export function withoutInFlight<T>(list: readonly T[]): readonly T[] {
   return list.some(isInFlight) ? list.filter((r) => !isInFlight(r)) : list;
