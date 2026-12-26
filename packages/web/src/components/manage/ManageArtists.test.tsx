@@ -333,6 +333,34 @@ describe('ManageArtists', () => {
       expect(note()).toHaveValue('UK');
     });
 
+    it('leaves the form opened after a discarded one alone when the first save succeeds', async () => {
+      mockGet.mockImplementation(async (path: string) =>
+        path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [artist, { ...artist, id: 'a2', name: 'Cyclops' }] },
+      );
+      await openRow();
+      type(name(), 'AVELLO');
+      let answer: (value: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await save();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Cyclops' }));
+      type(note(), 'UK');
+      answer({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 });
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('Saved. 1 festival updated.', 'success'));
+      // The buttons come back when the save has ended.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Avello' })).toBeEnabled());
+      expect(screen.getByRole('form', { name: 'Edit Cyclops' })).toBeInTheDocument();
+      expect(name()).toHaveValue('Cyclops');
+      expect(note()).toHaveValue('UK');
+      // The text belongs to the second artist: its save goes there, and only with what was typed.
+      mockPatch.mockResolvedValueOnce({ status: 'saved', artist: { ...artist, id: 'a2', name: 'Cyclops', label: 'UK', updatedAt: V3 }, festivalsUpdated: 0 });
+      await save();
+      await waitFor(() =>
+        expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a2', { expectedUpdatedAt: artist.updatedAt, changes: { label: 'UK' }, organizationId: 'org-a' }),
+      );
+    });
+
     it('stays when it is only a link', async () => {
       await openRow();
       type(name(), 'AVELLO');

@@ -124,6 +124,37 @@ describe('app/manage/artists.tsx, text typed while a save runs', () => {
     expect(e.state.draft).toEqual({ name: 'Cyclops', label: 'UK', addLink: '' });
   });
 
+  it('leaves the form opened after a discarded one alone when the first save succeeds', async () => {
+    const e = open();
+    e.screen().startEdit(artist());
+    e.screen().type({ name: 'AVELLO' });
+    e.updateManageArtist.mockImplementationOnce(async () => {
+      e.screen().closeForm();
+      e.screen().startEdit(artist({ id: 'a3', name: 'Cyclops' }));
+      e.screen().type({ label: 'UK' });
+      return { status: 'saved', artist: artist({ name: 'AVELLO', updatedAt: 'v2' }), festivalsUpdated: 1 };
+    });
+    await e.screen().save();
+    expect(e.state.note).toEqual({ text: 'Saved. 1 festival updated.' });
+    expect(e.state.editing).toMatchObject({ id: 'a3', name: 'Cyclops' });
+    expect(e.state.draft).toEqual({ name: 'Cyclops', label: 'UK', addLink: '' });
+    await e.screen().save();
+    expect(e.updateManageArtist).toHaveBeenLastCalledWith('a3', 'v1', { label: 'UK' }, 'org-a');
+  });
+
+  it('takes the new name of a teammate when only a link was typed, and the next save sends only the link', async () => {
+    const e = open();
+    e.screen().startEdit(artist());
+    e.screen().type({ addLink: 'https://x.example' });
+    e.updateManageArtist.mockRejectedValueOnce(
+      new ApiClientError('changed', 409, 'ARTIST_CHANGED', undefined, false, { artist: artist({ name: 'Avello NL', updatedAt: 'v2' }) }),
+    );
+    await e.screen().save();
+    expect(e.state.draft).toEqual({ name: 'Avello NL', label: '', addLink: 'https://x.example' });
+    await e.screen().save();
+    expect(e.updateManageArtist).toHaveBeenLastCalledWith('a1', 'v2', { addLink: 'https://x.example' }, 'org-a');
+  });
+
   it('stays in the create form', async () => {
     const e = open();
     e.state.newName = 'New One';
