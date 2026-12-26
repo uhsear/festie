@@ -314,14 +314,20 @@ a:focus-visible,
 }
 @media (forced-colors: active) {
   /* Tailwind's reset drops a button's border and fill, so a filled button reads as plain text.
-     A selected tab, toggle or current-page link gets the system selection colours instead. */
+     A selected tab, toggle, switch or current-page link gets the system selection colours instead. */
   button,
   [role='tab'] {
     border: 1px solid ButtonText;
   }
+  /* The live dot and bar, and the knob of a switch that is off. */
+  .bg-live-fill:empty,
+  [role='switch'] > :empty {
+    background-color: ButtonText;
+  }
   [aria-pressed='true']:not(.day-tab-underline),
   [aria-selected='true']:not(.day-tab-underline),
   [role='radio'][aria-checked='true'],
+  [role='switch'][aria-checked='true'],
   [aria-current='page']:not(.day-tab-underline) {
     /* Without this the browser paints a Canvas plate behind the label, and HighlightText on that plate is invisible. */
     forced-color-adjust: none;
@@ -333,15 +339,17 @@ a:focus-visible,
   [aria-pressed='true']:not(.day-tab-underline) *,
   [aria-selected='true']:not(.day-tab-underline) *,
   [role='radio'][aria-checked='true'] *,
+  [role='switch'][aria-checked='true'] *,
   [aria-current='page']:not(.day-tab-underline) * {
     color: inherit;
     background-color: transparent;
     border-color: currentColor;
   }
-  /* An empty child is a dot, not a label, so it keeps a fill that contrasts with the plate. */
+  /* An empty child is a dot, a knob or a bar, not a label, so it keeps a fill that contrasts with the plate. Never lay one over words. */
   [aria-pressed='true']:not(.day-tab-underline) *:empty,
   [aria-selected='true']:not(.day-tab-underline) *:empty,
   [role='radio'][aria-checked='true'] *:empty,
+  [role='switch'][aria-checked='true'] *:empty,
   [aria-current='page']:not(.day-tab-underline) *:empty {
     background-color: currentColor;
   }

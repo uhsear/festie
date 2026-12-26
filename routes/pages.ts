@@ -19,6 +19,7 @@ import { isProviderEnabled } from '../lib/oauth/accept';
 import { signupRef } from '../lib/schemas/auth';
 import { formatClock12 } from '../lib/time-zone.js';
 import type { RouteDeps } from '../lib/types';
+import { dayOfStart } from '../packages/shared/src/utils/calendarDays';
 import { formatDayChip } from '../packages/shared/src/utils/scheduleFormat';
 
 // Public festival page slug (migration 094). Checked before any query; upper case fails too.
@@ -32,10 +33,10 @@ const SET_ID_RE = /^[\w-]{1,100}$/;
 const PAGE_CSP = `default-src 'none'; script-src 'self' ${PAGE_THEME_CSP_HASH}; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'none'`;
 const STATIC_ASSET_PATH = /\.(?:txt|xml|json|map|js|css|png|jpe?g|gif|webp|svg|ico|woff2?|webmanifest)$/i;
 
-/** "Sat 9:35 PM · Circuit Grounds". A set after midnight keeps its festival day; the parts that are not out yet are left out. */
+/** "Sat 9:35 PM · Circuit Grounds". A set after midnight has the day it starts on; the parts that are not out yet are left out. */
 function setWhen(day: any, set: any, stage: any): string {
   // The weekday comes from the date when there is one: a label such as "Day 2" says less in a chat.
-  const dayName = formatDayChip(day.date ? { date: day.date } : day).short;
+  const dayName = formatDayChip(day.date ? { date: dayOfStart(day, set.startTime).date } : day).short;
   const time = CLOCK_TIME_RE.test(String(set.startTime || '')) ? ` ${formatClock12(set.startTime)}` : '';
   return [dayName + time, stage?.name].filter(Boolean).join(' · ');
 }

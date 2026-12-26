@@ -15,6 +15,11 @@ describe('R4 set sheet note inputs', () => {
     expect(noteStatus).toContain('announceForAccessibility');
     expect(noteStatus).toContain('${RETRY_LABEL} saving personal note');
   });
+  it('says the same as web when the note also changed on another device, in the line and to VoiceOver', () => {
+    expect(noteStatus.match(/SET_SHEET_COPY\.status\.noteJoined/g)).toHaveLength(1);
+    expect(noteStatus).toMatch(/status === 'tooLong'[^;]*styles\.statusFailed[^;]*SET_SHEET_COPY\.status\.noteTooLong/);
+    expect(noteStatus).toMatch(/announceForAccessibility\([^;]*SET_SHEET_COPY\.status\.noteTooLong[^;]*lineOf\(status\)/);
+  });
 });
 
 describe('T3 mobile set sheet', () => {

@@ -32,7 +32,7 @@ vi.mock('@festie/shared/stores', () => ({
 }));
 vi.mock('@festie/shared/utils', () => ({
   festivalPhase: () => mocks.phase,
-  selectSetsToRate: () => mocks.toRate,
+  selectSetsToRate: (offered: unknown[]) => (mocks.toRate.length > 0 ? mocks.toRate : offered),
 }));
 
 function renderBanner() {
@@ -67,6 +67,12 @@ describe('RateNightBanner', () => {
     renderBanner();
     expect(await screen.findByText('2 sets to rate')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Rate now' })).toHaveAttribute('href', '/rate?festival=f1');
+  });
+
+  it('counts a set that was added without a pick', async () => {
+    vi.mocked(fetchWrap).mockResolvedValueOnce({ planned: [], caughtExtra: [{ setId: 'x' }], festival: { id: 'f1', days: [] } } as never);
+    renderBanner();
+    expect(await screen.findByText('1 set to rate')).toBeInTheDocument();
   });
 
   it('stays hidden before the festival starts', async () => {

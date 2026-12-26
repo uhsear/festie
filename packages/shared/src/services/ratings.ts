@@ -1,7 +1,9 @@
 import { api } from './api';
+import { isApiClientError } from './errors';
 import { readQueueRaw } from './offlineQueue';
 import { getOfflineQueue } from './offlineQueueRegistry';
 import { cache, mine, type MyRating } from './ratingsMemory';
+import { useFestivalDataStore } from '../stores/festivalDataStore';
 import { useUIStore } from '../stores/uiStore';
 import type { CrewWrapResponse } from '../types/crewWrap';
 import type { LifetimeResponse, WrapResponse } from '../types/wrap';
@@ -151,7 +153,8 @@ async function remembered<T>(setId: string, write: MyRating, send: Promise<T>): 
 // Pass the festival when you know it: without it, a read of another festival forgets the rating.
 export const rateSet = (setId: string, rating: number, note?: string, festivalId?: string) => {
   const body = { rating, ...(note !== undefined ? { note } : {}) };
-  return remembered(setId, inFestival(body, festivalId), api.post(`/ratings/${encodeURIComponent(setId)}`, body, ratingKey(setId)));
+  const send = () => api.post(`/ratings/${encodeURIComponent(setId)}`, body, ratingKey(setId));
+  return remembered(setId, inFestival(body, festivalId), sendAsMember(setId, send));
 };
 
 export const clearSetRating = (setId: string, festivalId?: string) =>
@@ -169,3 +172,18 @@ export const fetchLifetime = () => api.get<LifetimeResponse>('/ratings/lifetime'
 /** Which festival a set belongs to; the set-link deep-link flow uses it to switch festivals. */
 export const locateSet = (setId: string) =>
   api.get<{ festivalId: string }>(`/festivals/locate-set/${encodeURIComponent(setId)}`);
+
+/**
+ * Send a mark or a rating of a set. The server answers 404 to a person who never joined the festival, so this joins it, as
+ * a first pick does, and sends once more. A set the person may not see cannot be located either, and that 404 is the answer.
+ */
+export async function sendAsMember<T>(setId: string, send: () => Promise<T>): Promise<T> {
+  try {
+    return await send();
+  } catch (err) {
+    if (!isApiClientError(err) || err.status !== 404) throw err;
+  }
+  const { festivalId } = await locateSet(setId);
+  await useFestivalDataStore.getState().joinFestival(festivalId);
+  return send();
+}

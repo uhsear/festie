@@ -1,7 +1,7 @@
 import { Bell, StickyNote } from 'lucide-react';
 import { useFestivalStore } from '@festie/shared/stores';
 import { useFestival } from '@festie/shared/hooks';
-import { COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
+import { COPY, GUEST_PROMPT_COPY, PRIORITY_SYMBOLS } from '@festie/shared/constants';
 import { artistDisplayName, formatTime, reminderBeforeLabel } from '@festie/shared/utils';
 import type { PlanListItem, PlanListKind } from '@festie/shared/utils';
 import type { FestivalDay, FestivalSet } from '@festie/shared/types';
@@ -16,10 +16,12 @@ interface PlanNotesListProps {
   items: PlanListItem[];
   days: FestivalDay[];
   onOpenSet: (set: FestivalSet) => void;
+  /** Set for a guest: the set sheet offers them no reminder and no note, so the empty tab asks for an account. */
+  guest?: { body: string; onCreateAccount: () => void };
 }
 
 /** Every set with a reminder, or every set with a note, grouped by day. */
-export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNotesListProps) {
+export default function PlanNotesList({ kind, items, days, onOpenSet, guest }: PlanNotesListProps) {
   const b2bSeparator = useFestivalStore((state) => state.currentFestival?.b2bSeparator);
   const { getStageName, getStageColor } = useFestival();
   const stageColor = useStageColor(getStageColor);
@@ -30,7 +32,8 @@ export default function PlanNotesList({ kind, items, days, onOpenSet }: PlanNote
       <EmptyState
         icon={isReminders ? <Bell className="w-9 h-9" aria-hidden="true" /> : <StickyNote className="w-9 h-9" aria-hidden="true" />}
         title={isReminders ? COPY.planLists.remindersEmptyTitle : COPY.planLists.notesEmptyTitle}
-        description={isReminders ? COPY.planLists.remindersEmptyBody : COPY.planLists.notesEmptyBody}
+        description={guest?.body ?? (isReminders ? COPY.planLists.remindersEmptyBody : COPY.planLists.notesEmptyBody)}
+        cta={guest && { label: GUEST_PROMPT_COPY.createAccount, onClick: guest.onCreateAccount }}
       />
     );
   }

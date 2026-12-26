@@ -167,6 +167,10 @@ for (const [theme, p] of [['Stage', colors], ['Daylight', colorsDaylight]] as co
     pairs.push([`${theme} text.primary on a quiet button over ${ground}`, p.text.primary, over(p.overlay[5], bg), NORMAL]);
     pairs.push([`${theme} text.danger on a quiet button over ${ground}`, p.text.danger, over(p.overlay[5], bg), NORMAL]);
   }
+  // The phone poll option: its words, voter names and percent stand on the result bar.
+  const option = over(p.bg.input, p.bg.card);
+  pairs.push([`${theme} text.primary on the bar of the chosen poll option`, p.text.primary, over(p.aquaAlpha[30], option), NORMAL]);
+  pairs.push([`${theme} text.primary on the bar of the leading poll option`, p.text.primary, over(p.ring.aqua, option), NORMAL]);
 }
 
 describe('design token contrast (WCAG AA)', () => {

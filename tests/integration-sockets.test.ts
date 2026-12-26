@@ -402,8 +402,71 @@ describe('Integration — Sockets', { concurrency: 1 }, () => {
     // Same 200ms batch emit; give a straggler time to arrive before asserting absence.
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(carlGotPicks, false);
+    assert.equal('notes' in payload, false, 'a pick write says nothing of notes');
+
+    // A changed note travels to the author's devices, sent as a delta or as the full map of an old app build.
+    for (const [body, text] of [
+      [{ noteDeltas: { 'set-a': 'tent key' } }, 'tent key'],
+      [{ notes: { 'set-a': 'old build' } }, 'old build'],
+    ] as const) {
+      const noteUpdate = waitForEvent(aliceLaptop, 'profile:updated', (p) => p.notes?.['set-a'] === text);
+      await server.request.put(`/api/v1/profiles/${aliceProfile.id}`).set('x-user-token', alice.token).send(body).expect(200);
+      await noteUpdate;
+    }
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(carlGotPicks, false);
 
     for (const socket of sockets) socket.close();
+  });
+
+  test('a device without a festival profile stays connected and hears of the profile another device makes, nothing else', async () => {
+    const server = await startServer();
+    servers.push(server);
+
+    const alice = await registerUser(server, 'alice');
+    const carl = await registerUser(server, 'carl');
+    const carlProfile = await joinFestivalProfile(server, carl.token);
+
+    const laptop = connectSocket(server.baseUrl);
+    await waitForEvent(laptop, 'connect');
+    const events: string[] = [];
+    laptop.onAny((event: string) => events.push(event));
+    const join = (socket = laptop, token = alice.token) =>
+      new Promise<any>((resolve) => socket.emit('join:festival', 'fest-1', { userToken: token }, resolve));
+
+    const refused = await join();
+    assert.equal(refused.ok, false);
+    assert.equal(refused.code, 'NOT_A_MEMBER');
+
+    // Signing out on a shared computer ends its connection, so it leaves the private channel.
+    const shared = await loginUser(server, 'alice');
+    const sharedComputer = connectSocket(server.baseUrl);
+    await waitForEvent(sharedComputer, 'connect');
+    assert.equal((await join(sharedComputer, shared.token)).code, 'NOT_A_MEMBER');
+    const signedOut = waitForEvent(sharedComputer, 'disconnect', () => true);
+    await server.request.post('/api/v1/auth/logout').set('x-user-token', shared.token).expect(200);
+    await signedOut;
+
+    // Sent to the whole festival room, so only a member may hear it.
+    const adminToken = await loginAdmin(server);
+    await server.request.post('/api/v1/auth/reauth').set('x-user-token', adminToken).send({ password: 'test-admin-password' }).expect(200);
+    await server.request.delete(`/api/v1/profiles/${carlProfile.id}`).set('x-user-token', adminToken).expect(200);
+    // Longer than the 5 s limit for a socket that never signed in.
+    await new Promise((r) => setTimeout(r, 5_500));
+    assert.equal(laptop.connected, true);
+    assert.deepEqual(events, []);
+
+    const created = waitForEvent(laptop, 'profile:created', () => true);
+    const profile = await joinFestivalProfile(server, alice.token);
+    const payload: any = await created;
+    assert.equal(payload.festivalId, 'fest-1');
+    assert.equal(payload.profile.id, profile.id);
+
+    const online = waitForEvent(laptop, 'presence:update', (p) => p.online.length === 1);
+    assert.equal((await join()).ok, true);
+    await online;
+
+    laptop.close();
   });
 
   test('disconnect cleans up presence and room switching works', async () => {

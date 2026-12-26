@@ -24,6 +24,7 @@ import type {
 } from '../types/domain';
 import { PRIORITY_WEIGHT } from './priorityOrder';
 import { formatTime } from './format';
+import { dayOfStart } from './calendarDays';
 import { selectActiveMeet } from './dayOf';
 import { festivalStatus, pickDefaultFestival } from './festivalTime';
 import { festivalStartMinutes, getSetTimeBounds } from './setStatus';
@@ -250,12 +251,12 @@ export function groupSlotPicks(picks: SlotPick[]): SlotGroup[] {
  */
 export function slotHeading(
   slot: { startTime: string; groups: Array<{ set: Pick<FestivalSet, 'dayIndex'> }> },
-  days: ReadonlyArray<Pick<FestivalDay, 'label' | 'dayIndex'>>,
+  days: ReadonlyArray<Pick<FestivalDay, 'label' | 'dayIndex'> & Partial<Pick<FestivalDay, 'date'>>>,
 ): string {
   if (!slot.startTime) return 'Soon';
   const dayIndex = slot.groups[0]?.set.dayIndex;
-  const day = dayIndex == null ? undefined : days.find((d) => d.dayIndex === dayIndex)?.label;
-  return [day, formatTime(slot.startTime)].filter(Boolean).join(' · ');
+  const day = dayIndex == null ? undefined : days.find((d) => d.dayIndex === dayIndex);
+  return [day && dayOfStart(day, slot.startTime).label, formatTime(slot.startTime)].filter(Boolean).join(' · ');
 }
 
 /** Two names, then `+N`: `Ana, Ben +3`. */

@@ -5,13 +5,14 @@ import CaughtPage from './caught';
 
 const mocks = vi.hoisted(() => ({
   wrap: null as unknown,
-  fail: false as boolean | 'notFound' | 'server',
+  fail: false as boolean | 'notFound' | 'server' | 'noAnswer',
   current: { id: 'f1' } as { id: string } | null,
   loadState: 'ready',
   search: { festival: 'f1' } as { festival?: string },
   markCaught: vi.fn(async () => ({})),
   navigate: vi.fn(),
   toast: vi.fn(),
+  toastError: vi.fn(),
   festivalsLoaded: true,
   archived: false as boolean | undefined,
 }));
@@ -21,6 +22,7 @@ vi.mock('@festie/shared/services', () => {
   const load = async () => {
     if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
     if (mocks.fail === 'server') throw Object.assign(new Error('raw'), { name: 'ApiClientError', status: 500 });
+    if (mocks.fail === 'noAnswer') await new Promise(() => {});
     if (mocks.fail) throw new Error('boom');
     return JSON.parse(JSON.stringify(mocks.wrap));
   };
@@ -32,7 +34,7 @@ vi.mock('@festie/shared/services', () => {
   };
 });
 vi.mock('@festie/shared/hooks', () => ({ useFestivalArchivedById: () => mocks.archived }));
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: vi.fn() }) }));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toast: mocks.toast, toastError: mocks.toastError }) }));
 vi.mock('@festie/shared/stores', () => {
   const state = {
     user: { id: 'u1' },
@@ -114,6 +116,7 @@ describe('CaughtPage', () => {
     mocks.search = { festival: 'f1' };
     mocks.markCaught.mockClear();
     mocks.toast.mockClear();
+    mocks.toastError.mockClear();
     mocks.festivalsLoaded = true;
     mocks.archived = false;
     mocks.wrap = {
@@ -294,7 +297,44 @@ describe('CaughtPage', () => {
     fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
     expect(screen.getByText('1 set')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
-    expect(mocks.toast).toHaveBeenCalledWith('Added Zebra Band to Friday', 'success');
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Added Zebra Band to Friday', 'success'));
+  });
+
+  it('says one thing about an add or a remove: that it is done, or that it was not saved', async () => {
+    mocks.wrap = { festival, planned: [], caughtExtra: [planned({ setId: 'y', artist: 'Yak Band', caught: true })] };
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a set I caught' }));
+    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
+    mocks.markCaught.mockRejectedValueOnce(new Error('refused'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+    mocks.markCaught.mockRejectedValueOnce(new Error('refused'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Yak Band' }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(2));
+    expect(mocks.toast).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Yak Band' }));
+    await waitFor(() => expect(mocks.toast.mock.calls).toEqual([['Removed Yak Band', 'success']]));
+  });
+
+  it('names the day a set after midnight starts on, and the day it is listed under once added', async () => {
+    mocks.wrap = {
+      festival,
+      planned: [planned({ setId: 'x1', artist: 'Zebra Band' })],
+      caughtExtra: [],
+    };
+    mocks.current = { id: 'other' };
+    renderPage();
+    const add = await screen.findByRole('button', { name: 'Add a set I caught' });
+    // The panel loads the lineup of a festival that is not the open one.
+    mocks.wrap = {
+      stages: [{ id: 'st1', name: 'Main' }],
+      days: [{ date: '2020-04-24', label: 'Friday', sets: [{ id: 'n1', artist: 'Night Band', stageId: 'st1', startTime: '00:30', endTime: '02:00' }] }],
+    };
+    fireEvent.click(add);
+    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'night' } });
+    expect(await screen.findByText('Main · Saturday · 12:30 AM')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Add Night Band' }));
+    await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Added Night Band to Friday', 'success'));
   });
 
   it('shows the loading skeleton, not the empty state, while festivals load', () => {
@@ -334,6 +374,15 @@ describe('CaughtPage', () => {
     expect(await screen.findByText("Can't refresh. Showing what we have.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Saw it, Artist A' })).toBeInTheDocument();
     expect(screen.queryByText("Couldn't load your sets")).toBeNull();
+
+    // The retry keeps the focus while it waits for the answer.
+    Object.assign(mocks, { fail: 'noAnswer' });
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    await waitFor(() => expect(retry).toHaveAttribute('aria-busy', 'true'));
+    expect(retry).toBeEnabled();
+    expect(retry).toHaveFocus();
   });
 
   it('shows a missing artist as plain text, not an artist button', async () => {

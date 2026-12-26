@@ -1,7 +1,7 @@
 import { AlertCircle, MailCheck, MailWarning } from 'lucide-react';
 import { useAuthStore } from '@festie/shared';
 import { useActiveSos } from '@festie/shared/hooks';
-import { useResendVerification, useVerificationSent } from '@festie/shared/hooks/useResendVerification';
+import { useResendVerification, useVerificationSent, waitingProps } from '@festie/shared/hooks/useResendVerification';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { ACCOUNT_FIRST_LOAD_COPY as COPY } from '@festie/shared/constants/accountFirstLoadCopy';
@@ -53,7 +53,7 @@ export default function VerifyEmailBanner() {
           </p>
         }
         action={
-          <Button type="button" variant="utility" isLoading={busy} loadingLabel={COPY.verifySending} disabled={cooldown > 0} title={cooldown > 0 ? COPY.verifyCooldownA11y(cooldown) : undefined} onClick={resend}>
+          <Button variant="utility" isLoading={busy} loadingLabel={COPY.verifySending} {...waitingProps(cooldown)} onClick={resend}>
             {error ? 'Try again' : sent ? COPY.verifyResendLink : COPY.verifySendLink}
           </Button>
         }

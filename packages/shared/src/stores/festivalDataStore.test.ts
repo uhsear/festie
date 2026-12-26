@@ -1202,12 +1202,109 @@ describe('festivalDataStore', () => {
 
     it('sends deltas, under clientIds the whole-map queue rule does not match', async () => {
       await store().saveNote({ festivalId: 'fest-1', setId: 'set-2', note: 'b' });
-      expect(lastPut()).toEqual(['/profiles/prof-1', { noteDeltas: { 'set-2': 'b' } }, expect.objectContaining({ clientId: 'set-note-prof-1-set-2' })]);
+      expect(lastPut()).toEqual(['/profiles/prof-1', { noteDeltas: { 'set-2': 'b' }, noteBases: { 'set-2': [''] } }, expect.objectContaining({ clientId: 'set-note-prof-1-set-2' })]);
       await store().saveReminder({ festivalId: 'fest-1', setId: 'set-2', minutes: 30 });
       expect(lastPut()).toEqual(['/profiles/prof-1', { reminderDeltas: { 'set-2': 30 } }, expect.objectContaining({ clientId: 'set-reminder-prof-1-set-2' })]);
       await store().saveReminder({ festivalId: 'fest-1', setId: 'set-1', minutes: null });
       expect(lastPut()[1]).toEqual({ reminderDeltas: { 'set-1': null } });
       expect(store().currentProfile).toMatchObject({ notes: { 'set-1': 'a', 'set-2': 'b' }, reminders: { 'set-2': 30 } });
+    });
+
+    describe('a note that also changed on another device', () => {
+      const save = (note: string, bases?: string[]) => store().saveNote({ festivalId: 'fest-1', setId: 'set-1', note, bases });
+      const sentBases = () => (lastPut()[1] as { noteBases: Record<string, string[]> }).noteBases['set-1'];
+      const answer = (note: string) => ({ ...loaded, notes: { 'set-1': note } });
+
+      beforeEach(() => {
+        useFestivalDataStore.setState({ noteBases: {}, savesInFlight: 0 });
+        useUIStore.setState({ pendingSync: 0, failedSync: [] });
+      });
+      afterEach(() => useUIStore.setState({ pendingSync: 0, failedSync: [] }));
+
+      it('names the text it was typed over: the loaded one, or the one the field held', async () => {
+        await save('ab');
+        expect(sentBases()).toEqual(['a']);
+        await save('abc', ['what the field held']);
+        expect(sentBases()).toEqual(['what the field held']);
+      });
+
+      it('names every unsent text too, the first one always, because the server may still hold it', async () => {
+        vi.mocked(api.put).mockResolvedValue({ _optimistic: true });
+        await save('ab');
+        useUIStore.setState({ pendingSync: 1 });
+        await save('abc');
+        expect(sentBases()).toEqual(['a', 'ab']);
+        for (let i = 0; i < 30; i++) await save(`abc${i}`);
+        expect(sentBases()).toHaveLength(20);
+        expect(sentBases()![0]).toBe('a');
+        expect(sentBases()!.at(-1)).toBe('abc28');
+        useUIStore.setState({ pendingSync: 0 });
+        vi.mocked(api.put).mockResolvedValue(undefined);
+        await save('done');
+        expect(sentBases()).toEqual(['abc29']);
+        expect(store().noteBases).toEqual({});
+      });
+
+      it('shows both texts when the server kept both, and says so', async () => {
+        vi.mocked(api.put).mockResolvedValue(answer('from the phone\n\nab'));
+        await expect(save('ab ')).resolves.toBe('joined');
+        expect(store().currentProfile!.notes['set-1']).toBe('from the phone\n\nab');
+      });
+
+      it('does not take a cleaned-up copy of the same text for another one', async () => {
+        vi.mocked(api.put).mockResolvedValue(answer('ab'));
+        await expect(save('ab ')).resolves.toBeUndefined();
+        expect(store().currentProfile!.notes['set-1']).toBe('ab ');
+      });
+
+      it('leaves a newer edit alone when an older save comes back with both texts', async () => {
+        let respond!: (profile: Profile) => void;
+        vi.mocked(api.put).mockImplementationOnce(() => new Promise((resolve) => (respond = resolve)));
+        const first = save('ab');
+        await save('abc');
+        respond(answer('from the phone\n\nab'));
+        await first;
+        expect(store().currentProfile!.notes['set-1']).toBe('abc');
+      });
+
+      it('keeps a refused text in the list of changes that did not sync', async () => {
+        vi.mocked(api.put).mockRejectedValue(Object.assign(new Error('too long'), { status: 409, code: 'NOTE_TOO_LONG' }));
+        await expect(save('my long text')).rejects.toThrow('too long');
+        expect(useUIStore.getState().failedSync).toEqual([
+          expect.objectContaining({
+            clientId: 'set-note-prof-1-set-1',
+            method: 'PUT',
+            url: '/profiles/prof-1',
+            label: 'Note: my long text',
+            body: { noteDeltas: { 'set-1': 'my long text' }, noteBases: { 'set-1': ['a'] } },
+          }),
+        ]);
+        expect(store().currentProfile!.notes['set-1']).toBe('a');
+      });
+
+      it('takes the newer note from the live connection, unless this device has unsent edits', () => {
+        useFestivalDataStore.setState({ allProfiles: [loaded] });
+        const live = (note: string) => store().applyProfilePatch({ profileId: 'prof-1', picks: {}, notes: { 'set-1': note } });
+        const shown = () => store().currentProfile!.notes['set-1'];
+        expect(live('from the phone')).toBe(true);
+        expect(shown()).toBe('from the phone');
+
+        useFestivalDataStore.setState({ savesInFlight: 1 });
+        live('older echo');
+        useFestivalDataStore.setState({ savesInFlight: 0 });
+        useUIStore.setState({ pendingSync: 1 });
+        live('older echo');
+        useUIStore.setState({ pendingSync: 0 });
+        store().applyProfilePatch({ profileId: 'prof-1', picks: {} });
+        expect(shown()).toBe('from the phone');
+
+        // The echo of this device's own save must not eat the space it is typing after.
+        useFestivalDataStore.setState({ currentProfile: { ...loaded, notes: { 'set-1': 'one ' } } });
+        live('one');
+        expect(shown()).toBe('one ');
+        store().applyProfilePatch({ profileId: 'prof-1', picks: {}, notes: {} });
+        expect(store().currentProfile!.notes).toEqual({});
+      });
     });
 
     it('refuses a crew note without sending it, because the server drops that key and would report it saved', async () => {

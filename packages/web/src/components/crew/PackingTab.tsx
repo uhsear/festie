@@ -119,7 +119,10 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
       // Committed now: a button that is still disabled when the frame runs cannot take focus.
       flushSync(() => setBusyId(null));
       // A claim change, or its rollback, swaps the pressed button for another; keep keyboard focus on the primary action.
-      if ('claimed' in request) requestAnimationFrame(() => document.getElementById(`packing-primary-${itemId}`)?.focus());
+      // Focus that the person moved during the save stays, for example in the add form.
+      if ('claimed' in request) requestAnimationFrame(() => {
+        if (document.activeElement === document.body) document.getElementById(`packing-primary-${itemId}`)?.focus();
+      });
     }
   }
 
@@ -322,14 +325,17 @@ export default function PackingTab({ crewId, currentUserId, isOwner, readOnly = 
                           aria-pressed={claim.packed}
                           aria-label={`Packed: ${item.label}`}
                           onClick={() => patchItem(item.id, { packed: !claim.packed })}
-                          disabled={busy}
+                          disabled={inFlight}
+                          isLoading={busyId === item.id}
+                          icon={
+                            claim.packed ? (
+                              <Check aria-hidden="true" />
+                            ) : (
+                              <span className="w-4 h-4 rounded border border-current" aria-hidden="true" />
+                            )
+                          }
                           className="min-h-11"
                         >
-                          {claim.packed ? (
-                            <Check className="w-4 h-4" aria-hidden="true" />
-                          ) : (
-                            <span className="w-4 h-4 rounded border border-current" aria-hidden="true" />
-                          )}{' '}
                           Packed
                         </Button>
                         <Button

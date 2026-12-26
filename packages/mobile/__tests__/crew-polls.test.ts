@@ -10,6 +10,12 @@ describe('T24 mobile polls source guard', () => {
     expect(src).not.toContain('trash-outline');
   });
 
+  // The shared contrast test holds text.primary on both bars; quieter text falls to 2.52:1 there.
+  it.each(['optionText', 'voterLine', 'optionPct'])('%s, which stands on the result bar, takes the primary text colour', (style) => {
+    const src = read('components/CrewPollCard.tsx').replaceAll('\r\n', '\n');
+    expect(new RegExp(`\\n  ${style}: \\{[^}]*\\}`).exec(src)?.[0]).toContain('color: t.colors.text.primary,');
+  });
+
   it('CrewPolls groups decided polls and offers the Meet where template', () => {
     const src = read('components/CrewPolls.tsx');
     expect(src).toContain('splitPolls');

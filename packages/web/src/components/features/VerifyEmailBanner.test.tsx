@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useAuthStore } from '@festie/shared';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { useAnnouncementStore } from '@festie/shared/stores/announcementStore';
@@ -33,7 +33,43 @@ describe('VerifyEmailBanner', () => {
   it('waits out the shared cooldown after a send from another control', () => {
     useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() } });
     render(<VerifyEmailBanner />);
-    expect(screen.getByRole('button', { name: 'Send link' })).toBeDisabled();
+    const button = screen.getByRole('button', { name: 'Send link' });
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(button);
+    expect(resendVerification).not.toHaveBeenCalled();
+  });
+
+  it('keeps the keyboard focus through the send and the wait after it', async () => {
+    resendVerification.mockImplementation(async () => {
+      useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() } });
+    });
+    render(<VerifyEmailBanner />);
+    const button = screen.getByRole('button', { name: 'Send link' });
+    button.focus();
+    fireEvent.click(button);
+    expect(button).toHaveFocus();
+    await screen.findByText(/Link sent to a@b.co/);
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('describes the waiting button with the same words until the wait ends', () => {
+    vi.useFakeTimers();
+    try {
+      useUIStore.setState({ verificationSent: { email: 'a@b.co', at: Date.now() } });
+      render(<VerifyEmailBanner />);
+      const button = screen.getByRole('button', { name: 'Send link' });
+      const heard = new Set<string | null>();
+      for (let second = 0; second < 30; second += 1) {
+        heard.add(button.getAttribute('title'));
+        act(() => void vi.advanceTimersByTime(1000));
+      }
+      expect([...heard]).toEqual(['Available again within 30 seconds']);
+      expect(button).not.toHaveAttribute('aria-disabled');
+      expect(button).not.toHaveAttribute('title');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('shows a failed send as an alert and offers Try again', async () => {

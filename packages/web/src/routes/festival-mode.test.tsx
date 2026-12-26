@@ -197,10 +197,10 @@ describe('FestivalModeView (Now surface)', () => {
     setup({ user: true, picks: { s1: 'must' } });
     render(<FestivalModeView />);
     expect(screen.getByText('Coming up')).toBeInTheDocument();
-    expect(screen.getByTestId('fm-lead-countdown')).toHaveTextContent('4 days');
+    expect(screen.getByTestId('fm-lead-countdown')).toHaveTextContent('3 days');
     expect(screen.getByText('Fri, Jun 12')).toBeInTheDocument();
     expect(screen.getByText('First set Fri 5:00 PM')).toBeInTheDocument();
-    expect(screen.queryByText(/In 4 days/)).toBeNull();
+    expect(screen.queryByText(/In 3 days/)).toBeNull();
     // Set times exist, so there is a schedule to download.
     expect(screen.getByTestId('offline-chip')).toBeInTheDocument();
   });

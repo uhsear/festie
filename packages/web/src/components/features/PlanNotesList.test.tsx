@@ -73,4 +73,13 @@ describe('PlanNotesList', () => {
     expect(screen.getByText('No notes yet')).toBeInTheDocument();
     expect(screen.getByText('Open a set and add a note. It shows here.')).toBeInTheDocument();
   });
+
+  it.each(['reminders', 'notes'] as const)('tells a guest that %s need an account, and offers one', (kind) => {
+    const onCreateAccount = vi.fn();
+    render(<PlanNotesList kind={kind} items={[]} days={days} onOpenSet={vi.fn()} guest={{ body: 'Needs an account.', onCreateAccount }} />);
+    expect(screen.getByText('Needs an account.')).toBeInTheDocument();
+    expect(screen.queryByText(/^Open a set/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    expect(onCreateAccount).toHaveBeenCalledOnce();
+  });
 });

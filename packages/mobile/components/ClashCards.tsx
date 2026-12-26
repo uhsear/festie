@@ -16,6 +16,7 @@ import { useFestivalDataStore } from '@festie/shared/stores';
 import { useClashResolver, useFestival, useFestivalReadOnly, type ClashResolution } from '@festie/shared/hooks';
 import { artistDisplayName, fmtDurationMinutes, formatSetTimeRange, formatTime, spokenSetTimeRange } from '@festie/shared/utils';
 import type { ConflictGroup } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { durationEffects, spring } from '@festie/shared/tokens';
 import { COPY, PRIORITY_SYMBOLS, clashChip, clashCount } from '@festie/shared/constants';
 import { ArtistNameRuns, artistOpenActions } from './ArtistName';
@@ -266,7 +267,8 @@ function ClashCard({
   const wide = useColumns(280) > 1;
 
   const latest = group.picks.reduce((a, b) => (b.startMs > a.startMs ? b : a));
-  const dayLabel = days.find((d) => d.index === (latest.set.dayIndex ?? 0))?.label;
+  const day = days.find((d) => d.index === (latest.set.dayIndex ?? 0));
+  const dayLabel = day && dayOfStart(day, latest.set.startTime).label;
   const atLabel = formatTime(latest.set.startTime);
   const meta = clashMeta(group);
   const topLine = [dayLabel, atLabel, meta].filter(Boolean).join(' · ');
