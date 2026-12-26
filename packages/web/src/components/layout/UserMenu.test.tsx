@@ -11,6 +11,7 @@ vi.mock('./UserMenuProfileCard', () => ({ default: () => null }));
 const { unregisterPush } = vi.hoisted(() => ({ unregisterPush: vi.fn() }));
 vi.mock('../../hooks/usePushNotifications', () => ({ unregisterPushOnSignOut: unregisterPush }));
 
+import { OFFLINE_QUEUE_KEY } from '@festie/shared/services';
 import * as checkin from '@festie/shared/services/checkin';
 import type { RunningCheckins } from '@festie/shared/services/checkin';
 import { useUIStore } from '@festie/shared/stores/uiStore';
@@ -81,12 +82,15 @@ describe('UserMenu sign out', () => {
   });
 
   it('says how many unsent and failed changes signing out loses', async () => {
-    useUIStore.setState({ pendingSync: 2, failedSync: [{ clientId: 'c1', label: 'Pick', error: 'x', at: 0 }] as never });
+    // The question counts the queue itself: another tab can have queued since this tab counted.
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(['a', 'b'].map((clientId) => ({ clientId, status: 'pending', createdAt: Date.now() }))));
+    useUIStore.setState({ pendingSync: 0, failedSync: [{ clientId: 'c1', label: 'Pick', error: 'x', at: 0 }] as never });
     render(<UserMenu user={{ id: 'u1', username: 'asir' }} />);
     fireEvent.click(screen.getByTestId('profile-badge'));
     fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }, { timeout: 5000 }));
     const dialog = await screen.findByRole('dialog', { name: /sign out/i }, { timeout: 5000 });
-    expect(dialog).toHaveTextContent('3 unsent changes will be lost.');
+    await waitFor(() => expect(dialog).toHaveTextContent('3 unsent changes will be lost.'));
+    localStorage.removeItem(OFFLINE_QUEUE_KEY);
     useUIStore.setState({ pendingSync: 0, failedSync: [] });
   });
 
