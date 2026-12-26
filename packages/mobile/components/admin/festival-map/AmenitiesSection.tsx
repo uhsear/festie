@@ -6,6 +6,8 @@ import {
   AMENITY_PALETTE,
   humanizeAmenityType,
   type ArmedTarget,
+  type FarPoint,
+  type Vertex,
 } from '@festie/shared/utils';
 import { useUIStore } from '@festie/shared/stores';
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
@@ -16,6 +18,7 @@ import { LabeledTextInput } from '..';
 import { useTokens } from '../../../hooks/useTokens';
 import type { Dispatch, SetStateAction } from 'react';
 import CoordinateField from './CoordinateField';
+import FarPointNote from './FarPointNote';
 import NameInput from './NameInput';
 import { useStyles } from './styles';
 
@@ -26,6 +29,9 @@ interface AmenitiesSectionProps {
   armAmenity: (amenityType: AmenityType) => void;
   armMoveAmenity: (amenityId: string) => void;
   armed: ArmedTarget;
+  /** The amenities that lie far from the site, by id. */
+  far: Record<string, FarPoint>;
+  onSwap: (amenityId: string, coord: Vertex) => void;
   mapConfig: FestivalMapConfig | null;
   removeAmenityById: (amenityId: string) => void;
   renameAmenityById: (amenityId: string, label: string) => void;
@@ -39,6 +45,8 @@ export default function AmenitiesSection({
   armAmenity,
   armMoveAmenity,
   armed,
+  far,
+  onSwap,
   mapConfig,
   removeAmenityById,
   renameAmenityById,
@@ -134,6 +142,7 @@ export default function AmenitiesSection({
                     <Ionicons name="close" size={t.iconSize.sm} color={t.colors.accent.coral} />
                   </AppPressable>
                 </View>
+                <FarPointNote far={far[f.properties.id]} onSwap={(coord) => onSwap(f.properties.id, coord)} />
                 {moving ? <CoordinateField label={`Move ${name} by coordinates`} onApply={applyCoordinate} /> : null}
                 </View>
               );

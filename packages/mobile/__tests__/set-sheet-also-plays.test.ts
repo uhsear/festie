@@ -36,6 +36,11 @@ describe('set sheet (source-level guards)', () => {
     expect(sheet).toContain('<Text style={styles.crewName}>{o.name}</Text>');
   });
 
+  it('cuts a name of one word with "…" instead of breaking inside the word', () => {
+    expect(sheet).toMatch(/<Text style=\{styles\.crewNameLine\} numberOfLines=\{\/\\s\/\.test\(o\.name\) \? undefined : 1\}>\s*<Text style=\{styles\.crewName\}>/);
+    expect(read('components/set-detail/styles.ts')).toMatch(/ {2}crewNameLine: \{[^}]*flexGrow: 1,\s*flexShrink: 1,/);
+  });
+
   it('offers no clash to settle on an archived festival', () => {
     expect(sheet).toContain('set && !readOnly ? clashingSets(');
   });

@@ -1,7 +1,8 @@
-import type { useRouter } from 'expo-router';
+import type { ImperativeRouter } from 'expo-router';
 import { useCrewStore, useFestivalStore, useLiveLocationStore } from '@festie/shared/stores';
 import { pushTargetFestivalId, resolvePushTarget } from '@festie/shared/utils';
 import { CREW_MEET_HREF, sosPushCrewId } from './dayOfRoutes';
+import { leaveSheet, openSos } from './leaveSheet';
 import { pushTargetHref } from './pushRoutes';
 
 /** False when a tap would go nowhere, so an inbox row must not look tappable. */
@@ -13,7 +14,7 @@ export function hasNotificationTarget(data: Record<string, unknown> | undefined)
 // the warm-tap listener and the cold-start useLastNotificationResponse handler
 // so both paths route identically.
 export function routeNotification(
-  r: Pick<ReturnType<typeof useRouter>, 'push'>,
+  r: Pick<ImperativeRouter, 'push' | 'dismissTo'>,
   data: Record<string, unknown> | undefined,
 ) {
   const sosCrewId = sosPushCrewId(data);
@@ -24,15 +25,17 @@ export function routeNotification(
     } else {
       void useLiveLocationStore.getState().loadActiveSos(sosCrewId);
     }
-    r.push(CREW_MEET_HREF);
+    openSos(r, CREW_MEET_HREF);
     return;
   }
   const target = resolvePushTarget(data);
   if (!target) return;
-  const festivalId = pushTargetFestivalId(target, data);
-  const { currentFestivalId, currentFestival, selectFestival } = useFestivalStore.getState();
-  // The id moves before the data loads, so the festival is open only when both match.
-  const alreadyOpen = currentFestivalId === festivalId && currentFestival?.id === festivalId;
-  if (festivalId && !alreadyOpen) selectFestival(festivalId).catch(() => {});
-  r.push(pushTargetHref(target));
+  leaveSheet(() => {
+    const festivalId = pushTargetFestivalId(target, data);
+    const { currentFestivalId, currentFestival, selectFestival } = useFestivalStore.getState();
+    // The id moves before the data loads, so the festival is open only when both match.
+    const alreadyOpen = currentFestivalId === festivalId && currentFestival?.id === festivalId;
+    if (festivalId && !alreadyOpen) selectFestival(festivalId).catch(() => {});
+    r.push(pushTargetHref(target));
+  });
 }

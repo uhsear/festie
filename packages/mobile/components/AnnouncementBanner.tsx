@@ -8,6 +8,7 @@ import { announcementTarget, pickBannerAnnouncement } from '@festie/shared/utils
 import type { FestivalAnnouncement } from '@festie/shared/types';
 import { ANNOUNCEMENT_COPY } from '@festie/shared/constants';
 import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { leaveSheet } from '../lib/leaveSheet';
 import { pushTargetHref } from '../lib/pushRoutes';
 import AppPressable from './AppPressable';
 
@@ -141,10 +142,12 @@ export default function AnnouncementBanner({ padTop, onActiveChange }: Announcem
       {a.screen !== 'home' ? (
         <AppPressable
           style={s.action}
-          onPress={() => {
-            router.push(pushTargetHref(announcementTarget(a)));
-            dismiss(a.id);
-          }}
+          onPress={() =>
+            leaveSheet(() => {
+              router.push(pushTargetHref(announcementTarget(a)));
+              dismiss(a.id);
+            })
+          }
           accessibilityRole="button"
           accessibilityLabel={ANNOUNCEMENT_COPY.banner.open}
         >
