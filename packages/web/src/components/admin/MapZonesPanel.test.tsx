@@ -22,6 +22,8 @@ const setup = (over: { drawing?: boolean; vertices?: number; armed?: unknown } =
     onArmMove: vi.fn(),
     onRemove: vi.fn(),
     onApplyCoordinate: vi.fn(),
+    far: { byId: {}, draft: null },
+    onSwapVertex: vi.fn(),
   };
   render(<MapZonesPanel {...props} />);
   return props;

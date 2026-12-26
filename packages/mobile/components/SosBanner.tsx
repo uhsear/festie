@@ -21,6 +21,7 @@ import { makeStyles, typeStyle, useTokens, iconSize, MAX_FONT_SCALE } from '../h
 import { useNow } from '../hooks/useNow';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { sosBannerHref } from '../lib/dayOfRoutes';
+import { openSos } from '../lib/leaveSheet';
 import AppPressable from './AppPressable';
 
 /** Same hold as the web banner: two flashes, then two seconds, before it shrinks to a one-line strip. */
@@ -102,7 +103,7 @@ export default function SosBanner({ padTop, onActiveChange }: SosBannerProps) {
     <Animated.View entering={reduceMotion ? undefined : FadeInDown.duration(durationSpatial.med)}>
       <AppPressable
         style={compact ? [s.strip, { paddingTop: topInset, minHeight: topInset + MIN_TAP_TARGET }] : [s.banner, { paddingTop: topInset + t.spacing[2] }]}
-        onPress={() => router.push(href)}
+        onPress={() => openSos(router, href)}
         accessibilityRole="button"
         accessibilityLabel={`${headline}, ${when}. ${own ? ACTIVE_SOS_COPY.ownHint : toCompass ? 'Open the compass to find them' : 'Open crew to find them'}`}
         rippleColor={t.colors.shade[9]}

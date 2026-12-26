@@ -326,12 +326,14 @@ export const useStyles = makeStyles((t) => ({
     justifyContent: 'center',
   },
   viewAsText: { ...typeStyle('label'), color: t.colors.accent.aqua },
-  crewName: {
-    ...typeStyle('body'),
-    color: t.colors.text.primary,
+  crewNameLine: {
     // Basis auto: a long name sends the priority to the next line instead of breaking letter by letter.
     flexGrow: 1,
     flexShrink: 1,
+  },
+  crewName: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
   },
   // F27: non-color priority label beside the colored dot.
   crewPriority: {

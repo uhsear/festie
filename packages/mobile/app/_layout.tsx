@@ -5,10 +5,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View, ScrollView, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
+import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type Href, useNavigationContainerRef, useRootNavigationState, router as globalRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
+import { startOfflineProbe } from '@festie/shared/services/offlineProbe';
 import { decideFlap } from '../lib/connectivityHysteresis';
 import { API_ORIGIN } from '../lib/apiOrigin';
 import { useAuthStore, useUIStore, isTransientAuthError, renewAgingSession } from '@festie/shared/stores';
@@ -52,6 +53,7 @@ import { onHydrated } from '../lib/hydrationGate';
 import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
 import { setReturnTo, takeReturnTo } from '../lib/returnTo';
 import { routeNotification } from '../lib/routeNotification';
+import { bindNavigation, forgetNext, transitionFinished } from '../lib/leaveSheet';
 import ArtistSheetHost from '../components/ArtistSheetHost';
 import DiscordConsentHost from '../components/DiscordConsentHost';
 
@@ -281,6 +283,18 @@ function useQueueDrain(enabled: boolean) {
     return () => sub.remove();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runDrain closes over refs only, stable across renders
   }, [enabled, offlineMode, pendingSync]);
+
+  // One failed request turns offline mode on with NetInfo still online, so no event above ends it. Only in the
+  // foreground: it must not wake a phone in a pocket.
+  useEffect(() => {
+    if (!enabled) return;
+    const probe = startOfflineProbe(() => AppState.currentState === 'active');
+    const sub = AppState.addEventListener('change', probe.check);
+    return () => {
+      sub.remove();
+      probe.stop();
+    };
+  }, [enabled]);
 }
 
 // expo-notifications throws on web; picked once per platform so the hook order never changes.
@@ -402,6 +416,13 @@ function AuthGate() {
   const barShows = bannerActive || sosActive || announcementActive || verifyActive || archivedActive;
   const insets = useSafeAreaInsets();
   const navigatorInsets = useMemo(() => insetsUnderBars(insets, barShows), [insets, barShows]);
+
+  const navigation = useNavigationContainerRef();
+  useEffect(() => bindNavigation(navigation), [navigation]);
+  // A screen that waits for a sheet to close must not open above the sign-in page.
+  useEffect(() => {
+    if (!user) forgetNext();
+  }, [user]);
 
   // Navigate when the user taps a push notification. Without this listener,
   // tapping a notification opens the app but never deep-links to the relevant
@@ -645,8 +666,12 @@ function AuthGate() {
             theme (light content on stage, dark content on daylight).
           */}
           <Stack
+            unstable_nativeProps={{ onFinishTransitioning: transitionFinished }}
             screenOptions={({ navigation }) => ({
               headerShown: false,
+              // Without this, a screen above a form sheet becomes a modal. iOS mounts a modal again each time its
+              // header comes or goes, and a screen that turns its own header on then mounts again without end.
+              presentation: 'card',
               // A link can open a screen first. iOS then has no back button and no swipe, so the screen was a dead end.
               ...(!navigation.canGoBack() && { headerLeft: () => <HeaderHome /> }),
               // The '(tabs)' group has no title, so iOS showed the route name as the back label.

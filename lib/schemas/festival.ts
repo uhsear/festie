@@ -10,8 +10,8 @@ import { isCalendarDate } from '../helpers/validation';
 // ── Festival schemas (admin) ───────────────────────────────────────
 const stageSchema = z.object({
   id: z.string().max(100).optional(),
-  name: z.string().min(1).max(100),
-  // The shape is checked by validateFestivalIssues, which names the stage at fault.
+  // An empty name and the shape of the color are checked by validateFestivalIssues, which names the stage at fault.
+  name: z.string().max(100),
   color: z.string().max(20).optional(),
   // Festival-map: optional GPS pin for this stage (mirrors meetingPointCreateSchema
   // coords). Nullable — stages without coords simply don't render a map pin and the

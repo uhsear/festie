@@ -95,9 +95,13 @@ const detailPanel = vi.hoisted(() => ({
   onCatch: undefined as (() => void) | undefined,
   seen: [] as { mount: string; open: boolean; set: string }[],
 }));
-vi.mock('../features/DetailPanel', () => {
+// The chunk the shell loads is the host, with the panel inside it.
+vi.mock('../features/SetSheetHost', (importOriginal) => {
   detailPanel.loads += 1;
   if (detailPanel.fail) throw new Error('chunk failed');
+  return importOriginal();
+});
+vi.mock('../features/DetailPanel', () => {
   return {
     // Closed, the real panel renders nothing once its exit animation ends. `mount` changes when the panel remounts.
     default: function DetailPanelMock({ set, open, onCatch, openerRef }: { set: { id: string; startTime?: string }; open: boolean; onCatch?: () => void; openerRef?: { current: HTMLElement | null } }) {
@@ -123,7 +127,11 @@ vi.mock('../features/OfflineBanner', async () => {
 vi.mock('../features/UpdatePrompt', () => ({ default: () => <div data-testid="update-prompt" /> }));
 let mockIosShouldShow = false;
 vi.mock('../features/IOSInstallDrawer', () => ({ default: ({ open }: { open: boolean }) => <div data-testid="ios-install" data-open={String(open)} /> }));
-vi.mock('../../hooks/useIOSInstall', () => ({ useIOSInstall: () => ({ shouldShow: mockIosShouldShow, dismiss: vi.fn() }) }));
+const iosInstall = vi.hoisted(() => ({ loads: 0 }));
+vi.mock('../../hooks/useIOSInstall', () => {
+  iosInstall.loads += 1;
+  return { useIOSInstall: () => ({ shouldShow: mockIosShouldShow, dismiss: vi.fn() }) };
+});
 const artistSheet = vi.hoisted(() => ({ loads: 0 }));
 vi.mock('../features/ArtistSheetHost', () => {
   artistSheet.loads += 1;
@@ -136,7 +144,8 @@ vi.mock('./SosDock', () => ({ default: () => <div data-testid="sos-dock" /> }));
 vi.mock('../features/Onboarding', () => ({ default: () => <div data-testid="onboarding" /> }));
 vi.mock('../crew/LiveLocationSharing', () => ({ default: () => <div data-testid="live-location" /> }));
 vi.mock('../../hooks/useRealtimeSync', () => ({ useRealtimeSync: vi.fn() }));
-vi.mock('../../hooks/usePushNotifications', () => ({ usePushNotifications: vi.fn() }));
+const push = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('../../hooks/usePushNotifications', () => ({ usePushNotifications: push.refresh }));
 vi.mock('../../hooks/useScrollReset', () => ({ useScrollReset: vi.fn() }));
 vi.mock('../../hooks/useOfflineQueueBridge', async () => {
   const { createContext } = await import('react');
@@ -245,7 +254,8 @@ describe('AppShell', () => {
   it('loads the set sheet on demand instead of importing it into the entry chunk', async () => {
     const source = readFileSync(resolve(process.cwd(), 'src/components/layout/AppShell.tsx'), 'utf8');
     expect(source).not.toContain("import DetailPanel from '../features/DetailPanel'");
-    expect(source).toContain("import('../features/DetailPanel')");
+    expect(source).not.toMatch(/import SetSheetHost from/);
+    expect(source).toContain("import('../features/SetSheetHost')");
     render(<AppShell />);
     expect(screen.queryByTestId('detail-panel')).not.toBeInTheDocument();
     mockDetailSet = { id: 's1' };
@@ -255,7 +265,7 @@ describe('AppShell', () => {
 
   // React.lazy would hold a cached chunk back ~300 ms (Suspense fallback throttle) on the first tap.
   it('shows the set sheet without the Suspense throttle once its chunk is cached', async () => {
-    await import('../features/DetailPanel');
+    await import('../features/SetSheetHost');
     mockDetailSet = { id: 's1' };
     render(<AppShell />);
     await waitFor(() => expect(screen.getByTestId('detail-panel')).toBeInTheDocument(), { timeout: 200, interval: 10 });
@@ -554,9 +564,21 @@ describe('AppShell', () => {
   // These overlays mount only when something asks for them, so a static import would put their trees in the entry chunk.
   it('keeps the on-demand overlays out of the entry chunk', () => {
     const source = readFileSync(resolve(process.cwd(), 'src/components/layout/AppShell.tsx'), 'utf8');
-    for (const name of ['IOSInstallDrawer', 'Onboarding', 'JoinCrewSheet', 'ArtistSheetHost']) {
+    for (const name of ['IOSInstallDrawer', 'IOSInstallHost', 'PushRefresh', 'Onboarding', 'JoinCrewSheet', 'ArtistSheetHost']) {
       expect(source).not.toMatch(new RegExp(`import ${name} from`));
       expect(source).toContain(`import('`);
+    }
+  });
+
+  // Someone who needs help must never wait for a file, so nothing on the way to the SOS button may load late.
+  it('keeps the SOS dock, its button and the SOS banner in the first script', () => {
+    const read = (file: string) => readFileSync(resolve(process.cwd(), 'src/components', file), 'utf8');
+    const shellSource = read('layout/AppShell.tsx');
+    expect(shellSource).toMatch(/^import SosDock from '\.\/SosDock';$/m);
+    expect(shellSource).toMatch(/^import SosBanner from '\.\.\/features\/SosBanner';$/m);
+    expect(read('layout/SosDock.tsx')).toMatch(/^import SosRaiseButton from '\.\.\/crew\/SosRaiseButton';$/m);
+    for (const file of ['layout/SosDock.tsx', 'features/SosBanner.tsx', 'crew/SosRaiseButton.tsx']) {
+      expect(read(file)).not.toMatch(/\bimport\(|createLazyMount|\blazy\(/);
     }
   });
 
@@ -588,14 +610,49 @@ describe('AppShell', () => {
     }
   });
 
-  it('mounts the iOS install sheet only once it is due', async () => {
-    const idle = render(<AppShell />);
-    await act(async () => {});
-    expect(screen.queryByTestId('ios-install')).not.toBeInTheDocument();
-    idle.unmount();
+  it('mounts the iOS install sheet only once it is due, and loads its code on an iPhone or iPad only', async () => {
     mockIosShouldShow = true;
-    render(<AppShell />);
-    expect(await screen.findByTestId('ios-install')).toHaveAttribute('data-open', 'true');
+    const elsewhere = render(<AppShell />);
+    await act(async () => {});
+    expect(iosInstall.loads).toBe(0);
+    elsewhere.unmount();
+    const agent = vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)');
+    (document as { ontouchend?: null }).ontouchend = null;
+    try {
+      mockIosShouldShow = false;
+      const idle = render(<AppShell />);
+      await waitFor(() => expect(iosInstall.loads).toBe(1));
+      await act(async () => {});
+      expect(screen.queryByTestId('ios-install')).not.toBeInTheDocument();
+      idle.unmount();
+      mockIosShouldShow = true;
+      render(<AppShell />);
+      expect(await screen.findByTestId('ios-install')).toHaveAttribute('data-open', 'true');
+    } finally {
+      agent.mockRestore();
+      delete (document as { ontouchend?: null }).ontouchend;
+    }
+  });
+
+  it.each(['/cards', '/login/discord'])('refreshes the alerts on %s once they are allowed, and loads no push code before', async (path) => {
+    mockPathname = path;
+    const allow = (permission: string) => vi.stubGlobal('Notification', { permission });
+    try {
+      allow('granted');
+      const guest = render(<AppShell />);
+      guest.unmount();
+      mockUser = { id: 'u1', username: 'asir' };
+      allow('default');
+      const notAsked = render(<AppShell />);
+      await act(async () => {});
+      expect(push.refresh).not.toHaveBeenCalled();
+      notAsked.unmount();
+      allow('granted');
+      render(<AppShell />);
+      await waitFor(() => expect(push.refresh).toHaveBeenCalledWith({ deferKeyUntilGranted: true }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('mounts the artist sheet host when an artist is opened, and keeps it for the exit animation', async () => {
