@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useFestivalDataStore } from '@festie/shared/stores/festivalDataStore';
 import { useFestivalUIStore } from '@festie/shared/stores/festivalUIStore';
 import { placeShareText, type MapPlace } from '@festie/shared/utils';
@@ -245,6 +245,22 @@ describe('PlaceCard', () => {
     fireEvent.keyDown(field, { key: 'Escape' });
     expect(props.onClose).not.toHaveBeenCalled();
     other.remove();
+  });
+
+  it('gives Escape to a dialog that has just opened, while the focus is still on the card', async () => {
+    const props = renderCard();
+    const top = document.createElement('div');
+    top.setAttribute('role', 'dialog');
+    top.dataset.state = 'open';
+    const got = vi.fn();
+    top.addEventListener('keydown', got);
+    document.body.append(top);
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(got).toHaveBeenCalledTimes(1));
+    expect(props.onClose).not.toHaveBeenCalled();
+    top.remove();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(props.onClose).toHaveBeenCalledTimes(1);
   });
 
   it('gives a long place name two lines and a full-text title', () => {

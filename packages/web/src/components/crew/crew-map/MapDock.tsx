@@ -15,6 +15,7 @@ import { stageShade } from './DockSign';
 import MapCrew from './MapCrew';
 import MapDockCard from './MapDockCard';
 import MapList, { type Press } from './MapList';
+import { useEscape } from './useEscape';
 
 export interface MapDockProps {
   /** From `buildMapDock`. Pass `sosInDock: false` on the web, where SOS stands in the tab bar. */
@@ -104,24 +105,6 @@ function FirstLine({ line, slim, press }: { line: Line; slim: boolean; press: Pr
   );
 }
 
-/** Closes an open card or list on Escape, but not when the key belongs to a dialog on top. */
-function useEscape(active: boolean, close: () => void) {
-  const latest = useRef(close);
-  useLayoutEffect(() => {
-    latest.current = close;
-  });
-  useEffect(() => {
-    if (!active) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (e.target instanceof Element && e.target.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')) return;
-      latest.current();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [active]);
-}
-
 /**
  * The dock at the bottom of the festival map, or the panel at its left from 700 px. Display only: the owner keeps the
  * view, the location and the routes, builds the model with `buildMapDock` and answers `onAct`.
@@ -152,7 +135,7 @@ export default function MapDock({ model, crewId, top = 0, onAct, onFocusMark, on
   };
   const close = () => onAct({ do: 'view', view: REST });
   const toList = () => press({ do: 'view', view: { kind: 'list' } }, 'handle');
-  useEscape(!!open || (listed && !pinned), close);
+  useEscape(!!open || (listed && !pinned), dock, close);
 
   const gap = GAP[shape.form];
   const report = useRef<(height: number) => void>(() => {});

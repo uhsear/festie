@@ -21,6 +21,7 @@ import {
 import { shareOrCopy } from '../../../lib/share';
 import { cn } from '@/lib/utils';
 import Button, { buttonClasses } from '../../ui/Button';
+import { useEscape } from './useEscape';
 
 interface Props {
   place: MapPlace;
@@ -72,17 +73,7 @@ export default function PlaceCard({
     (card?.querySelector<HTMLElement>('[data-first-action]') ?? card?.querySelector('button'))?.focus();
   }, [place.kind, place.id]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      // Escape inside another dialog closes that dialog, not this card.
-      const dialog = e.target instanceof Element ? e.target.closest('[role="dialog"], [aria-modal="true"]') : null;
-      if (dialog && dialog !== cardRef.current) return;
-      onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  useEscape(true, cardRef, onClose);
 
   useEffect(() => {
     if (!copyState) return;

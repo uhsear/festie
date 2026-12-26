@@ -390,6 +390,9 @@ describe('focus', () => {
     dialog.setAttribute('role', 'dialog');
     document.body.append(dialog);
     fireEvent.keyDown(dialog, { key: 'Escape' });
+    // It has just opened, and the key still arrives at the page.
+    dialog.dataset.state = 'open';
+    fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(onAct).not.toHaveBeenCalled();
     dialog.remove();
   });
