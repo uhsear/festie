@@ -8,6 +8,7 @@ import { useFestivalArchivedById } from '@festie/shared/hooks';
 import type { CrewWrapResponse, WrapResponse } from '@festie/shared/types';
 import {
   buildWrapCards,
+  caughtStaysEmpty,
   crewAwardRows,
   crewWrapCaption,
   crewWrapView,
@@ -278,13 +279,15 @@ function WrapPageInner() {
           </div>
         )}
 
-        <Link
-          to="/caught"
-          search={{ festival: festivalId }}
-          className="inline-flex min-h-11 items-center self-start rounded-full border border-border px-5 text-sm font-semibold text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-        >
-          What you caught
-        </Link>
+        {!caughtStaysEmpty(data, archived) && (
+          <Link
+            to="/caught"
+            search={{ festival: festivalId }}
+            className="inline-flex min-h-11 items-center self-start rounded-full border border-border px-5 text-sm font-semibold text-text-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          >
+            What you caught
+          </Link>
+        )}
 
         {/* Full list */}
         {allSorted.length > 0 && (

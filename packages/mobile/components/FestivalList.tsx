@@ -343,6 +343,7 @@ function FestivalCard({ festival, onPress, isSelecting, isCurrent = false, showA
             size="sm"
             icon="share-outline"
             onPress={handleShare}
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
             accessibilityLabel={FESTIVAL_SHARE_COPY.a11y(festival.name)}
             testID={`festival-share-${festival.id}`}
           />

@@ -4,7 +4,7 @@
  */
 // @ts-expect-error -- @types/react-dom is not a mobile dependency; the calls below are typed by usage
 import { createRoot } from 'react-dom/client';
-import { act, type ReactElement, type ReactNode } from 'react';
+import { act, type ReactElement, type ReactNode, type Ref } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CaughtScreen from '../app/caught';
 
@@ -16,16 +16,26 @@ interface PartProps {
   accessibilityState?: { selected?: boolean };
   onPress?: () => void;
   onStartShouldSetResponderCapture?: () => boolean;
+  ref?: Ref<unknown>;
+  testID?: string;
 }
 interface Section {
+  title: string;
   data: unknown[];
+}
+interface ListProps {
+  sections: Section[];
+  renderItem: (row: { item: unknown; index: number }) => ReactNode;
+  renderSectionHeader: (of: { section: Section }) => ReactNode;
+  ListHeaderComponent: ReactNode;
 }
 
 const h = await vi.hoisted(async () => {
-  const { useLayoutEffect, useState } = await import('react');
+  const { useImperativeHandle, useLayoutEffect, useState } = await import('react');
   const parts = new Set<{ props: PartProps }>();
   const Part = (props: PartProps) => {
     const [self] = useState(() => ({ props }));
+    useImperativeHandle(props.ref, () => self);
     useLayoutEffect(() => {
       self.props = props;
       parts.add(self);
@@ -42,20 +52,25 @@ const h = await vi.hoisted(async () => {
       { ...row, setId: 'b', artist: 'Artist B', rating: 4, caught: true },
     ],
   };
-  return { parts, Part, store, list, Nothing: () => null, fetchWrap: vi.fn(), markCaught: vi.fn(), rateSet: vi.fn(), clearSetRating: vi.fn(), refocus: () => {} };
+  return { parts, Part, store, list, Nothing: () => null, fetchWrap: vi.fn(), markCaught: vi.fn(), rateSet: vi.fn(), clearSetRating: vi.fn(), setFocus: vi.fn(), refocus: () => {} };
 });
 
 vi.mock('react-native', () => ({
-  AccessibilityInfo: { announceForAccessibility: () => {}, setAccessibilityFocus: () => {}, isScreenReaderEnabled: () => Promise.resolve(false) },
+  AccessibilityInfo: { announceForAccessibility: () => {}, setAccessibilityFocus: h.setFocus, isScreenReaderEnabled: () => Promise.resolve(false) },
   BackHandler: {},
   Platform: { OS: 'ios' },
   Pressable: h.Part,
-  SectionList: ({ sections, renderItem }: { sections: Section[]; renderItem: (row: { item: unknown; index: number }) => ReactNode }) =>
-    sections.flatMap((s, i) => s.data.map((item, index) => <h.Part key={`${i}-${index}`}>{renderItem({ item, index })}</h.Part>)),
+  SectionList: ({ sections, renderItem, renderSectionHeader, ListHeaderComponent }: ListProps) => [
+    <h.Part key="top">{ListHeaderComponent}</h.Part>,
+    ...sections.flatMap((s) => [
+      <h.Part key={s.title}>{renderSectionHeader({ section: s })}</h.Part>,
+      ...s.data.map((item, index) => <h.Part key={`${s.title}-${index}`}>{renderItem({ item, index })}</h.Part>),
+    ]),
+  ],
   StyleSheet: { create: (styles: object) => styles },
   Text: h.Part,
   View: h.Part,
-  findNodeHandle: () => null,
+  findNodeHandle: (part: unknown) => part,
 }));
 vi.mock('react-native-reanimated', () => ({
   default: { View: h.Part, createAnimatedComponent: (part: unknown) => part },
@@ -110,7 +125,7 @@ vi.mock('../components/IconButton', () => ({ default: h.Nothing }));
 vi.mock('../components/LoadErrorState', () => ({ default: h.Nothing }));
 vi.mock('../components/Notice', () => ({ default: h.Nothing }));
 vi.mock('../components/PriorityIcon', () => ({ default: h.Nothing }));
-vi.mock('../components/Row', () => ({ default: h.Nothing }));
+vi.mock('../components/Row', () => ({ default: ({ ref }: { ref: Ref<unknown> }) => <h.Part ref={ref} testID="day" /> }));
 vi.mock('../components/SetRatingSummary', () => ({ default: h.Nothing }));
 vi.mock('../components/Sign', () => ({ default: h.Nothing }));
 vi.mock('../components/Skeleton', () => ({ Skeleton: h.Nothing }));
@@ -185,6 +200,29 @@ describe('a mark on What you caught', () => {
     vi.advanceTimersByTime(400);
     await press(/^Missed it, Artist A$/);
     expect(missedA()).toBe(false);
+  });
+});
+
+describe('the focus of a screen reader after Remove', () => {
+  // The parts still on the page a frame after the focus was asked for, as on the phone.
+  const focusedPart = () => {
+    const part = h.setFocus.mock.lastCall?.[0] as { props: PartProps } | undefined;
+    return part && h.parts.has(part) ? (part.props.testID ?? part.props.label) : undefined;
+  };
+  const added = (setId: string) => ({ ...h.list.planned[0]!, setId, artist: `Extra ${setId}`, dayIndex: 1, caught: true });
+
+  it('lands on the day while it has sets, and on the add button when the day went with its last set', async () => {
+    vi.stubGlobal('requestAnimationFrame', (frame: () => void) => {
+      frame();
+      return 0;
+    });
+    const days = [...h.list.festival.days, { date: '2020-04-25', label: 'Saturday' }];
+    h.fetchWrap.mockResolvedValue({ ...h.list, festival: { ...h.list.festival, days }, caughtExtra: [added('x'), added('y')] });
+    await act(async () => h.refocus());
+    await press(/^Remove Extra x$/);
+    expect(focusedPart()).toBe('day');
+    await press(/^Remove Extra y$/);
+    expect(focusedPart()).toBe('Add a set');
   });
 });
 

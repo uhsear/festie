@@ -52,6 +52,7 @@ import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import AppPressable from '../components/AppPressable';
 import Button from '../components/Button';
+import { FadeScrollRow } from '../components/EndFade';
 import SegmentedControl from '../components/SegmentedControl';
 import ScheduleImagePoster from '../components/ScheduleImagePoster';
 import LockscreenPoster from '../components/LockscreenPoster';
@@ -722,6 +723,8 @@ export default function PicksImageScreen() {
       variant="ghost"
       size="sm"
       style={styles.expand}
+      // No words, but the empty line would still grow and push the icon off the middle.
+      maxFontSizeMultiplier={1}
       onPress={() => setFullSize(true)}
       accessibilityLabel="See it full size"
     />
@@ -869,7 +872,7 @@ export default function PicksImageScreen() {
               </ScrollView>
             ) : null}
             {!needsPicks ? (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              <FadeScrollRow contentContainerStyle={styles.chipRow}>
                 {chip('all-stages', 'All stages', stageIds.length === 0, () => setStageIds([]), true, 'checkbox')}
                 {stages.map((st) =>
                   chip(st.id, st.name, stageIds.includes(st.id), () => {
@@ -877,7 +880,7 @@ export default function PicksImageScreen() {
                     if (lockMode === 'full') AccessibilityInfo.announceForAccessibility('Showing stages');
                   }, true, 'checkbox'),
                 )}
-              </ScrollView>
+              </FadeScrollRow>
             ) : null}
             {lockMode === 'crew' && crew.status === 'error' ? (
               <View style={styles.notice}>
