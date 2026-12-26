@@ -410,6 +410,9 @@ async function apiRequest<T>(path: string, options: ApiOptions = {}, _isRetry = 
     const response = await fetch(`${_apiBase}${path}`, {
       credentials: _authMode === 'cookie' ? 'same-origin' : 'omit',
       signal: controller.signal,
+      // With no network, Firefox answers from its HTTP cache with an old list. The stores would take that as fresh and
+      // drop the unsent rows, so let the request fail there as it does in the other browsers.
+      ...(typeof navigator !== 'undefined' && navigator.onLine === false ? { cache: 'no-store' as const } : {}),
       ...fetchOptions,
       method,
       headers,

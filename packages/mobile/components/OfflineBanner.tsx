@@ -9,6 +9,7 @@ import * as offlineQueue from '@festie/shared/services/offlineQueue';
 import { RETRY_ALL_LABEL, RETRY_LABEL } from '@festie/shared/constants/retryCopy';
 import { useSocketDownCue, SOCKET_DOWN_COPY } from '@festie/shared/hooks/useSocketDownCue';
 import { failedBarText, offlineBarText, timeAgo } from '@festie/shared/utils';
+import { OFFLINE_SPOKEN_COPY } from '@festie/shared/utils/writeOutcome';
 import { makeStyles, typeStyle, useTokens } from '../hooks/useTokens';
 import { useSyncingLong } from '../hooks/useSyncingLong';
 import AppPressable from './AppPressable';
@@ -210,7 +211,7 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
   const stateText = showFailed
     ? `${failedCount} change${failedCount === 1 ? '' : 's'} couldn't sync`
     : showOffline
-      ? "You're offline. Changes send when you reconnect."
+      ? OFFLINE_SPOKEN_COPY
       : showSyncing
         ? 'Syncing changes…'
         : SOCKET_DOWN_COPY;
@@ -228,14 +229,18 @@ export default function OfflineBanner({ onActiveChange, onFilledChange }: Offlin
 
   // Offline or syncing ended with nothing failed: the bar vanishes silently, so confirm it in words.
   const waiting = showOffline || showSyncing;
-  const wasWaiting = useRef(false);
+  // What the running wait holds, '' while none runs. An organizer's edit is never in the queue, so only a wait
+  // that ends by emptying the queue may say "All changes synced".
+  const lastWait = useRef<'' | 'queued' | 'empty'>('');
+  const queued = pendingSync > 0;
   useEffect(() => {
-    if (wasWaiting.current && !waiting && !showFailed) {
-      // The toast announces itself on iOS, so no explicit announcement here.
-      toast(offlineQueue.SYNC_RECOVERED_COPY, 'info');
+    const ended = lastWait.current;
+    lastWait.current = !waiting ? '' : queued ? 'queued' : 'empty';
+    // The toast announces itself on iOS, so no explicit announcement here.
+    if (ended && !waiting && !showFailed) {
+      toast(ended === 'queued' ? offlineQueue.SYNC_RECOVERED_COPY : offlineQueue.BACK_ONLINE_COPY, 'info');
     }
-    wasWaiting.current = waiting;
-  }, [waiting, showFailed]);
+  }, [waiting, showFailed, queued]);
 
   const renderBar = () => {
     if (showFailed) {
