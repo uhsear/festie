@@ -400,9 +400,6 @@
   --focus-ring-width: 2px;
   --focus-ring-color: var(--color-accent-aqua);
   --focus-ring-offset: 2px;
-
-  /* Backdrop blur of the chrome (header and bottom nav). */
-  --glass-blur-strong: 20px;
 }
 
 /* Values that cannot live in @theme: var() references, rgb channels,
