@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
@@ -68,6 +68,7 @@ export default function ScreenHeader({
   const styles = useStyles();
   const topInset = useHeaderTopInset();
   const wraps = titleLines > 1;
+  const [neededLines, setNeededLines] = useState(1);
   const titleStyle = largeTitle ? styles.largeTitle : styles.title;
   const titleText = (
     <Text
@@ -109,6 +110,22 @@ export default function ScreenHeader({
           >
             <View style={styles.titleRow}>
               <View style={styles.titleButtonText}>{titleText}</View>
+              {/* The "…" of a cut name takes the chevron inside the text away, so one stands beside it. */}
+              {wraps && neededLines > titleLines ? <TitleChevron /> : null}
+              {/* iOS reports only the lines that show, so count them on a hidden copy that is never cut. */}
+              {wraps ? (
+                <Text
+                  style={[titleStyle, styles.measure]}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  maxFontSizeMultiplier={MAX_FONT_SCALE}
+                  onTextLayout={(e) => setNeededLines(e.nativeEvent.lines.length)}
+                >
+                  <DisplayWords text={title} fontSize={titleStyle.fontSize} />
+                  {'\u00A0'}
+                  <TitleChevron />
+                </Text>
+              ) : null}
               {wraps ? null : <TitleChevron />}
             </View>
             {subtitleText}
@@ -181,6 +198,12 @@ const useStyles = makeStyles((t) => ({
     flexShrink: 1,
     // Two lines fill the 44pt row, so without this the subtitle's pull would reach the letters.
     paddingVertical: t.spacing[1],
+  },
+  measure: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    opacity: 0,
   },
   subtitle: {
     ...typeStyle('caption'),

@@ -13,8 +13,6 @@ interface DialogProps {
   onOpenChange: (open: boolean) => void;
   title: string;
   description?: string;
-  /** Id for the description, so a field inside the dialog can reference it with aria-describedby. */
-  descriptionId?: string;
   /** Keep the description for screen readers only. */
   hideDescription?: boolean;
   /** Icon shown before the title. */
@@ -46,7 +44,6 @@ export default function Dialog({
   onOpenChange,
   title,
   description,
-  descriptionId,
   hideDescription = false,
   icon,
   closeDisabled = false,
@@ -93,18 +90,14 @@ export default function Dialog({
             steps && surfaceSteps,
           )}
         >
-          {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones). */}
+          {/* Sticky so Close stays in view when the body scrolls (long lists, 200% zoom, landscape phones).
+              The description is not in it: at large text it would cover the whole card, whatever the scroll position. */}
           <div className={question ? undefined : 'sticky -top-5 z-10 -mx-5 -mt-5 flex items-start justify-between gap-2 bg-inherit pt-3 pr-2 pl-5'}>
             <div className={question ? undefined : 'min-w-0 py-2.5'}>
               <RadixDialog.Title className={cn(surfaceTitle, icon && 'flex items-center gap-2')}>
                 {icon}
                 {title}
               </RadixDialog.Title>
-              {description && (
-                <RadixDialog.Description id={descriptionId} className={hideDescription ? 'sr-only' : 'mt-1 break-words text-sm text-text-secondary'}>
-                  {description}
-                </RadixDialog.Description>
-              )}
             </div>
             {!question && (
               <RadixDialog.Close asChild>
@@ -112,6 +105,11 @@ export default function Dialog({
               </RadixDialog.Close>
             )}
           </div>
+          {description && (
+            <RadixDialog.Description className={hideDescription ? 'sr-only' : `${question ? '-mt-3' : '-mt-4'} break-words text-sm text-text-secondary`}>
+              {description}
+            </RadixDialog.Description>
+          )}
           {children}
           {/* On a phone held sideways the row scrolls: pinned, it would hide the card and stand under a toast. */}
           {footer && <div className="short:static sticky -bottom-5 z-10 -mx-5 mt-auto -mb-5 bg-inherit px-5 pt-3 pb-5">{footer}</div>}

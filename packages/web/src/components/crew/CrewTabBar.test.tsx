@@ -65,8 +65,10 @@ describe('CrewTabBar layout', () => {
 
   it('drops to two columns, and hides the icons, at breakpoints that follow the text size', () => {
     render(<CrewTabBar activeTab="find" onTabChange={() => {}} />);
-    expect(screen.getByRole('tablist')).toHaveClass('max-[17rem]:grid-cols-2');
-    for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')).toHaveClass('max-[22.4rem]:hidden');
+    // The steps read the width of the bar in rem of the page. The layout itself is measured in accessibility.spec.ts.
+    expect(screen.getByRole('tablist').parentElement).toHaveClass('@container');
+    expect(screen.getByRole('tablist')).toHaveClass('@max-[15.5rem]:grid-cols-2');
+    for (const tab of screen.getAllByRole('tab')) expect(tab.querySelector('svg')).toHaveClass('@max-[20.4rem]:hidden');
   });
 
   it('keeps every tab at the 44px touch height', () => {

@@ -29,6 +29,7 @@
 
 import { create, StateCreator } from 'zustand';
 import type { PeerLocation, SosEntry, SosViewer } from '../types';
+import type { LocationPeerStoppedReason } from '../types/socket-events';
 import { LIVE_LOCATION } from '../constants/config';
 import { api } from '../services/api';
 import { isApiClientError } from '../services/errors';
@@ -61,8 +62,8 @@ interface LiveLocationState {
   /** Peers currently sharing to this crew, keyed by userId. */
   peers: Record<string, PeerLocation>;
   /**
-   * When each swept peer last reached the server (ISO serverAt), keyed by userId,
-   * for "Lost contact 12 min ago". Only the time is kept, never the position.
+   * When each peer who was swept or lost the connection last reached the server (ISO serverAt),
+   * keyed by userId, for "Lost contact 12 min ago". Only the time is kept, never the position.
    * A new fix or a deliberate stop clears the entry.
    */
   lostContact: Record<string, string>;
@@ -105,9 +106,9 @@ interface LiveLocationActions {
   recordSent: (coord: { lat: number; lng: number }, at: number) => void;
   /** Apply a peer's position. Ignored if it targets a different crew than active. */
   applyPeerUpdate: (peer: PeerLocation) => void;
-  /** Remove a peer (stop / disconnect / expiry). */
-  removePeer: (userId: string) => void;
-  /** Drop peers whose serverAt is older than ttlMs (defense in depth vs server TTL). */
+  /** Remove a peer. `lost` keeps the time of their last position in `lostContact`; every other reason keeps nothing. */
+  removePeer: (userId: string, reason?: LocationPeerStoppedReason) => void;
+  /** Drop peers whose share is over, or whose serverAt is older than ttlMs (defense in depth vs server TTL). */
   sweepStale: (now: number, ttlMs?: number) => void;
   /** Apply an SOS (keyed by raiser userId). Ignored if it targets a different crew than active. */
   applySos: (entry: SosEntry) => void;
@@ -239,13 +240,15 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
     });
   },
 
-  removePeer: (userId) => {
+  removePeer: (userId, reason) => {
     set((state) => {
+      const peer = state.peers[userId];
+      if (reason === 'lost' && !peer) return state;
       if (!(userId in state.peers) && !(userId in state.lostContact)) return state;
       const next = { ...state.peers };
       delete next[userId];
       const { [userId]: _stopped, ...lostContact } = state.lostContact;
-      return { peers: next, lostContact };
+      return { peers: next, lostContact: reason === 'lost' && peer ? { ...lostContact, [userId]: peer.serverAt } : lostContact };
     });
   },
 
@@ -255,6 +258,10 @@ const liveLocationStore: StateCreator<LiveLocationStore> = (set, get) => ({
       const next: Record<string, PeerLocation> = {};
       const lostContact = { ...state.lostContact };
       for (const [userId, peer] of Object.entries(state.peers)) {
+        if (peer.expiresAt && Date.parse(peer.expiresAt) <= now) {
+          changed = true;
+          continue;
+        }
         const serverMs = new Date(peer.serverAt).getTime();
         if (Number.isFinite(serverMs) && now - serverMs > ttlMs) {
           changed = true;

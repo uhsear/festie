@@ -14,7 +14,8 @@
  *      unless it is older than STALE_MS,
  *   4. relays `expiresAt` on every emit and starts nothing once it has passed. The
  *      caller (useLiveShareSession) owns the end timer and turns `enabled` off,
- *   5. emits `location:stop` + stops the watcher on disable / unmount / teardown.
+ *   5. emits `location:stop` + stops the watcher on disable / unmount / teardown. Without a line
+ *      the stop is kept, and useCrewRealtime sends it on the next connect.
  *
  * The actual GPS source is injected so this stays free of platform deps. All
  * coordinate state flows through the non-persisted liveLocationStore — nothing
@@ -24,8 +25,12 @@
 import { useEffect } from 'react';
 import type { Socket } from '../services/socket';
 import { LIVE_LOCATION } from '../constants/config';
+import { noteUnsentStop } from '../services/liveStop';
 import { useLiveLocationStore } from '../stores/liveLocationStore';
 import { isPeerStale, shouldPublishLocation } from '../utils/liveShare';
+
+/** The longest a dead line looks connected: the server's ping interval and timeout (25 s + 60 s), and a little more. */
+const DEAD_LINE_MS = 90_000;
 
 /** A single GPS fix as the injected watcher reports it. */
 export interface GeoFix {
@@ -214,8 +219,18 @@ export function useLiveLocationPublisher({
       if (stopped) return;
       // 5. Tell the server + peers we stopped, then run the same local
       // teardown a rejected share uses.
-      if (socket && socket.connected) socket.emit('location:stop', { _v: 1, crewId: crewId as string });
+      const id = crewId as string;
+      const connected = socket!.connected;
+      if (connected) socket!.emit('location:stop', { _v: 1, crewId: id });
       teardownLocal();
+      if (!connected) return noteUnsentStop(id);
+      // A dead line says connected until its ping runs out, and it loses what was sent. So a drop soon after the stop counts as not sent.
+      const sentAt = Date.now();
+      const onDrop = () => {
+        socket!.off('disconnect', onDrop);
+        if (Date.now() - sentAt < DEAD_LINE_MS) noteUnsentStop(id);
+      };
+      socket!.on('disconnect', onDrop);
     }
 
     return stop;

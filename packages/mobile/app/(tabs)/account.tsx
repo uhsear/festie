@@ -1,9 +1,10 @@
 import { useCallback, useRef, useState } from 'react';
-import { View, Text, ScrollView, ActivityIndicator, Alert, RefreshControl, Platform, KeyboardAvoidingView, type ScrollViewInstance } from 'react-native';
+import { View, Text, ScrollView, ActivityIndicator, RefreshControl, Platform, KeyboardAvoidingView, type ScrollViewInstance } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useLocalSearchParams, useRouter, useScrollToTop } from 'expo-router';
 import { unregisterPushOnSignOut } from '../../hooks/useMobilePush';
+import { askSignOut } from '../../lib/askSignOut';
 import { endShareBeforeSignOut } from '../../lib/backgroundShare';
 import { ACCOUNT_COPY, ACCOUNT_SECTIONS, COPY } from '@festie/shared/constants';
 import type { AccountSectionId } from '@festie/shared/constants';
@@ -55,6 +56,7 @@ function AccountScreen() {
   const offlineMode = useUIStore((s) => s.offlineMode);
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const { identities, identitiesStatus, refreshIdentities } = useIdentities();
 
@@ -90,15 +92,7 @@ function AccountScreen() {
 
   const confirmLogout = () => {
     haptics.warning();
-    const { pendingSync, failedSync } = useUIStore.getState();
-    Alert.alert(COPY.auth.signOut, COPY.auth.signOutConfirm(pendingSync + failedSync.length), [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: COPY.auth.signOut,
-        style: 'destructive',
-        onPress: () => void handleLogout(),
-      },
-    ], { cancelable: true });
+    void askSignOut(() => void handleLogout(), setAsking);
   };
 
   const handleLogout = async () => {
@@ -186,12 +180,12 @@ function AccountScreen() {
             <AppPressable
               style={styles.row}
               onPress={confirmLogout}
-              disabled={loggingOut}
+              disabled={loggingOut || asking}
               activeOpacity={0.7}
               accessibilityRole="button"
               accessibilityLabel={COPY.auth.signOut}
               accessibilityHint={ACCOUNT_COPY.signOutAccountHint}
-              accessibilityState={{ disabled: loggingOut, busy: loggingOut }}
+              accessibilityState={{ disabled: loggingOut || asking, busy: loggingOut || asking }}
             >
               <View style={styles.rowIcon} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
                 <Ionicons name="log-out-outline" size={t.iconSize.md} color={t.colors.text.danger} />
@@ -199,8 +193,8 @@ function AccountScreen() {
               <View style={styles.rowBody}>
                 <Text style={styles.signOutText}>{COPY.auth.signOut}</Text>
               </View>
-              {loggingOut ? (
-                <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel={ACCOUNT_COPY.signingOut} />
+              {loggingOut || asking ? (
+                <ActivityIndicator size="small" color={t.colors.text.danger} accessibilityRole="progressbar" accessibilityLabel={loggingOut ? ACCOUNT_COPY.signingOut : undefined} />
               ) : null}
             </AppPressable>
           </AccountDangerSection>

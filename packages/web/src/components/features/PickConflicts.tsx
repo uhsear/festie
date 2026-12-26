@@ -110,7 +110,7 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
         return (
           <article
             key={`${group.recommendedKeepId}-${gi}`}
-            className="rounded-lg border border-border bg-bg-card p-3"
+            className="@container rounded-lg border border-border bg-bg-card p-3"
           >
             <div className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
               <ClashMark />
@@ -124,7 +124,7 @@ export default function PickConflicts({ groups, nowMs }: { groups: ConflictGroup
                 </span>
               )}
               {meta && (
-                <span className="whitespace-nowrap max-[18rem]:whitespace-normal text-xs font-semibold text-text-muted tabular-nums">{meta}</span>
+                <span className="whitespace-nowrap @max-[14rem]:whitespace-normal text-xs font-semibold text-text-muted tabular-nums">{meta}</span>
               )}
             </div>
 
