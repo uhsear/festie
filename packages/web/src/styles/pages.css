@@ -45,15 +45,13 @@
 
 /* ── Horizontal pill rows: snap + inertia ────────────────────────────── */
 .day-tabs,
-[role='tablist'][aria-label='Crew tabs'],
-[role='tablist'][aria-label='Schedule tabs'] {
+[role='tablist'][aria-label='Crew tabs'] {
   scroll-snap-type: x proximity;
   scroll-padding-inline-start: 8px;
   overscroll-behavior-inline: contain;
 }
 .day-tabs > *,
-[role='tablist'][aria-label='Crew tabs'] > *,
-[role='tablist'][aria-label='Schedule tabs'] > * {
+[role='tablist'][aria-label='Crew tabs'] > * {
   scroll-snap-align: start;
 }
 
@@ -345,14 +343,6 @@
   color: var(--color-text-secondary) !important;
 }
 
-/* ── Accessibility media queries ─────────────────────────────────────── */
-@media (prefers-reduced-motion: reduce) {
-  .set-card,
-  .set-card:hover {
-    transform: none !important;
-    transition: none !important;
-  }
-}
 /* Panes beside each other where they fit; one column below 64rem. */
 .page-panes > * {
   min-width: 0;

@@ -46,8 +46,8 @@ const draw = (card: WrapCard, festivalName = 'Moonlit Orchard Fest 2027', handle
 const textsOf = (m: PosterModel) => m.texts.map((t) => t.t);
 
 describe('share pictures with long names', () => {
-  it('keeps every text on the card, readable and apart, for 200 long names on every card', () => {
-    for (let i = 0; i < 200; i++) {
+  it.each([0, 50, 100, 150])('keeps every text on the card, readable and apart, for 50 long names from number %i on every card', (start) => {
+    for (let i = start; i < start + 50; i++) {
       const long = (k: number) => name(i * 10 + k, 1 + ((i + k) % 9));
       const days = Array.from({ length: 1 + (i % 6) }, (_, d) => ({ date: `2027-01-0${d + 1}`, label: d === 0 ? long(9) : null }));
       const planned = Array.from({ length: 9 }, (_, k) =>
