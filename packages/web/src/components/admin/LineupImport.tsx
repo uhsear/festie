@@ -649,7 +649,8 @@ export default function LineupImport({ festivalId, festivalName, onSaved, onDone
           setFileProblem(`The file was not added. ${SAVE_AS_CSV}`);
         }}
         title="Are these names right?"
-        description={`This file does not say how it stores letters like ö. Festie reads: ${unsure.names}.`}
+        // The names come first: with large text on a small phone only the first lines show above the buttons.
+        description={`Festie reads: ${unsure.names}. This file does not say how it stores letters like ö.`}
         confirmLabel="Yes, use them"
         cancelLabel="No"
         onConfirm={() => {

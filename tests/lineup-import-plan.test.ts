@@ -240,6 +240,9 @@ describe('planLineupImport: spreadsheet dates', () => {
     assert.equal(p.counts.error, 0);
     assert.deepEqual(p.newDays.map((d) => d.date), ['2027-06-25']);
     assert.ok(!p.newDays[0]!.label.includes('/'));
+    // With the Day column alone, the typed text must not become the public name of the day.
+    const dayOnly = plan([act(2, { day: '6/25/2027' })], {}, june()).plan;
+    assert.deepEqual(dayOnly.newDays, [{ label: '2027-06-25', date: '2027-06-25' }]);
     for (const date of ['13/13/2027', '7/4', '2/30/2027']) {
       assert.equal(rowsOf([act(2, { date })])[0]!.errors[0]!.message, `Date "${date}" is not a date. Use YYYY-MM-DD.`);
     }

@@ -413,9 +413,12 @@ describe('LineupImport files', () => {
     await choose(windows1252(csv));
     const dialog = await screen.findByRole('dialog', { name: 'Are these names right?' });
     expect(dialog).toHaveTextContent('Festie reads: Björk, José Björn, Carl’s Act.');
+    // The names come before any other text, so they show first with large text on a small phone.
+    expect(dialog).toHaveTextContent(/^Are these names right\?Festie reads: Björk/);
     expect(box()).toHaveValue('');
     await userEvent.click(screen.getByRole('button', { name: 'Yes, use them' }));
     expect(box()).toHaveValue(csv);
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(useToast().toast).not.toHaveBeenCalled();
   });
 
@@ -457,6 +460,13 @@ describe('LineupImport files', () => {
     expect(scroll.mock.contexts).toEqual([message]);
     expect(screen.getByRole('button', { name: 'Choose file' })).toHaveAccessibleDescription(problem);
     expect(useToast().toast).not.toHaveBeenCalled();
+    expect(box()).toHaveValue('');
+  });
+
+  it('says that it cannot read the letters of an MS-DOS CSV, and leaves the text alone', async () => {
+    await choose(Uint8Array.of(0x41, 0x0a, 0x4d, 0x81, 0x6c));
+    expect(await screen.findByRole('alert')).toHaveTextContent(`Couldn't read the letters in this file. ${steps}`);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(box()).toHaveValue('');
   });
 
