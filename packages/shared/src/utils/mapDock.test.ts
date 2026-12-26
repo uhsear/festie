@@ -456,10 +456,28 @@ describe('the card of a friend', () => {
 
   it('stopped while the card is open: the card says so and holds no place', () => {
     const c = card(maya, { members: [{ userId: 'u1', name: 'Maya Cruz' }] });
-    expect(c.title).toBe("Maya Cruz isn't sharing their location now");
+    expect(c.title).toBe('Maya Cruz stopped sharing');
     expect(c).toMatchObject({ main: null, side: null });
     expect(c.sub ?? c.walk ?? c.share).toBeUndefined();
     expect(dock({ view: maya, members: [{ userId: 'u1', name: 'Maya' }] }).frame).toBeNull();
+  });
+
+  it('only out of signal: the card says "Lost contact", not that they stopped', () => {
+    const members = [{ userId: 'u1', name: 'Maya' }] as MapDockInput['members'];
+    expect(card(maya, { members, lostContact: { u1: iso(NOW - 3 * MIN) } }).title).toBe('Lost contact with Maya');
+    // Their share still runs, but this position is broken.
+    expect(card(maya, { members, peers: [{ ...peer('u1', 'Maya', 0), lat: NaN }] }).title).toBe('Lost contact with Maya');
+  });
+
+  it('blocked: neutral words, no push and no way, but their SOS keeps its way', () => {
+    const more = { members: [{ userId: 'u1', name: 'Maya' }] as MapDockInput['members'], blockedUserIds: ['u1'], lostContact: { u1: iso(NOW) } };
+    expect(card(maya, more)).toMatchObject({ title: 'Maya is gone from the map', rows: [], main: null });
+    const live = card(maya, { ...more, peers: [peer('u1', 'Maya', 400)] });
+    expect(live.main).toBeNull();
+    expect(live.rows.some((r) => r.act?.do === 'nudge')).toBe(false);
+    const called = { ...more, peers: [peer('u1', 'Maya', 20)], sos: [call('u1', 'Maya', [400, 0], 2 * MIN)] };
+    expect(card(maya, called).main!.act).toMatchObject({ do: 'guide', target: { coord: spot(400) } });
+    expect(card(maya, called).rows.some((r) => r.act?.do === 'nudge')).toBe(false);
   });
 
   it('"Meet here" offers the stage beside the friend, never the point where they stand', () => {
@@ -490,6 +508,26 @@ describe('the card of a friend', () => {
     expect(near({ sos: [call('u1', 'Maya', null, 2 * MIN)], peers: [live] })).toBe('Seen 5 min ago, by Kinetic Field');
     // A few seconds are how long a phone takes to send.
     expect(near({ sos: [call('u1', 'Maya', [400, 0], 2 * MIN, from(2 * MIN + 20_000))] })).toBe('by Forest Stage');
+  });
+
+  it('SOS: an old or rough position has "About" and no walk time, on the card, in the list and in the line', () => {
+    const from = (accuracy: number | null, ago: number) =>
+      ({ sos: [call('u1', 'Maya', null, 2 * MIN, { position: { lat: spot(400).latitude, lng: spot(400).longitude, accuracy, capturedAt: iso(NOW - ago) } } as never)] });
+    const firm = from(10, 2 * MIN);
+    expect(card(maya, firm)).toMatchObject({ walk: '8 min walk', sub: expect.stringMatching(/^\d.* N$/) });
+    for (const more of [from(3000, 2 * MIN), from(null, 2 * MIN), from(10, 120 * MIN)]) {
+      const c = card(maya, more);
+      expect(c.walk).toBeUndefined();
+      expect(c.sub).toMatch(/^About \d.* N$/);
+      expect(card({ kind: 'crew' }, more).rows[0]!.value).toBeUndefined();
+      expect(JSON.stringify(dock(more).line)).not.toMatch(/\d min/);
+    }
+    expect(card({ kind: 'crew' }, firm).rows[0]!.value).toBe('8 min');
+  });
+
+  it('SOS of your own that ended: the card closes, and nobody is told to look for you', () => {
+    const model = dock({ view: { kind: 'friend', id: 'me' }, members: [{ userId: 'me', name: 'Me' }] as MapDockInput['members'] });
+    expect(model).toMatchObject({ view: { kind: 'rest' }, card: null });
   });
 
   it('SOS of your own: a mark and a card, no way to it, and not in what the crew sent', () => {

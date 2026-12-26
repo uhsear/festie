@@ -111,6 +111,7 @@ export const LINE_COPY = {
 export const CARD_COPY = {
   walk: (minutes: string) => `${minutes} walk`,
   away: (distance: string) => `${distance} away`,
+  about: (distance: string) => `About ${distance}`,
   howFar: 'Turn on location to see how far',
   finding: 'Finding you…',
   by: (stage: string) => `by ${stage}`,

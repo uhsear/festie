@@ -17,13 +17,14 @@ import {
 import { isMoving, type GuidePlace } from '@festie/shared/utils/guideTargets';
 import {
   cardinalFor, distanceSpoken, guideWords, hereWords, holdDistance, isPerson, nearWords, nextLine, NO_GO_LINE, setLine, setTiming, spokenLine,
-  START_VOICE, timingLine, troubleFor, troubleLine, unitsForRegion, type GuideFacts, type GuideWords, type Units, type VoiceState,
+  START_VOICE, timingLine, troubleFor, troubleLine, type GuideFacts, type GuideWords, type Units, type VoiceState,
 } from '@festie/shared/utils/guideWords';
 import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
 import { installPlatform } from '../../../lib/installAnalytics';
 import BrandMark from '../../brand/BrandMark';
 import Button, { buttonClasses } from '../../ui/Button';
 import { cameraDuration } from './mapMotion';
+import { deviceUnits } from './useMapGuide';
 
 /** What only the website says: it draws a line where the phone app shows an arrow. The rest comes from the shared copy. */
 const WEB_COPY = {
@@ -129,9 +130,6 @@ interface Walk {
 }
 
 type Facts = Pick<GuideLineProps, 'place' | 'atMs' | 'lost' | 'fix' | 'geoState' | 'dayEndMs' | 'timeZone'> & { units: Units };
-
-/** The region of the same locale that formatDistance() reads, so the card and the guide use one unit. */
-const deviceUnits = (): Units => unitsForRegion(new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).region);
 
 const isComputer = (): boolean => installPlatform(navigator.userAgent) === 'desktop';
 

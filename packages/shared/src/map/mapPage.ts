@@ -464,13 +464,15 @@ export class FestivalMapPage {
   private run(quiet = !this.gesture, onlyPeople = false): void {
     if (!this.started || this.dead) return;
     const { map, root } = this;
+    // Once, before the marks are written: a read after that makes the browser lay the page out in the middle of a pan.
+    const size = this.size();
     root.classList.toggle('fm-plan', !!this.marks.plan);
     const { draws, groups } = collectMarks({
       marks: this.marks,
       ...this.look,
       exact: !!this.o.exact,
       quiet,
-      size: this.size(),
+      size,
       metersPerPx: metersPerPx(map),
       project: (at) => map.project(at),
       groups: this.groups,
@@ -480,7 +482,7 @@ export class FestivalMapPage {
     this.measure(draws);
     const items = draws.map((d) => d.item);
     const you = this.selfItem();
-    const view = { ...this.size(), covers: this.boxes, metersPerPx: metersPerPx(map) };
+    const view = { ...size, covers: this.boxes, metersPerPx: metersPerPx(map) };
     this.last = layout(you ? [...items, you] : items, view, this.last, onlyPeople);
     this.kinds = new Map(items.map((i) => [i.id, i.kind]));
     for (const d of draws) this.place(this.nodes.get(d.item.id)!, this.last.get(d.item.id)!);

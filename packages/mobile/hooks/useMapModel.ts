@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useWindowDimensions } from 'react-native';
 import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useAuthStore, useCrewStore, useFestivalDataStore, useLiveLocationStore, useUIStore } from '@festie/shared/stores';
+import { useModerationStore } from '@festie/shared/stores/moderationStore';
 import type { CrewMeetingPoint, Festival, PeerLocation, Priority, SosEntry, Stage } from '@festie/shared/types';
 import { buildMapDock, type MapDockInput, type MapView } from '@festie/shared/utils/mapDock';
 import type { MapLocation } from './useMapLocation';
@@ -33,6 +34,8 @@ export function useMapModel({ festival, crewId, readOnly, meetingPoints, peers, 
   const crew = useCrewStore((s) => (crewId && s.activeCrew?.id === crewId ? s.activeCrew : null));
   const crewMembers = useCrewStore((s) => s.crewMembers);
   const intent = useLiveLocationStore((s) => s.shareIntent);
+  const lostContact = useLiveLocationStore((s) => s.lostContact);
+  const blockedUserIds = useModerationStore((s) => s.blockedUserIds);
   const days = useFestivalDataStore((s) => s.days);
   const sets = useFestivalDataStore((s) => s.sets);
   const picks = useFestivalDataStore((s) => s.currentProfile?.picks) as Record<string, Priority> | undefined;
@@ -58,6 +61,8 @@ export function useMapModel({ festival, crewId, readOnly, meetingPoints, peers, 
       members: crew ? crewMembers : undefined,
       peers,
       sos: sosList,
+      lostContact,
+      blockedUserIds,
       meetingPoints,
       share: intent && intent.crewId === crewId ? intent : null,
       fix,
@@ -71,7 +76,7 @@ export function useMapModel({ festival, crewId, readOnly, meetingPoints, peers, 
     }),
     [
       nowMs, festival, days, sets, picks, userId, crewId, crew, crewMembers, peers, sosList, meetingPoints, intent, fix, geoState,
-      asked, offline, map.saved, map.canSave, map.bytes, view, width, height, textScale, sosInDock,
+      asked, offline, map.saved, map.canSave, map.bytes, view, width, height, textScale, sosInDock, lostContact, blockedUserIds,
     ],
   );
   const model = useMemo(() => buildMapDock(input), [input]);

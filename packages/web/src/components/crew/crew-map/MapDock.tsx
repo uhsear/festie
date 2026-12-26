@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Asir Khan. All rights reserved.
 // All Rights Reserved. See the LICENSE file.
 
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { ChevronRight, Download, List } from 'lucide-react';
 import { MAP_NOTE, TILE_VALUE } from '@festie/shared/constants/mapCopy';
 import { useUIStore } from '@festie/shared/stores/uiStore';

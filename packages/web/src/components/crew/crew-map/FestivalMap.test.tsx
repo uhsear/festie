@@ -127,7 +127,8 @@ beforeEach(() => {
   allow('prompt');
   useAuthStore.setState({ user: { id: 'me' } as never });
   useFestivalStore.setState({ currentFestival: FESTIVAL, days: [], sets: [], currentProfile: null } as never);
-  useLiveLocationStore.setState({ shareIntent: null });
+  useLiveLocationStore.setState({ shareIntent: null, lostContact: {} });
+  useModerationStore.setState({ blockedUserIds: [] });
   useUIStore.setState({ offlineMode: false, theme: 'stage' });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -391,7 +392,10 @@ describe('the map page', () => {
     await show(docked());
     act(() => slot.onAct({ do: 'guide', target: { id: 'peer:gone', label: 'Zoe', coord: at(0, 0) } }));
     expect(guide).toBeNull();
-    expect(toast).toHaveBeenCalledWith('Lost contact with Zoe', 'info', 5000);
+    expect(toast).toHaveBeenLastCalledWith('Zoe stopped sharing', 'info', 5000);
+    act(() => useLiveLocationStore.setState({ lostContact: { gone: new Date().toISOString() } }));
+    act(() => slot.onAct({ do: 'guide', target: { id: 'peer:gone', label: 'Zoe', coord: at(0, 0) } }));
+    expect(toast).toHaveBeenLastCalledWith('Lost contact with Zoe', 'info', 5000);
     expect(screen.getByRole('button', { name: 'Where am I?' })).toBeInTheDocument();
     fireEvent.click(mark(/^Main Stage/));
     expect(slot.model.card?.title).toBe('Main Stage');
@@ -694,13 +698,79 @@ describe('a new SOS on the map page', () => {
   });
 
   it('never takes the live position of a blocked person for the guide', async () => {
-    onTestFinished(() => useModerationStore.setState({ blockedUserIds: [] }));
     const from = { lat: LAT - 0.004, lng: LNG + 0.004, capturedAt: new Date(Date.now() - 600_000).toISOString() };
     await show(docked({ activeSosList: [{ ...maya, position: from }] }));
     act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(-4, 4) } }));
     expect(guide?.place.coord).toEqual(at(1.5, -2.5));
     act(() => useModerationStore.setState({ blockedUserIds: ['u1'] }));
     expect(guide?.place.coord).toEqual(at(-4, 4));
+  });
+});
+
+/** Main Stage at another spot, or not on the map. */
+const withMain = (spot: ReturnType<typeof at> | null) =>
+  ({ ...FESTIVAL, stages: [...(spot ? [{ ...FESTIVAL.stages![0]!, ...spot }] : []), FESTIVAL.stages![1]!] }) as MapFestivalWithStages;
+const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString();
+
+describe('what is open on the map page moves or goes away', () => {
+  it.each([
+    ['a meeting point', /Totem/, 'mp:m1', { meetingPoints: [{ ...TOTEM, ...at(2, 2) }] }, { meetingPoints: [] }, 'Totem'],
+    ['a stage', /^Main Stage/, 'stage:main', { festival: withMain(at(2, 2)) }, { festival: withMain(null) }, 'Main Stage'],
+  ])('%s: the way leads to the new spot, and the card or the guide says that it is gone', async (_, name, key, moved, gone, title) => {
+    const { rerender } = await show(docked());
+    fireEvent.click(mark(name));
+    const guideThere = () => act(() => slot.onAct({ do: 'guide', target: { id: key, label: title, coord: at(0, 0) } }));
+    guideThere();
+    rerender(docked(moved));
+    expect(guide).toMatchObject({ place: { coord: at(2, 2) }, lost: null });
+    rerender(docked(gone));
+    expect(guide).toMatchObject({ lost: 'ended' });
+    act(() => guide!.onEnd());
+    // The guide has said it.
+    expect(toast).not.toHaveBeenCalled();
+    rerender(docked());
+    fireEvent.click(mark(name));
+    rerender(docked(gone));
+    expect(toast).toHaveBeenCalledExactlyOnceWith(`${title} is gone from the map`, 'info', 5000);
+    expect(slot.model.view.kind).toBe('rest');
+  });
+
+  it('says "SOS ended" when a call with its card open is cleared, and closes the card of who does not share', async () => {
+    const { rerender } = await show(docked({ peers: [FINN], activeSosList: [sosOf(MAYA), sosOf(FINN)] }));
+    fireEvent.click(mark(/^SOS from Maya/));
+    rerender(docked({ peers: [FINN], activeSosList: [sosOf(FINN)] }));
+    expect(toast).toHaveBeenCalledExactlyOnceWith('SOS ended', 'info', 5000);
+    expect(slot.model.view.kind).toBe('rest');
+    fireEvent.click(mark(/^SOS from Finn/));
+    rerender(docked({ peers: [FINN] }));
+    expect(toast).toHaveBeenCalledTimes(2);
+    expect(slot.model.card?.title).toBe('Finn');
+  });
+
+  it('never says that an SOS of another crew ended', async () => {
+    const { rerender } = await show(docked({ peers: [], activeSosList: [sosOf(MAYA)] }));
+    fireEvent.click(mark(/^SOS from Maya/));
+    act(() => slot.onAct({ do: 'guide', target: { id: 'sos:u1', label: 'Maya', coord: at(1.5, -2.5) } }));
+    rerender(docked({ crewId: 'c2', peers: [], activeSosList: [] }));
+    expect(guide).toBeNull();
+    expect(slot.model.view.kind).toBe('rest');
+    expect(toast).not.toHaveBeenCalled();
+  });
+
+  it('keeps apart a friend without signal, one who stopped and one whom you blocked', async () => {
+    const { rerender } = await show(docked());
+    const guideToMaya = () => act(() => slot.onAct({ do: 'guide', target: { id: 'peer:u1', label: 'Maya', coord: at(1.5, -2.5) } }));
+    guideToMaya();
+    act(() => useLiveLocationStore.setState({ lostContact: { u1: minutesAgo(3) } }));
+    rerender(docked({ peers: [FINN] }));
+    expect(guide?.lost).toBe('no-position');
+    act(() => useLiveLocationStore.setState({ lostContact: {} }));
+    expect(guide?.lost).toBe('ended');
+    rerender(docked());
+    expect(guide?.lost).toBeNull();
+    act(() => useModerationStore.setState({ blockedUserIds: ['u1'] }));
+    expect(guide).toBeNull();
+    expect(toast).toHaveBeenCalledExactlyOnceWith('Maya is gone from the map', 'info', 5000);
   });
 });
 
@@ -858,6 +928,138 @@ describe('the map without a dock', () => {
     rerender(small({ peers: [] }));
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('Maya'), 'info', 5000);
     expect(screen.queryByRole('button', { name: 'Stop showing the way' })).toBeNull();
+  });
+
+  describe('the way bar', () => {
+    const stop = () => screen.queryByRole('button', { name: 'Stop showing the way' });
+    const bar = () => (stop()?.parentElement?.textContent ?? '').replace(/\s+/g, ' ');
+    const arrow = () => stop()!.parentElement!.querySelector('svg')!;
+    const firmArrow = () => !arrow().classList.contains('opacity-50');
+    /** One position of your own, in the middle of the festival. */
+    const here = (accuracy = 8, timestamp = Date.now()) =>
+      act(() => watchPosition.mock.lastCall![0]({ coords: { ...at(0, 0), accuracy }, timestamp }));
+    const turnOn = () => fireEvent.click(screen.getByRole('button', { name: /^Turn on location to/ }));
+    const wayTo = (name: RegExp) => {
+      fireEvent.click(mark(name));
+      fireEvent.click(screen.getByRole('button', { name: 'Show the way' }));
+    };
+
+    it.each([
+      ['a meeting point', /Totem/, { meetingPoints: [{ ...TOTEM, ...at(-2, 0) }] }, { meetingPoints: [] }, 'Totem'],
+      ['a stage', /^Main Stage/, { festival: withMain(at(2, 2)) }, { festival: withMain(null) }, 'Main Stage'],
+    ])('leads to the new spot of %s, and says when it is gone', async (_, name, moved, gone, title) => {
+      const { rerender } = await show(small());
+      wayTo(name);
+      turnOn();
+      here();
+      const before = bar();
+      expect(before).toContain(title);
+      expect(firmArrow()).toBe(true);
+      rerender(small(moved));
+      expect(bar()).toContain(title);
+      expect(bar()).not.toBe(before);
+      rerender(small(gone));
+      expect(stop()).toBeNull();
+      expect(toast).toHaveBeenLastCalledWith(`${title} is gone from the map`, 'info', 5000);
+      // The card alone says it too.
+      rerender(small());
+      fireEvent.click(mark(name));
+      rerender(small(gone));
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(toast).toHaveBeenCalledTimes(2);
+    });
+
+    it('says how old and how wide the position of an SOS is, with "about", a grey arrow and no minutes', async () => {
+      const call = (accuracy: number, minutes: number): SosEntry =>
+        ({ ...sosOf(MAYA), position: { lat: MAYA.lat, lng: MAYA.lng, accuracy, capturedAt: minutesAgo(minutes) } });
+      const { rerender } = await show(small({ peers: [], activeSosList: [call(8, 0)] }));
+      turnOn();
+      here();
+      expect(bar()).toMatch(/^SOS ?Maya· \d.* NW · ~\d+ min/);
+      expect(bar()).toContain('Sent the SOS from here');
+      expect(firmArrow()).toBe(true);
+      rerender(small({ peers: [], activeSosList: [call(8, 120)] }));
+      expect(bar()).toMatch(/· about \d/);
+      expect(bar()).toContain('Last known spot, 2 h old');
+      expect(bar()).not.toMatch(/~\d+ min/);
+      expect(firmArrow()).toBe(false);
+      rerender(small({ peers: [], activeSosList: [call(3000, 0)] }));
+      expect(bar()).toMatch(/· about \d/);
+      expect(bar()).toMatch(/Maya’s position is rough, off by about \d/);
+      expect(bar()).not.toMatch(/~\d+ min/);
+      expect(firmArrow()).toBe(false);
+    });
+
+    it('is not firm while your own position is rough or silent', async () => {
+      await show(small());
+      wayTo(/^Main Stage/);
+      turnOn();
+      here(3000);
+      expect(bar()).toMatch(/· about \d/);
+      expect(bar()).toMatch(/GPS is off by about \d/);
+      expect(bar()).not.toMatch(/~\d+ min/);
+      expect(firmArrow()).toBe(false);
+      here();
+      expect(bar()).toMatch(/· \d.* · ~\d+ min/);
+      expect(firmArrow()).toBe(true);
+      here(8, Date.now() - 30_000);
+      expect(bar()).toMatch(/· about \d.*No GPS for 30 s\. This is from your last spot/);
+      expect(firmArrow()).toBe(false);
+    });
+
+    it('asks the browser again when it stays silent on the way', async () => {
+      await show(small());
+      wayTo(/^Main Stage/);
+      turnOn();
+      vi.useFakeTimers({ now: Date.now() });
+      onTestFinished(() => void vi.useRealTimers());
+      here();
+      const before = watchPosition.mock.calls.length;
+      act(() => void vi.advanceTimersByTime(11_000));
+      expect(watchPosition.mock.calls.length).toBeGreaterThan(before);
+    });
+
+    it('says "SOS ended" when the call is cleared, and nothing when the crew changed', async () => {
+      const { rerender } = await show(small({ peers: [], activeSosList: [sosOf(MAYA)] }));
+      rerender(small({ peers: [] }));
+      expect(stop()).toBeNull();
+      expect(toast).toHaveBeenCalledExactlyOnceWith('SOS ended', 'info', 5000);
+      rerender(small({ peers: [], activeSosList: [sosOf(MAYA)] }));
+      expect(stop()).toBeInTheDocument();
+      rerender(small({ peers: [], festival: { ...FESTIVAL, id: 'f2' } }));
+      expect(stop()).toBeNull();
+      expect(toast).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ['only out of signal', () => useLiveLocationStore.setState({ lostContact: { u1: minutesAgo(3) } }), [], 'Lost contact with Maya'],
+      ['who stopped', () => {}, [], 'Maya stopped sharing'],
+      ['whom you blocked', () => useModerationStore.setState({ blockedUserIds: ['u1'] }), [MAYA], 'Maya is gone from the map'],
+    ])('names the right cause for a friend %s, and offers no push', async (_, happens, peers, title) => {
+      const { rerender } = await show(small());
+      fireEvent.click(mark(/^Maya, /));
+      expect(stop()).toBeInTheDocument();
+      act(happens);
+      rerender(small({ peers }));
+      expect(stop()).toBeNull();
+      expect(screen.queryByRole('button', { name: /looking for them/ })).toBeNull();
+      expect(toast).toHaveBeenCalledExactlyOnceWith(title, 'info', 5000);
+    });
+
+    it('has feet for a device set to Puerto Rico, in the distance and in the words', async () => {
+      const real = Intl.DateTimeFormat.prototype.resolvedOptions;
+      const spy = vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (this: Intl.DateTimeFormat) {
+        return { ...real.call(this), locale: 'es-PR' };
+      });
+      onTestFinished(() => spy.mockRestore());
+      await show(small({ festival: withMain(at(1, 0)) }));
+      wayTo(/^Main Stage/);
+      turnOn();
+      here(40, Date.now());
+      here(150);
+      expect(bar()).toMatch(/about \d+ ft/);
+      expect(bar()).toMatch(/off by about \d+ ft/);
+    });
   });
 
   it('keeps the points of a finished festival, and says how to fill an empty map', async () => {

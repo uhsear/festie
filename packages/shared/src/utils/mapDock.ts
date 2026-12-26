@@ -43,6 +43,8 @@ import { festivalStatus, resolveFestivalTimeZone } from './festivalTime';
 import { nearStageName } from './findFriends';
 import { artistDisplayName, festivalVenue, formatClock, formatFestivalDateRange } from './format';
 import { ARRIVED_LABEL, bearing, compass8, etaMinutes, formatDistance, haversineMeters, type Coord } from './geo';
+import { goneMessage } from '../constants/guideCopy';
+import { isRoughSpot } from './guide';
 import { inNoGoArea } from './guideTargets';
 import { NO_GO_LINE } from './guideWords';
 import { LOW_BATTERY_THRESHOLD, formatCountdown, formatShareWindow, isPeerStale } from './liveLocation';
@@ -106,6 +108,10 @@ export interface MapDockInput {
   /** `liveLocationStore.peers`, as values. Whoever is not in it is not on the map. */
   peers: readonly PeerLocation[];
   sos: readonly SosEntry[];
+  /** `liveLocationStore.lostContact`: friends whose position only got too old. */
+  lostContact?: Readonly<Record<string, string>>;
+  /** `moderationStore.blockedUserIds`. */
+  blockedUserIds?: readonly string[];
   meetingPoints: readonly CrewMeetingPoint[];
   /** `liveLocationStore.shareIntent` of this crew. */
   share: { expiresAt: string; paused: boolean } | null;
@@ -346,6 +352,8 @@ interface SosFact {
   age: string | null;
   /** "40 min" when the position is older than the call: a phone sends an SOS at once, with the last place it knows. */
   seen: string | null;
+  /** The position is old, or an area and not a spot: no walk time to it, and the distance says "about". */
+  about: boolean;
 }
 interface MeetFact {
   id: string;
@@ -468,16 +476,19 @@ function sosFacts(i: MapDockInput): SosFact[] {
   return [...i.sos]
     .sort((a, b) => msOf(b.raisedAt) - msOf(a.raisedAt))
     .map((s) => {
-      const spot = liveCaller(s, i.peers, i.nowMs) ?? s.position;
+      // As guideTargets(): never the live position of a person whom you blocked.
+      const spot = (i.blockedUserIds?.includes(s.userId) ? null : liveCaller(s, i.peers, i.nowMs)) ?? s.position;
       const ago = i.nowMs - msOf(s.raisedAt);
       const seenAt = msOf(spot?.capturedAt);
+      const seen = msOf(s.raisedAt) - seenAt >= 60_000 ? ageWords(i.nowMs - seenAt) : null;
       return {
         id: s.userId,
         name: s.username?.trim() || 'A crew member',
         coord: point(spot?.lat, spot?.lng),
         message: s.message?.trim() || null,
         age: ago >= 60_000 ? ageWords(ago) : null,
-        seen: msOf(s.raisedAt) - seenAt >= 60_000 ? ageWords(i.nowMs - seenAt) : null,
+        seen,
+        about: seen !== null || isRoughSpot(spot?.accuracy),
       };
     });
 }
@@ -547,6 +558,7 @@ function readFacts(i: MapDockInput): Facts {
 
 const walkTo = (f: Facts, coord: Coord | null): string | null =>
   f.me && coord ? walkValue(etaMinutes(f.me, coord), f.i.fix?.accuracyM ?? null, true) : null;
+const walkToCall = (f: Facts, s: SosFact): string | null => (s.about ? null : walkTo(f, s.coord));
 const byStage = (f: Facts, coord: Coord | null): string => {
   const stage = nearStageName(coord, f.spots);
   return stage ? CARD_COPY.by(isolate(stage)) : '';
@@ -583,13 +595,14 @@ const friendDetail = (f: Facts, p: FriendFact, live: string | null) =>
   p.age ? joined(CARD_COPY.lastSeen(p.age), byStage(f, p)) : joined(byStage(f, p), live);
 
 /** Under a card's title: "3 min walk" and "700 ft NE", or why there is no walk time. */
-function whereLine(f: Facts, coord: Coord | null): Pick<DockCard, 'walk' | 'sub'> {
+function whereLine(f: Facts, coord: Coord | null, about = false): Pick<DockCard, 'walk' | 'sub'> {
   if (!coord) return { sub: CARD_COPY.noSpotYet };
   if (f.farM !== null && f.i.fix) return { sub: CARD_COPY.away(farWords(haversineMeters(f.i.fix, coord))) };
   if (!f.me) return { sub: f.rough ? LINE_COPY.rough : f.i.location === 'locating' ? CARD_COPY.finding : CARD_COPY.howFar };
   const meters = haversineMeters(f.me, coord);
-  if (meters < 15) return { sub: ARRIVED_LABEL };
+  if (meters < 15 && !about) return { sub: ARRIVED_LABEL };
   const sub = `${formatDistance(meters)} ${compass8(bearing(f.me, coord)) ?? ''}`.trim();
+  if (about) return { sub: CARD_COPY.about(sub) };
   const walk = walkTo(f, coord);
   return walk ? { walk: CARD_COPY.walk(walk), sub } : { sub };
 }
@@ -741,17 +754,41 @@ const ownCallCard = (f: Facts, s: SosFact): DockCard => ({
   side: null,
 });
 
+/**
+ * Still there, only without a position that can be used: an SOS, a meeting spot, or a friend who went quiet. The store
+ * moves a quiet friend from `peers` to `lostContact` a while later. Nobody ended that, so nobody may say so.
+ */
+export function stillThere({ peers, sos, meetingPoints, lostContact = {}, nowMs }: MapDockInput, key: string): boolean {
+  const id = key.slice(key.indexOf(':') + 1);
+  if (key.startsWith('sos:')) return sos.some((s) => s.userId === id);
+  if (key.startsWith('mp:')) return meetingPoints.some((m) => m.id === id);
+  return key.startsWith('peer:') && (id in lostContact || peers.some((p) => p.userId === id && !(msOf(p.expiresAt) <= nowMs)));
+}
+
+/** Why a target of guideTargets() went away. Of a person whom you blocked it says only that they are not on the map. */
+export function goneTitle(i: MapDockInput, key: string, name: string): string {
+  const id = key.slice(key.indexOf(':') + 1);
+  if (key.startsWith('sos:')) return goneMessage('sos', name, stillThere(i, key)).title;
+  if (key.startsWith('peer:') && !i.blockedUserIds?.includes(id)) return goneMessage('peer', name, stillThere(i, key)).title;
+  return goneMessage('amenity', name, false).title;
+}
+
 function friendCard(f: Facts, id: string): DockCard | null {
   if (f.ownSos?.id === id && f.ownSos.coord) return ownCallCard(f, f.ownSos);
+  // Your own call ended. You are not a friend to look for.
+  if (id === f.i.selfUserId) return null;
   const call = f.sos.find((s) => s.id === id);
   const friend = f.friends.find((p) => p.id === id);
+  const blocked = !!f.i.blockedUserIds?.includes(id);
+  // Nobody sends a push to a person whom they blocked.
+  const nudge = (name: string) => (blocked ? [] : [nudgeRow(id, name)]);
   const member = f.i.members?.find((m) => m.userId === id);
   const name = call?.name ?? friend?.name ?? member?.name ?? member?.username;
   if (!name) return null;
   const coord = call ? call.coord : (friend ?? null);
   if (!call && !friend) {
     // They stopped sharing while their card was open. The card says so and holds no trace of where they were.
-    return { key: `peer:${id}`, title: FIND_FRIEND_COPY.peerGoneTitle(name), rows: [nudgeRow(id, name)], main: null, side: null };
+    return { key: `peer:${id}`, title: goneTitle(f.i, `peer:${id}`, name), rows: nudge(name), main: null, side: null };
   }
   const rows: DockRow[] = [];
   if (call) rows.push({ key: 'sos', mark: { kind: 'sos' }, title: CARD_COPY.sentSos(call.age), detail: call.message ?? undefined, act: null });
@@ -761,16 +798,16 @@ function friendCard(f: Facts, id: string): DockCard | null {
   if (near) rows.push({ key: 'near', title: near, act: null });
   const phone = friend && phoneWords(f, friend);
   if (phone) rows.push({ key: 'phone', title: phone, act: null });
-  rows.push(nudgeRow(id, name));
+  rows.push(...nudge(name));
   const meet = meetHere(f, stageBeside(f, coord));
   const target = coord && { id: `${call ? 'sos' : 'peer'}:${id}`, label: name, coord: at(coord) };
   return {
     key: `peer:${id}`,
     mark: call ? { kind: 'sos' } : { kind: 'face', id, name, old: !!friend?.age },
     title: name,
-    ...(coord ? whereLine(f, coord) : { sub: LINE_COPY.sosNoPlace }),
+    ...(coord ? whereLine(f, coord, call?.about) : { sub: LINE_COPY.sosNoPlace }),
     rows: [...rows, ...meet.rows],
-    main: guideButton(f, target),
+    main: blocked && !call ? null : guideButton(f, target),
     side: meet.side,
   };
 }
@@ -850,7 +887,7 @@ const sosRow = (f: Facts, s: SosFact): DockRow => ({
   mark: { kind: 'sos' },
   title: CREW_COPY.needsHelp(s.name),
   detail: joined(s.coord ? byStage(f, s.coord) : LINE_COPY.sosNoPlace, noGoAt(f, s.coord)) || undefined,
-  value: walkTo(f, s.coord) ?? undefined,
+  value: walkToCall(f, s) ?? undefined,
   act: go({ kind: 'friend', id: s.id }),
 });
 
@@ -1035,7 +1072,7 @@ function line(f: Facts, view: MapView): DockLine {
     sos: firstCall && {
       title: CREW_COPY.needsHelp(sosNames(f.sos.map((s) => s.name)), f.sos.length),
       near: byStage(f, firstCall.coord),
-      walk: walkTo(f, firstCall.coord),
+      walk: walkToCall(f, firstCall),
       placed: !!firstCall.coord,
     },
     placing: view.kind === 'placing',

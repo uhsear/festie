@@ -24,11 +24,14 @@ vi.mock('@festie/shared/stores', () => {
     useAuthStore: store(() => ({ user: h.user })),
     useCrewStore: store(() => ({ activeCrew: null, crewMembers: [] })),
     useFestivalDataStore: store(() => ({ days: [], sets: [], currentProfile: null })),
-    useLiveLocationStore: store(() => ({ shareIntent: null })),
+    useLiveLocationStore: store(() => ({ shareIntent: null, lostContact: { jo: 'before' } })),
     useUIStore: store(() => ({ offlineMode: false, showToast: h.toast })),
   };
 });
-vi.mock('./useNow', () => ({ useNow: () => DOCK_NOW }));
+vi.mock('@festie/shared/stores/moderationStore', () => ({
+  useModerationStore: (pick: (s: object) => unknown) => pick({ blockedUserIds: ['maya'] }),
+}));
+vi.mock('./useNow',() => ({ useNow: () => DOCK_NOW }));
 vi.mock('./useOfflineDownload', () => ({ useOfflineDownload: () => ({ download: h.download, ...h.map }) }));
 vi.mock('@festie/shared/utils/mapDock', () => ({ buildMapDock: (input: object) => (h.built(input), input) }));
 
@@ -87,6 +90,11 @@ describe('the offer to save the map', () => {
     expect(h.toast).toHaveBeenCalledTimes(2);
     expect(h.toast).toHaveBeenLastCalledWith(words, { kind });
   });
+});
+
+it('tells the dock who is out of signal and who is blocked', () => {
+  open();
+  expect(input()).toMatchObject({ lostContact: { jo: 'before' }, blockedUserIds: ['maya'] });
 });
 
 describe('the room for the SOS button in the dock', () => {

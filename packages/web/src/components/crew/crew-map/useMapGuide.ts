@@ -2,7 +2,6 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useMemo, useRef } from 'react';
-import { useModerationStore } from '@festie/shared/stores/moderationStore';
 import {
   extractAmenityPins,
   extractStagePins,
@@ -15,7 +14,8 @@ import {
 } from '@festie/shared/utils';
 import type { Festival, Stage } from '@festie/shared/types';
 import { guideTargets, type GuidePlace } from '@festie/shared/utils/guideTargets';
-import type { MapDockInput } from '@festie/shared/utils/mapDock';
+import { unitsForRegion, type Units } from '@festie/shared/utils/guideWords';
+import { stillThere, type MapDockInput } from '@festie/shared/utils/mapDock';
 
 /** All that "Guide me" needs about the place, the clock and the person. */
 export interface GuideFacts {
@@ -43,19 +43,17 @@ function targetsOf(i: MapDockInput, blockedUserIds: readonly string[], timeZone:
   });
 }
 
-function stillThere({ peers, sos, meetingPoints }: MapDockInput, key: string): boolean {
-  return [...peers.map((p) => `peer:${p.userId}`), ...sos.map((s) => `sos:${s.userId}`), ...meetingPoints.map((m) => `mp:${m.id}`)].includes(key);
-}
+/** The region of the same locale that formatDistance() reads, so the card and the guide use one unit. */
+export const deviceUnits = (): Units => unitsForRegion(new Intl.Locale(Intl.DateTimeFormat().resolvedOptions().locale).region);
 
-/** The place that `key` names, live, while somebody is guided there. Null when it was never found. */
+/** The place that `key` names, live, while somebody is guided there. Null when it was never found, or is a blocked friend. */
 export function useMapGuide(key: string | null, input: MapDockInput): GuideFacts | null {
-  const blocked = useModerationStore((s) => s.blockedUserIds);
   const last = useRef<GuidePlace | null>(null);
   return useMemo(() => {
-    if (!key) return null;
-    const { days, nowMs, fix, location } = input;
+    const { days, nowMs, fix, location, blockedUserIds = [] } = input;
+    if (!key || blockedUserIds.some((id) => key === `peer:${id}`)) return null;
     const timeZone = resolveFestivalTimeZone(input.festival);
-    const now = targetsOf(input, blocked, timeZone).find((t) => t.key === key);
+    const now = targetsOf(input, blockedUserIds, timeZone).find((t) => t.key === key);
     if (now) last.current = now;
     if (last.current?.key !== key) return null;
     return {
@@ -67,5 +65,5 @@ export function useMapGuide(key: string | null, input: MapDockInput): GuideFacts
       dayEndMs: logicalDayEndAt(days, nowMs, timeZone),
       timeZone,
     };
-  }, [key, input, blocked]);
+  }, [key, input]);
 }

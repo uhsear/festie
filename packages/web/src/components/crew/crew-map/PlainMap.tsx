@@ -4,7 +4,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
 import { LocateFixed } from 'lucide-react';
-import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
+import { OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import type { AmenityType, PeerLocation, SosEntry } from '@festie/shared/types';
@@ -29,8 +29,10 @@ import {
   resolvePursueTarget,
   type PursueTarget,
 } from '@festie/shared/utils';
-import type { MapView } from '@festie/shared/utils/mapDock';
+import { OLD_FIX_MS } from '@festie/shared/utils/guide';
+import { goneTitle, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
+import { useVisibleInterval } from '../../../hooks/useVisibleInterval';
 import { useToast } from '../../../lib/toastContext';
 import Button from '../../ui/Button';
 import EmptyState from '../../ui/EmptyState';
@@ -43,6 +45,7 @@ import WayBar from './WayBar';
 import { countLine, crewMarks, editorMarks, friendLine, openingView } from './plainMapFacts';
 import { useDraftMarkers } from './useDraftMarkers';
 import { useGeolocationWatch } from './useGeolocationWatch';
+import { useMapGuide } from './useMapGuide';
 import { useMapModel } from './useMapModel';
 import { useMapPage } from './useMapPage';
 import type { GlMarker } from './mapDom';
@@ -165,10 +168,16 @@ export default function PlainMap({
     // The way leads to the mark, which stands where the caller is now.
     const call = kind === 'sos' && sosMarks.find((m) => m.id === id);
     if (call) return { id: `sos:${id}`, label: `${call.name} — SOS`, coord: { latitude: call.latitude, longitude: call.longitude } };
-    return kind === 'peer' ? resolvePursueTarget({ id: `peer:${id}`, label: '', coord: { latitude: 0, longitude: 0 } }, peers, NO_SOS) : null;
-  }, [kind, id, peers, sosMarks]);
+    if (kind !== 'peer' || input.blockedUserIds?.includes(id)) return null;
+    return resolvePursueTarget({ id: `peer:${id}`, label: '', coord: { latitude: 0, longitude: 0 } }, peers, NO_SOS);
+  }, [kind, id, peers, sosMarks, input.blockedUserIds]);
   const target = person ?? (way && place ? placeTarget(place) : null);
-  const friend = kind === 'peer' ? peers.find((p) => p.userId === id) : undefined;
+  const friend = person && kind === 'peer' ? peers.find((p) => p.userId === id) : undefined;
+  const guide = useMapGuide(person && selected, input);
+  // A browser can stay silent while you stand still. Ask again before the bar calls the position old.
+  useVisibleInterval(() => {
+    if (geo.fixAtMs !== null && Date.now() - geo.fixAtMs > OLD_FIX_MS / 2) geo.retryLocation();
+  }, OLD_FIX_MS / 2, target !== null && geoState === 'on');
   const close = () => {
     // The kind of place that a chip chose goes together with the way to it.
     if (way && openPlace) setChosen(null);
@@ -180,15 +189,23 @@ export default function PlainMap({
     setSelected(null);
     setWaits(null);
   }, [authoring]);
-  // A friend who stops sharing takes the bar away. Say why.
-  const friendName = useRef<string | null>(null);
+  // The open mark went away, and its card or its way with it: a place was removed, a friend stopped sharing, an SOS ended.
+  // Say so. Of another crew or another festival nobody knows what is over.
+  const openName = place?.name ?? person?.label.replace(/ — SOS$/, '');
+  const scope = `${crewId} ${festival?.id}`;
+  const was = useRef<{ mark: string; name: string; scope: string } | null>(null);
+  const onGone = useEffectEvent((mark: string, name: string) => {
+    toast(goneTitle(input, mark, name), 'info', 5000);
+    if (way && openPlace) setChosen(null);
+  });
   useEffect(() => {
-    if (friend) friendName.current = friend.username;
-    else if (kind === 'peer' && friendName.current) {
-      toast(FIND_FRIEND_COPY.peerGoneTitle(friendName.current), 'info', 5000);
-      setSelected(null);
-    }
-  }, [friend, kind, toast]);
+    const before = was.current?.mark === selected ? was.current : null;
+    was.current = selected && openName ? { mark: selected, name: openName, scope } : null;
+    if (!before || openName) return;
+    if (before.scope === scope) onGone(before.mark, before.name);
+    setSelected(null);
+    setWay(false);
+  }, [selected, openName, scope]);
 
   // A new call opens once by itself, so nobody misses it. It waits while somebody walks a way or places a point, except
   // when the call comes from the friend whose bar is open.
@@ -360,7 +377,9 @@ export default function PlainMap({
           {status === 'ready' && target && (
             <WayBar
               target={target}
-              selfCoord={selfCoord}
+              place={guide && guide.place}
+              fix={input.fix}
+              nowMs={nowMs}
               geoState={geoState}
               peer={friend}
               detail={friend && friendLine(friend, festival, nowMs)}

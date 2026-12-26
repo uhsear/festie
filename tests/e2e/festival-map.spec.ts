@@ -314,6 +314,39 @@ for (const [width, height] of [[320, 568], [390, 844]] as const) {
   });
 }
 
+for (const [width, text] of [[320, 16], [390, 32], [320, 32]] as const) {
+  test(`the way to an SOS on the Crew page keeps "SOS" and the distance in its bar at ${width} wide with ${text}px text, and says when it ended`, async ({ app, page }) => {
+    await page.addInitScript((px) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${px}px`; }), text);
+    await page.setViewportSize({ width, height: 844 });
+    await page.context().grantPermissions(['geolocation']);
+    await page.context().setGeolocation({ latitude: MAIN.lat, longitude: MAIN.lng, accuracy: 8 });
+    const { emit } = await crewOnMap(page, app, 'waybar');
+    await page.goto(`${app.baseUrl}/crew?tab=find`);
+    await page.getByRole('tablist', { name: 'Meeting points view' }).getByRole('tab', { name: 'Map' }).click();
+    const raisedAt = new Date(await now(page)).toISOString();
+    const position = { ...FOREST, accuracy: 8, capturedAt: new Date(Date.parse(raisedAt) - 2 * HOUR).toISOString() };
+    const stop = page.getByRole('button', { name: 'Stop showing the way' });
+    await expect(async () => {
+      emit('sos:raised', { userId: 'maya', username: 'Maximiliana', raisedAt, position });
+      await expect(stop).toBeVisible({ timeout: 1000 });
+    }).toPass();
+    const bar = stop.locator('xpath=..');
+    const allow = bar.getByRole('button', { name: /^Turn on location/ });
+    if (await allow.isVisible()) await allow.click();
+    await expect(bar).toContainText(/about \d/);
+    await expect(bar).toContainText('Last known spot, 2 h old');
+    const box = (await bar.boundingBox())!;
+    for (const part of [bar.getByText('SOS', { exact: true }), bar.getByText(/about \d/)]) {
+      const b = (await part.boundingBox())!;
+      expect(b.x).toBeGreaterThanOrEqual(box.x);
+      expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+    emit('sos:cleared', { userId: 'maya' });
+    await expect(page.getByText('SOS ended')).toBeVisible();
+    await expect(stop).toHaveCount(0);
+  });
+}
+
 for (const [width, height, text] of [[320, 568, 16], [390, 844, 16], [390, 844, 32], [320, 568, 32]] as const) {
   test(`the locate button covers neither the list button nor the open mark at ${width} by ${height} with ${text}px text`, async ({ app, page }) => {
     await page.addInitScript((px) => document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = `${px}px`; }), text);

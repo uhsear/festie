@@ -297,6 +297,14 @@ describe('an SOS', () => {
     expect(called('show')).toEqual([]);
   });
 
+  it('of your own never moves the map', () => {
+    const { map } = open();
+    map.update({ sosList: [dockSos('me', 'Me')] });
+    expect(called('show')).toEqual([]);
+    map.update({ sosList: [dockSos('me', 'Me'), dockSos('maya', 'Maya Cruz')] });
+    expect(called('show')).toEqual([[{ points: [expect.objectContaining({ id: 'maya' })], maxZoom: 16 }]]);
+  });
+
   it('calls 911 from its card', () => {
     open().act({ do: 'call-911' });
     expect(h.openURL).toHaveBeenCalledWith('tel:911');

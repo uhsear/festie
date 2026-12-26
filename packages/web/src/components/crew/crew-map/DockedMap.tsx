@@ -3,7 +3,6 @@
 
 import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { LocateFixed, MapPin } from 'lucide-react';
-import { goneMessage } from '@festie/shared/constants/guideCopy';
 import { MAP_NOTE } from '@festie/shared/constants/mapCopy';
 import { useFestivalEnded } from '@festie/shared/hooks';
 import { freePadding } from '@festie/shared/map/mapCamera';
@@ -11,7 +10,7 @@ import type { CrewMeetingPoint, PeerLocation, SosEntry } from '@festie/shared/ty
 import { extractStagePins, farNoticeDistanceM, MAP_COPY, type Coord } from '@festie/shared/utils';
 import { nearStageName } from '@festie/shared/utils/findFriends';
 import { guideKey } from '@festie/shared/utils/guideTargets';
-import { viewForPick, type MapView } from '@festie/shared/utils/mapDock';
+import { goneTitle, viewForPick, type MapView } from '@festie/shared/utils/mapDock';
 import type { Box } from '@festie/shared/utils/mapLayout';
 import { locateFits, mapHome } from '@festie/shared/utils/mapOwner';
 import { useHaptics } from '../../../hooks/useHaptics';
@@ -32,6 +31,8 @@ const REST: MapView = { kind: 'rest' };
 const NO_PEERS: PeerLocation[] = [];
 const NO_SOS: SosEntry[] = [];
 const NO_POINTS: CrewMeetingPoint[] = [];
+/** The open card of one thing, and how guideTargets() names it. */
+const KEY_OF = { stage: 'stage', place: 'amenity', friend: 'peer', meet: 'mp' } as const;
 /** The panel stands 12 from the edge, and the buttons over the map 12 above the dock. */
 const GAP = 12;
 const CREDIT_PX = 26;
@@ -144,15 +145,39 @@ export default function DockedMap({
   // The place went away just before the tap on "Guide me". Without this the map would stay in a guide that nobody sees.
   useEffect(() => {
     if (!guideTo || guide) return;
-    const kind = guideTo.startsWith('peer:') ? 'peer' : guideTo.startsWith('sos:') ? 'sos' : 'amenity';
-    toast(goneMessage(kind, guideName.current, kind !== 'amenity').title, 'info', 5000);
+    toast(goneTitle(input, guideTo, guideName.current), 'info', 5000);
     setGuideTo(null);
-  }, [guideTo, guide, toast]);
+  }, [guideTo, guide, input, toast]);
 
-  // What was open is gone: a friend stopped sharing, an SOS ended, another festival.
+  // Another crew: nobody knows whether an SOS of the old one is over, so its card and its way close without a word.
+  const [shownCrew, setShownCrew] = useState(crewId);
+  if (crewId !== shownCrew) {
+    setShownCrew(crewId);
+    if (shownCrew) {
+      setGuideTo(null);
+      setView(REST);
+    }
+  }
+
+  // What was open is gone: a place was removed, an SOS ended. Say so, except when the guide in its place says it.
+  const openKey = view.kind in KEY_OF ? `${KEY_OF[view.kind as keyof typeof KEY_OF]}:${(view as { id: string }).id}` : null;
+  const openCall = view.kind === 'friend' && activeSosList.some((s) => s.userId === view.id);
+  const openLive = view.kind === 'friend' && peers.some((p) => p.userId === view.id);
+  const cardTitle = model.card?.title;
+  const was = useRef<{ key: string; name: string; call: boolean } | null>(null);
+  const sayGone = useEffectEvent((title: string) => {
+    if (!guideTo) toast(title, 'info', 5000);
+  });
+  const goneWords = useEffectEvent((key: string, name: string) => goneTitle(input, key, name));
   useEffect(() => {
-    if (view.kind !== 'rest' && model.view.kind === 'rest') setView(REST);
-  }, [view, model.view]);
+    const before = was.current?.key === openKey ? was.current : null;
+    const gone = view.kind !== 'rest' && model.view.kind === 'rest';
+    was.current = openKey && cardTitle && !gone ? { key: openKey, name: before?.name ?? cardTitle, call: openCall } : null;
+    if (before?.call && !openCall) sayGone(goneWords(openKey!.replace('peer:', 'sos:'), before.name));
+    else if (before && gone) sayGone(goneWords(before.key, before.name));
+    // Without the call the card would go on about a friend who perhaps never shared. Who shares is a friend again.
+    if (gone || (before?.call && !openCall && !openLive)) setView(REST);
+  }, [view, model.view, openKey, openCall, openLive, cardTitle]);
 
   const placeAt = (at: Coord) => {
     const name = nearStageName(at, extractStagePins(festival)) ?? 'this spot';

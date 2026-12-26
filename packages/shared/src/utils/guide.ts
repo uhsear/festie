@@ -136,7 +136,7 @@ export const OLD_FIX_MS = 10_000;
 export const DEAD_FIX_MS = 90_000;
 
 /** A fix wider than this never makes an arrival, whatever the radius: bad data must not make it easier. */
-const MAX_ARRIVE_ERROR_M = 25;
+export const MAX_ARRIVE_ERROR_M = 25;
 /** As close as a usable fix can tell. The direction ends here, and at the edge of an area the arrival is a few steps away. */
 const atTheSpot = (distanceM: number, errorM: number): boolean => distanceM <= errorM && errorM <= MAX_ARRIVE_ERROR_M;
 
