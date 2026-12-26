@@ -7,6 +7,7 @@ vi.mock('html-to-image', () => ({
   getFontEmbedCSS: (...a: unknown[]) => getFontEmbedCSS(...a),
 }));
 
+import { mapErrorToUserMessage } from '@festie/shared/services/errors';
 import { captureAndShareImage, captureAndShareImages } from './shareImage';
 
 const OPTS = { width: 10, height: 20, filename: 'x.png', title: 'X' };
@@ -38,6 +39,28 @@ describe('captureAndShareImage', () => {
   it('throws Capture failed on a null blob', async () => {
     toBlob.mockResolvedValue(null);
     await expect(captureAndShareImage(document.createElement('div'), OPTS)).rejects.toThrow('Capture failed');
+  });
+
+  it("a failed capture shows the caller's own sentence, whatever the browser says", async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const sentence = "Couldn't make the image. Try again.";
+    const said = (run: Promise<unknown>) => run.then(() => 'no error', (e: unknown) => mapErrorToUserMessage(e, sentence));
+    const failures = [() => Promise.resolve(null), () => Promise.reject(new Error("Failed to execute 'toBlob'"))];
+    for (const failure of failures) {
+      toBlob.mockImplementation(failure);
+      getFontEmbedCSS.mockResolvedValue('');
+      expect(await said(captureAndShareImage(document.createElement('div'), OPTS))).toBe(sentence);
+      expect(await said(captureAndShareImages([document.createElement('div')], { ...OPTS, filenames: [] }))).toBe(sentence);
+    }
+  });
+
+  it('asks for the fonts under their own address, so the copy stored for offline use is found', async () => {
+    toBlob.mockResolvedValue(new Blob(['a']));
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    await captureAndShareImage(document.createElement('div'), OPTS);
+    await captureAndShareImages([document.createElement('div')], { ...OPTS, filenames: ['x.png'] });
+    expect(toBlob).toHaveBeenCalledTimes(2);
+    for (const [, options] of toBlob.mock.calls) expect(options).not.toHaveProperty('cacheBust');
   });
 
   it('downloads when files cannot be shared', async () => {
