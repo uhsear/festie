@@ -6,11 +6,14 @@ import { COMPACT_INPUT_CLASS } from './adminStyles';
 interface MapCoordinateFieldProps {
   label: string;
   onApply: (coord: { latitude: number; longitude: number }) => void;
+  /** Id of the text field, for a caller that moves the focus to it. */
+  id?: string;
 }
 
 /** Typed alternative to clicking the map, so keyboard and screen-reader users can place a point. */
-export default function MapCoordinateField({ label, onApply }: MapCoordinateFieldProps) {
-  const id = useId();
+export default function MapCoordinateField({ label, onApply, id: givenId }: MapCoordinateFieldProps) {
+  const ownId = useId();
+  const id = givenId ?? ownId;
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
   const apply = () => {
