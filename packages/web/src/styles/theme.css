@@ -426,9 +426,7 @@
 :root[data-low-power] .ambient-loop::after,
 :root[data-low-power] .skeleton-shimmer::after,
 :root[data-low-power] .set-card.live::before,
-:root[data-low-power] .fm-live-dot::after,
-:root[data-low-power] .festie-live-dot,
-:root[data-low-power] .auth-screen::before {
+:root[data-low-power] .fm-live-dot::after {
   animation: none !important;
 }
 
@@ -437,8 +435,6 @@
 :root[data-tab-hidden] .ambient-loop::after,
 :root[data-tab-hidden] .skeleton-shimmer::after,
 :root[data-tab-hidden] .set-card.live::before,
-:root[data-tab-hidden] .fm-live-dot::after,
-:root[data-tab-hidden] .festie-live-dot,
-:root[data-tab-hidden] .auth-screen::before {
+:root[data-tab-hidden] .fm-live-dot::after {
   animation-play-state: paused !important;
 }

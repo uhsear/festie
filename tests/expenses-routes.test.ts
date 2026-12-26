@@ -44,7 +44,7 @@ const PAYMENT = {
   category: 'settlement',
 };
 
-function buildDeps(opts: { expense?: any; currency?: string; balancesCents?: any[]; reminderFresh?: boolean } = {}) {
+function buildDeps(opts: { expense?: any; currency?: string; balancesCents?: any[]; left?: any[]; reminderFresh?: boolean } = {}) {
   const usernames: Record<string, string> = { 'user-a': 'alex', 'user-b': 'sam99', 'user-c': 'cara' };
   return {
     log: { info: noop, warn: noop, error: noop, debug: noop },
@@ -84,6 +84,7 @@ function buildDeps(opts: { expense?: any; currency?: string; balancesCents?: any
         getCurrency: mock.fn(async () => opts.currency ?? 'USD'),
         setCurrency: mock.fn(async () => {}),
         getBalancesCents: mock.fn(async () => opts.balancesCents ?? []),
+        computeLedger: mock.fn(async () => ({ balances: opts.balancesCents ?? [], left: opts.left ?? [] })),
         recordReminder: mock.fn(async () => opts.reminderFresh ?? true),
         getByCrew: mock.fn(async () => []),
       },
@@ -422,9 +423,9 @@ describe('GET /crews/:crewId/expenses/settlement-plan — parallel reads', () =>
     const gate = new Promise<void>((resolve) => {
       releaseBalances = resolve;
     });
-    deps.stores.expenses.getBalancesCents = mock.fn(async () => {
+    deps.stores.expenses.computeLedger = mock.fn(async () => {
       await gate;
-      return [{ userId: 'user-a', username: 'alex', balanceCents: 0 }];
+      return { balances: [{ userId: 'user-a', username: 'alex', balanceCents: 0 }], left: [] };
     });
     // The balances read waits on the gate. The route still has to ask for the currency.
     deps.stores.expenses.getCurrency = mock.fn(async () => {
@@ -443,6 +444,24 @@ describe('GET /crews/:crewId/expenses/settlement-plan — parallel reads', () =>
       settlements: [],
       currency: 'EUR',
     });
+  });
+
+  test('names the people who left with an open balance, and keeps them out of the balances', async () => {
+    const deps = buildDeps({
+      balancesCents: [{ userId: 'user-a', username: 'alex', balanceCents: 0 }],
+      left: [
+        { userId: 'user-gone', balanceCents: -100 },
+        { userId: 'user-purged', balanceCents: 250 },
+      ],
+    });
+    deps.stores.users.getByIds = mock.fn(async () => new Map([['user-gone', { displayName: 'Ben', username: 'ben7' }]]));
+    const app = await mount(deps);
+    const { data } = (await request(app).get('/crews/crew-1/expenses/settlement-plan').expect(200)).body;
+    assert.deepEqual(data.left, [
+      { userId: 'user-gone', username: 'Ben', balance: -1 },
+      { userId: 'user-purged', username: 'A deleted member', balance: 2.5 },
+    ]);
+    assert.deepEqual(data.balances.map((b: any) => b.userId), ['user-a']);
   });
 
   test('a failing read still returns the 500 envelope', async () => {

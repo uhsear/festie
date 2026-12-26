@@ -69,9 +69,11 @@ export async function discordLogin(): Promise<DiscordLoginOutcome> {
   }
 }
 
-/** Link Discord to the signed-in account. The ticket call throws REAUTH_REQUIRED when the last check is old, so run it through withReauth. Null means cancelled. */
-export async function discordLink(): Promise<{ linked: true } | { error: string } | null> {
-  const r = await discordSignIn('link', await createDiscordLinkTicket('link'));
+/** Link Discord to the signed-in account. The ticket call throws REAUTH_REQUIRED when the last check is old, so run it through withReauth. Null means cancelled, also when `left` says that the person is gone before the browser opens. */
+export async function discordLink(left?: () => boolean): Promise<{ linked: true } | { error: string } | null> {
+  const ticket = await createDiscordLinkTicket('link');
+  if (left?.()) return null;
+  const r = await discordSignIn('link', ticket);
   if (r.kind === 'cancelled') return null;
   if (r.kind === 'error') return { error: discordErrorMessage(r.error) };
   try {

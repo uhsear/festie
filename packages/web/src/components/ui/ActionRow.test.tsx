@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -70,6 +71,41 @@ describe('ActionRow as a bar', () => {
     expect(screen.getByRole('status')).toHaveTextContent('1,000 selected');
     await userEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
     expect(onClear).toHaveBeenCalledOnce();
+  });
+
+  it('tells the page its height while it stands there, and not after it has gone', () => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly tell: () => void) {}
+        observe() {
+          this.tell();
+        }
+        disconnect() {}
+      },
+    );
+    const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(72);
+    const told = () => document.documentElement.style.getPropertyValue('--sticky-bar-h');
+    const page = (row: ReactNode) => (
+      <>
+        {/* jsdom has no stylesheet, and a bar that does not dock tells 0. */}
+        <style>{'.sticky { position: sticky }'}</style>
+        {row}
+      </>
+    );
+    try {
+      const { rerender } = render(page(<ActionRow main={{ label: 'Save' }} />));
+      expect(told()).toBe('');
+      for (const bar of ['float', 'edge'] as const) {
+        rerender(page(<ActionRow bar={bar} main={{ label: 'Save' }} />));
+        expect(told()).toBe('72px');
+        rerender(page(<ActionRow main={{ label: 'Save' }} />));
+        expect(told()).toBe('');
+      }
+    } finally {
+      height.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

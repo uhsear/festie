@@ -144,6 +144,22 @@ describe('ask: hosts', () => {
     expect(h.system).not.toHaveBeenCalled();
   });
 
+  it('waits until the last of two sheets that close one after the other has left', () => {
+    lib.addHost(host);
+    const leaveFirst = lib.addHost(sheet);
+    const leaveSecond = lib.addHost(Symbol('dialog'));
+    lib.ask('Leave?');
+    leaveSecond();
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS / 2);
+    leaveFirst();
+    // The first one has left and the other one is still on its way out.
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS / 2);
+    expect(lib.questionFor(host)).toBeNull();
+    vi.advanceTimersByTime(lib.MODAL_LEAVE_MS / 2);
+    expect(lib.questionFor(host)?.title).toBe('Leave?');
+    expect(h.system).not.toHaveBeenCalled();
+  });
+
   it('is the system alert without a host, with the same four arguments', () => {
     const buttons = [{ text: 'OK' }];
     const options = { cancelable: true };

@@ -29,7 +29,9 @@ import { makeStyles, typeStyle } from '../../hooks/useTokens';
 
 const SCREEN_OPTIONS = { title: COPY.title, headerShown: true } as const;
 
-function ProfileForm({ organization, onSaved }: { organization: ManageOrganizationDetail; onSaved: () => Promise<void> }) {
+type Saved = ReturnType<typeof profilePatch>;
+
+function ProfileForm({ organization, onSaved }: { organization: ManageOrganizationDetail; onSaved: (saved: Saved) => Promise<void> }) {
   const styles = useStyles();
   const insets = useSafeAreaInsets();
   const canEdit = isOrgOwner(organization.role) && organization.status !== 'suspended';
@@ -73,7 +75,8 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
     if (hasErrors) return;
     setBusy(true);
     try {
-      await updateManageOrganization(organization.id, profilePatch(form, nameLocked));
+      const saved = profilePatch(form, nameLocked);
+      await updateManageOrganization(organization.id, saved);
       // Show what was saved: the server keeps the trimmed text, so a padded draft would read as someone else's change.
       if (!nameLocked) setName(name.trim());
       setDisplayName(displayName.trim());
@@ -81,7 +84,7 @@ function ProfileForm({ organization, onSaved }: { organization: ManageOrganizati
       setWebsite(website.trim());
       setTried(false);
       useUIStore.getState().showToast(COPY.saved, { kind: 'success' });
-      await onSaved();
+      await onSaved(saved);
     } catch (err) {
       useUIStore.getState().showToast(mapErrorToUserMessage(err, COPY.saveFailed), { kind: 'error', durationMs: 5000 });
     } finally {
@@ -185,8 +188,14 @@ export default function ManageProfileScreen() {
     void load();
   }, [load]);
 
+  // The saved values count at once: the reload can fail, and Back must not ask about saved work.
+  const onSaved = (saved: Saved) => {
+    setOrganization((shown) => shown && { ...shown, ...saved });
+    return load();
+  };
+
   let body: React.ReactNode;
-  if (organization) body = <ProfileForm organization={organization} onSaved={load} />;
+  if (organization) body = <ProfileForm organization={organization} onSaved={onSaved} />;
   else if (error || !orgId) {
     body = (
       <LoadErrorState

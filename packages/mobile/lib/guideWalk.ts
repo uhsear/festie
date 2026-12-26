@@ -57,6 +57,8 @@ export interface GuideWalk {
   spreadDeg: number;
   /** The angle at which the arrow stands. */
   drawnDeg: number;
+  /** The last direction that the phone knew, null once it is too old to stand in for a new one. */
+  seen: { headingDeg: number; facing: Facing; t: number } | null;
   /** The circle of "You're close" in metres, as wide as its words say. */
   circleM: number;
   /** Set while you are here. `walkedIn` plays the arrival. A message in between ends it, so the flag never lands twice. */
@@ -83,6 +85,7 @@ export const startWalk = (place: GuidePlace): GuideWalk => ({
   doorDeg: 12,
   spreadDeg: 180,
   drawnDeg: 0,
+  seen: null,
   circleM: NaN,
   arrived: null,
   cue: null,
@@ -148,6 +151,18 @@ function stepPosition(prev: GuideWalk, now: GuideInput, { aim, errorM }: Positio
   };
 }
 
+/** A hip or a pocket can hide the direction at each step. The last one stands in for this long. */
+const HOLD_MS = 1_500;
+
+/** The direction of this step, or the last one through a short loss. So the words, the arrow and the hand stay calm. */
+function holdDirection({ seen }: GuideWalk, { headingDeg, facing, t }: GuideInput): Pick<GuideInput, 'headingDeg' | 'facing'> & Pick<GuideWalk, 'seen'> {
+  const last = seen && t >= seen.t && t - seen.t < HOLD_MS ? seen : null;
+  if (headingDeg === null) return { headingDeg: last && last.headingDeg, facing: last?.facing ?? facing, seen: last };
+  // React hears of the facing up to a third of a second after the heading.
+  const known = facing.errDeg === null && last ? last.facing : facing;
+  return { headingDeg, facing: known, seen: known.errDeg === null ? null : { headingDeg, facing: known, t } };
+}
+
 /** Which way, and how sure. */
 function stepDirection(prev: GuideWalk, { place, headingDeg, facing }: GuideInput, { aim, fixAgeMs, driftedM }: Position, far: boolean) {
   const errDeg = headingDeg === null ? null : facing.errDeg;
@@ -205,10 +220,11 @@ export function stepGuide(prev: GuideWalk, now: GuideInput): GuideWalk {
   if (away !== null) return { ...quiet, ...spot, view: { state: 'far', distanceM: away, units } };
 
   const { phase } = moved.arrival;
-  const { cause, ...way } = stepDirection(prev, now, position, phase === 'far');
+  const { seen, ...direction } = holdDirection(prev, now);
+  const { cause, ...way } = stepDirection(prev, { ...now, ...direction }, position, phase === 'far');
   const { state: cues, cue } = nextCue(moved.cues, { t, onCourse: way.onCourse, distanceM: aim.distanceM, errorM, kind: place.kind, trust: way.trust, phase });
-  const walk = { ...prev, ...spot, ...way, self, cues, cue, shownM: holdDistance(prev.shownM, aim.distanceM) };
-  const facts = factsOf(walk, now, position, cause);
+  const walk = { ...prev, ...spot, ...way, seen, self, cues, cue, shownM: holdDistance(prev.shownM, aim.distanceM) };
+  const facts = factsOf(walk, { ...now, ...direction }, position, cause);
   if (phase !== 'here') return { ...walk, arrived: null, circleM: (place.driftMs ?? 0) > LIVE_LOCATION.FRESH_MS ? errorM : driftedM, view: { state: phase === 'near' ? 'near' : 'go', facts } };
   return {
     ...walk,

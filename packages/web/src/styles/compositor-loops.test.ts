@@ -68,4 +68,9 @@ describe('ambient loops stay on the compositor', () => {
       expect(rule).not.toContain('sos');
     }
   });
+
+  it('names no mark there that stands still', () => {
+    const rules = theme.slice(theme.indexOf(':root[data-low-power] .ambient-loop'));
+    for (const still of ['.festie-live-dot', '.auth-screen']) expect(rules).not.toContain(still);
+  });
 });
