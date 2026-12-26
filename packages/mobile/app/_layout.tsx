@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View, ScrollView, StyleSheet, Appearance, Platform, useColorScheme } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import * as Notifications from 'expo-notifications';
-import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type Href, useRootNavigationState, router as globalRouter } from 'expo-router';
+import { Stack, useRouter, useSegments, useGlobalSearchParams, usePathname, type Href, useNavigationContainerRef, useRootNavigationState, router as globalRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaInsetsContext, SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { configureApi, setAuthToken, drainQueue, refreshPendingCount } from '@festie/shared/services';
@@ -53,7 +53,7 @@ import { onHydrated } from '../lib/hydrationGate';
 import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
 import { setReturnTo, takeReturnTo } from '../lib/returnTo';
 import { routeNotification } from '../lib/routeNotification';
-import { leaveSheet, noteRoute, transitionFinished } from '../lib/leaveSheet';
+import { bindNavigation, forgetNext, transitionFinished } from '../lib/leaveSheet';
 import ArtistSheetHost from '../components/ArtistSheetHost';
 import DiscordConsentHost from '../components/DiscordConsentHost';
 
@@ -417,7 +417,12 @@ function AuthGate() {
   const insets = useSafeAreaInsets();
   const navigatorInsets = useMemo(() => insetsUnderBars(insets, barShows), [insets, barShows]);
 
-  useEffect(() => noteRoute(segments[0], router), [segments, router]);
+  const navigation = useNavigationContainerRef();
+  useEffect(() => bindNavigation(navigation), [navigation]);
+  // A screen that waits for a sheet to close must not open above the sign-in page.
+  useEffect(() => {
+    if (!user) forgetNext();
+  }, [user]);
 
   // Navigate when the user taps a push notification. Without this listener,
   // tapping a notification opens the app but never deep-links to the relevant
@@ -435,7 +440,7 @@ function AuthGate() {
         snoozeReminder(response.notification.request.content);
         return;
       }
-      leaveSheet(() => routeNotification(router, response.notification.request.content.data));
+      routeNotification(router, response.notification.request.content.data);
     });
     return () => {
       notificationResponseRef.current?.remove();
@@ -460,7 +465,7 @@ function AuthGate() {
         snoozeReminder(lastNotificationResponse.notification.request.content);
         return;
       }
-      leaveSheet(() => routeNotification(router, data));
+      routeNotification(router, data);
     });
     return () => cancelAnimationFrame(raf);
   }, [lastNotificationResponse, navState?.key, router]);
