@@ -6,13 +6,14 @@ import { TabRouter } from 'expo-router/build/react-navigation/routers/TabRouter'
 import { read } from '../__tests__/read-source';
 import { redirectSystemPath } from '../app/+native-intent';
 import type { Href } from 'expo-router';
-import { bindNavigation, forgetNext, leaveSheet, openSos, SHEET_ROUTES, transitionFinished } from './leaveSheet';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { bindNavigation, forgetNext, leaveLink, leaveSheet, openSos, SHEET_ROUTES, transitionFinished } from './leaveSheet';
 import { routeNotification } from './routeNotification';
 
 const selectCrew = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 vi.mock('@festie/shared/stores', () => ({
   useCrewStore: { getState: () => ({ activeCrew: null, selectCrew }) },
-  useFestivalStore: { getState: () => ({ currentFestivalId: null, currentFestival: null, selectFestival: vi.fn() }) },
+  useFestivalStore: { getState: () => ({ currentFestivalId: null, currentFestival: null, selectFestival: () => Promise.resolve() }) },
   useLiveLocationStore: { getState: () => ({ loadActiveSos: vi.fn() }) },
 }));
 
@@ -21,7 +22,7 @@ interface State { key: string; type: string; stale: false; index: number; routeN
 type Reducer = { getStateForAction: (state: State, action: object, screens: object) => { state: State; affectedRouteKey?: string } | string };
 
 const TABS = ['index', 'picks', 'map', 'crew'];
-const SCREENS = ['(tabs)', 'grid', 'compass', 'set/[setId]'];
+const SCREENS = ['(tabs)', 'grid', 'compass', 'set/[setId]', 'admin/festival-edit', 'manage/profile', 'join/[code]'];
 const node = (route: string, children: object[] = []) => ({ route, children, dynamic: null, contextKey: route });
 const ROUTE_TREE = node('', SCREENS.map((s) => node(s, s === '(tabs)' ? TABS.map((name) => node(name)) : [])));
 
@@ -66,6 +67,7 @@ const navigation = {
 const router = {
   push: (href: Href) => goTo('PUSH', href),
   dismissTo: (href: Href) => goTo('POP_TO', href),
+  replace: (href: Href) => goTo('REPLACE', href),
 };
 function goTo(type: string, href: Href) {
   const [, screen, tab] = (typeof href === 'string' ? href : href.pathname).split('/');
@@ -250,12 +252,72 @@ describe('an SOS', () => {
     expect(screens()).toEqual(['(tabs)', 'compass']);
   });
 
-  it('pushes its screen when no sheet is open, so an edit under it is kept', () => {
+  it('goes back to the one copy of the tabs from the grid, also with no sheet open', () => {
     open('grid');
     tapSos();
-    expect(log).toEqual(['PUSH (tabs)/crew']);
+    expect(log).toEqual(['POP_TO (tabs)/crew']);
+    expectCrewAlone();
     openCompass();
-    expect(log).toEqual(['PUSH (tabs)/crew', 'PUSH compass']);
+    expect(screens()).toEqual(['(tabs)', 'compass']);
+  });
+
+  it.each([['admin/festival-edit'], ['manage/profile']])('keeps %s under it, with or without a sheet above, and a second tap adds nothing', (edit) => {
+    for (const above of [[edit], [edit, 'set/[setId]']]) {
+      forgetNext();
+      open(...above);
+      const start = Date.now();
+      tapSos();
+      expect(Date.now() - start).toBe(0);
+      expect(screens()).toEqual(['(tabs)', edit, '(tabs)']);
+      tapSos();
+      expect(screens()).toEqual(['(tabs)', edit, '(tabs)']);
+    }
+  });
+
+  it('opens above the only screen when no tabs are open', () => {
+    root = { ...root, index: 0, routes: [{ key: 'compass-1', name: 'compass' }] };
+    tapSos();
+    expect(screens()).toEqual(['compass', '(tabs)']);
+  });
+});
+
+describe('an open artist sheet', () => {
+  const openArtist = () => useArtistSheetStore.getState().open({ title: 'Kestrel', artists: [] });
+  const isOpen = () => useArtistSheetStore.getState().isOpen;
+  afterEach(() => useArtistSheetStore.getState().close());
+
+  it.each([
+    ['an SOS', [], () => openSos(router, '/compass')],
+    ['an SOS above a set', ['set/[setId]'], () => openSos(router, '/compass')],
+    ['another screen', ['set/[setId]'], showOnMap],
+    ['another notification', ['grid'], () => routeNotification(router, { deepLink: 'https://festie.us/picks' })],
+  ])('closes at once for %s', (_name, above, leave) => {
+    open(...above);
+    openArtist();
+    leave();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('stays when a tap has no screen to open', () => {
+    openArtist();
+    routeNotification(router, {});
+    expect(isOpen()).toBe(true);
+  });
+});
+
+describe('a link screen that leads to a tab', () => {
+  it('goes back to the open tabs', () => {
+    open('grid', 'join/[code]');
+    leaveLink(router, '/(tabs)/crew');
+    expect(screens()).toEqual(['(tabs)']);
+    expect(tabShown()).toBe('crew');
+  });
+
+  // Going back would ask about the edit on a screen that the link covers, so nothing would happen.
+  it('opens the tabs in its own place above an edit screen', () => {
+    open('admin/festival-edit', 'join/[code]');
+    leaveLink(router, '/(tabs)/crew');
+    expect(screens()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
   });
 });
 
@@ -264,8 +326,21 @@ describe('another notification', () => {
     routeNotification(router, { deepLink: 'https://festie.us/picks' });
     expect(log).toEqual(['close']);
     transitionFinished();
-    expect(log).toEqual(['close', 'PUSH (tabs)/picks']);
+    expect(log).toEqual(['close', 'POP_TO (tabs)/picks']);
     expect(screens()).toEqual(['(tabs)']);
+  });
+
+  it.each([['picks', 'picks'], ['map', 'map'], ['crew', 'crew'], ['?festival=f1', 'index']])('opens the tab of festie.us/%s from the grid without a second copy of the tabs', (path, tab) => {
+    open('grid');
+    routeNotification(router, { deepLink: `https://festie.us/${path}`, festivalId: 'f1' });
+    expect(screens()).toEqual(['(tabs)']);
+    expect(tabShown()).toBe(tab);
+  });
+
+  it('keeps an edit screen under the tab it opens', () => {
+    open('admin/festival-edit');
+    routeNotification(router, { deepLink: 'https://festie.us/picks' });
+    expect(screens()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
   });
 
   it('leaves the sheet open when it has no screen to open', () => {

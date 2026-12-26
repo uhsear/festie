@@ -4,9 +4,13 @@
  * So the sheet closes first, and only then the next screen opens. An SOS does not wait.
  */
 import type { Href, ImperativeRouter } from 'expo-router';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
 
 /** The first segment of each route that app/_layout.tsx presents as a form sheet. */
 export const SHEET_ROUTES = ['set', 'meeting-point-new'];
+
+/** The first segment of each organizer route. A form there can hold unsaved text. */
+const EDIT_ROUTES = ['admin', 'manage'];
 
 /** Goes on after this time when the system does not report the end of the slide. */
 export const CLOSE_MAX_MS = 700;
@@ -49,6 +53,9 @@ function closeSheet(): boolean {
   return false;
 }
 
+/** The artist sheet is no screen: left open, it moves from the closed set to the root and covers the next screen. */
+const closeArtist = () => useArtistSheetStore.getState().close();
+
 /** Forgets the screen that waits for the sheet, for example after a sign-out. */
 export function forgetNext(): void {
   clearTimeout(guard);
@@ -73,6 +80,7 @@ export function transitionFinished(): void {
  */
 export function leaveSheet(go: () => void): void {
   if (sosOpened) return;
+  closeArtist();
   if (next) {
     next = go;
     return;
@@ -85,16 +93,41 @@ export function leaveSheet(go: () => void): void {
   guard = setTimeout(goOn, CLOSE_MAX_MS);
 }
 
+/** Whether tabs are open, and whether an organizer's screen stands above them. */
+function openScreens(): { tabs: boolean; edit: boolean } {
+  let state = navigation?.isReady() ? navigation.getRootState() : undefined;
+  // The router wraps the stack of the app in one route of its own.
+  while (state?.routes[0]?.name === '__root') state = state.routes[0].state;
+  const names = state?.routes.slice(0, (state.index ?? 0) + 1).map((route) => route.name) ?? [];
+  const tabs = names.lastIndexOf('(tabs)');
+  return { tabs: tabs !== -1, edit: names.slice(tabs + 1).some((name) => EDIT_ROUTES.includes(name.split('/')[0]!)) };
+}
+
+/**
+ * Opens a screen from a tap outside the screens, such as a notification. A push of a tab from the Grid makes a second
+ * copy of the tabs, so a tab goes back to the open one. Above an edit screen it is a push, because going back drops the edit.
+ */
+export function openScreen(router: Pick<ImperativeRouter, 'push' | 'dismissTo'>, href: Href): void {
+  const path = typeof href === 'string' ? href : href.pathname;
+  const { tabs, edit } = openScreens();
+  if (path.startsWith('/(tabs)') && tabs && !edit) router.dismissTo(href);
+  else router.push(href);
+}
+
+/** Sends a link screen to a tab: back to the open tabs, or in its own place above an edit screen, which going back would drop. */
+export function leaveLink(router: Pick<ImperativeRouter, 'replace' | 'dismissTo'>, href: Href): void {
+  if (openScreens().edit) router.replace(href);
+  else router.dismissTo(href);
+}
+
 /** Opens the screen of an SOS in the same step as the sheet closes, in place of any screen that waits. */
 export function openSos(router: Pick<ImperativeRouter, 'push' | 'dismissTo'>, href: Href): void {
+  closeArtist();
   const closing = closeSheet() || next !== null || sosOpened;
   forgetNext();
   if (closing) {
     sosOpened = true;
     guard = setTimeout(goOn, CLOSE_MAX_MS);
   }
-  const path = typeof href === 'string' ? href : href.pathname;
-  // Under the sheet can be a screen above the tabs, such as the Grid. A push there makes a second copy of the tabs.
-  if (closing && path.startsWith('/(tabs)')) router.dismissTo(href);
-  else router.push(href);
+  openScreen(router, href);
 }
