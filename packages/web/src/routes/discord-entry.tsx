@@ -11,12 +11,8 @@ import { useIdentities } from '../hooks/useIdentities';
 import { useReauthPrompt } from '../hooks/useReauthPrompt';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { authReady, isAuthenticated } from './auth-guard';
-import AuthLayout from '../components/auth/AuthLayout';
-import Button from '../components/ui/Button';
-
-// Local, not in DISCORD_COPY: the web festie-shared chunk has no byte budget left.
-const UNAVAILABLE = 'Discord sign-in is not available yet. Check back soon.';
-const linkClass = 'mt-3 inline-flex min-h-11 items-center text-accent-aqua underline underline-offset-2';
+import MessagePage from '../components/auth/MessagePage';
+import Button, { buttonClasses } from '../components/ui/Button';
 
 /**
  * Resolves with whether the visitor really has a session. authReady() trusts a persisted user without
@@ -38,10 +34,9 @@ function useDiscordAvailability() {
 
 function ProvidersFailed({ retry }: { retry: () => void }) {
   return (
-    <>
-      <p role="alert" className="text-[length:var(--font-size-14)] text-text-secondary">{PROVIDER_COPY.loadFailed}</p>
-      <Button variant="secondary" fullWidth className="mt-2" onClick={retry}>{PROVIDER_COPY.tryAgain}</Button>
-    </>
+    <MessagePage role="alert" title={PROVIDER_COPY.loadFailedTitle} line={PROVIDER_COPY.loadFailedLine}>
+      <Button size="lg" onClick={retry}>{PROVIDER_COPY.tryAgain}</Button>
+    </MessagePage>
   );
 }
 
@@ -65,29 +60,23 @@ export function DiscordSigninPage() {
 
   return (
     <RenderErrorBoundary name="discord-signin">
-      <AuthLayout subtitle="Discord">
-        <div className="relative z-[1] w-full max-w-[360px] text-left">
-          {signedIn ? (
-            <>
-              <p role="status" className="text-text-primary">{DISCORD_COPY.alreadySignedIn}</p>
-              <Link to="/cards" className={linkClass}>
-                {DISCORD_COPY.goHome}
-              </Link>
-            </>
-          ) : signedIn === false && discord.state === 'off' ? (
-            <>
-              <p role="status" className="text-text-primary">{UNAVAILABLE}</p>
-              <Link to="/login" className={linkClass}>
-                {DISCORD_COPY.backToSignIn}
-              </Link>
-            </>
-          ) : discord.state === 'failed' ? (
-            <ProvidersFailed retry={discord.retry} />
-          ) : (
-            <p role="status" className="text-text-secondary">{DISCORD_COPY.connecting}</p>
-          )}
-        </div>
-      </AuthLayout>
+      {signedIn ? (
+        <MessagePage role="status" picture="done" title={DISCORD_COPY.alreadySignedIn}>
+          <Link to="/cards" className={buttonClasses({ size: 'lg' })}>
+            {DISCORD_COPY.openFestie}
+          </Link>
+        </MessagePage>
+      ) : signedIn === false && discord.state === 'off' ? (
+        <MessagePage role="status" title={DISCORD_COPY.unavailableTitle} line={DISCORD_COPY.unavailable}>
+          <Link to="/login" className={buttonClasses({ size: 'lg' })}>
+            {DISCORD_COPY.backToSignIn}
+          </Link>
+        </MessagePage>
+      ) : discord.state === 'failed' ? (
+        <ProvidersFailed retry={discord.retry} />
+      ) : (
+        <MessagePage title={PROVIDER_COPY.providerLabel.discord} waiting={DISCORD_COPY.connecting} />
+      )}
     </RenderErrorBoundary>
   );
 }
@@ -104,6 +93,8 @@ export function DiscordLinkPage() {
   const [busy, setBusy] = useState(false);
   const alreadyLinked = identities.some((i) => i.provider === 'discord');
   const started = useRef(false);
+  const attempt = useRef<AbortController | null>(null);
+  useEffect(() => () => attempt.current?.abort(), []);
 
   // The route guard trusts a persisted user; an expired cookie would leave this page failing with 401s, so send that visitor to sign in.
   useEffect(() => {
@@ -121,10 +112,11 @@ export function DiscordLinkPage() {
   const link = async () => {
     setBusy(true);
     setError('');
+    const { signal } = (attempt.current = new AbortController());
     try {
-      await startDiscordLink(ask);
+      await startDiscordLink(ask, signal);
     } catch (err) {
-      setError(mapErrorToUserMessage(err, DISCORD_COPY.signInFailed));
+      setError(mapErrorToUserMessage(err, DISCORD_COPY.failedLine));
     } finally {
       setBusy(false);
     }
@@ -140,36 +132,33 @@ export function DiscordLinkPage() {
 
   return (
     <RenderErrorBoundary name="discord-link">
-      <AuthLayout subtitle="Discord">
-        <div className="relative z-[1] w-full max-w-[360px] text-left">
-          {alreadyLinked ? (
-            <>
-              <p role="status" className="text-text-primary">{DISCORD_COPY.alreadyLinked}</p>
-              <Link to="/account" className={linkClass}>
-                {DISCORD_COPY.goHome}
-              </Link>
-            </>
-          ) : discord.state === 'off' ? (
-            <>
-              <p role="status" className="text-text-primary">{UNAVAILABLE}</p>
-              <Link to="/account" className={linkClass}>
-                {DISCORD_COPY.goHome}
-              </Link>
-            </>
-          ) : discord.state === 'failed' ? (
-            <ProvidersFailed retry={discord.retry} />
-          ) : (
-            <>
-              {error && <p role="alert" className="mb-3 text-[var(--color-text-danger)] text-[length:var(--font-size-14)]">{error}</p>}
-              <p className="mb-3 text-sm text-text-secondary">{DISCORD_COPY.roleNotice}</p>
-              <Button variant="primary" fullWidth isLoading={busy} disabled={!verified || discord.state !== 'on'} onClick={() => void link()}>
-                {DISCORD_COPY.link}
-              </Button>
-            </>
-          )}
-        </div>
-        {reauthDialog}
-      </AuthLayout>
+      {alreadyLinked ? (
+        <MessagePage role="status" title={PROVIDER_COPY.linked(PROVIDER_COPY.providerLabel.discord)} line={DISCORD_COPY.alreadyLinked}>
+          <Link to="/account" className={buttonClasses({ size: 'lg' })}>
+            {DISCORD_COPY.openFestie}
+          </Link>
+        </MessagePage>
+      ) : discord.state === 'off' ? (
+        <MessagePage role="status" title={DISCORD_COPY.unavailableTitle} line={DISCORD_COPY.unavailable}>
+          <Link to="/account" className={buttonClasses({ size: 'lg' })}>
+            {DISCORD_COPY.openFestie}
+          </Link>
+        </MessagePage>
+      ) : discord.state === 'failed' ? (
+        <ProvidersFailed retry={discord.retry} />
+      ) : (
+        // One page for "Link Discord" and its failure, so the button keeps the focus.
+        <MessagePage role={error ? 'alert' : undefined} title={error ? DISCORD_COPY.failedTitle : DISCORD_COPY.link} line={error || DISCORD_COPY.roleNotice}>
+          <Button size="lg" isLoading={busy} disabled={!verified || discord.state !== 'on'} onClick={() => void link()}>
+            {error ? PROVIDER_COPY.tryAgain : DISCORD_COPY.link}
+          </Button>
+          {/* Only a real page load replaces a load of Discord that already started. After a failure none is on its way. */}
+          <Link to="/account" reloadDocument={!error} onClick={() => attempt.current?.abort()} className={buttonClasses({ variant: 'secondary', size: 'lg' })}>
+            {DISCORD_COPY.notNow}
+          </Link>
+        </MessagePage>
+      )}
+      {reauthDialog}
     </RenderErrorBoundary>
   );
 }

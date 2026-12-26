@@ -3,7 +3,7 @@ import { Link, useSearch } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
 import { verifyEmailFailure } from '@festie/shared/services/api';
 import { AUTH_COPY } from '@festie/shared/constants';
-import BrandWordmark from '../components/brand/BrandWordmark';
+import { HomeName } from '../components/auth/AuthBrand';
 import GuestFooter from '../components/layout/GuestFooter';
 import Button, { buttonClasses } from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -100,18 +100,11 @@ function VerifyEmailPageInner() {
   }
 
   return (
-    // shortcut: the frame of components/auth/MessagePage of the Discord pages, use that one when both are on main.
+    // The frame of components/auth/MessagePage. That one speaks its news in a live region; here the focus moves to the news.
     // 16px at the sides also at large text, where rem padding would cut a long word of the title.
     <div className="relative z-[1] flex w-[calc(100vw-32px)] max-w-[44rem] flex-1 flex-col">
-      <Link
-        to="/"
-        aria-label="Festie home"
-        className="inline-flex min-h-11 items-center self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-      >
-        {/* Undoes the clear space inside the drawing, as AuthBrand does, so the F stands over the legal links. */}
-        <BrandWordmark className="-ml-[4px]" />
-      </Link>
-      <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6">{page}</div>
+      <HomeName />
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 pt-2 pb-6">{page}</div>
       <GuestFooter />
     </div>
   );

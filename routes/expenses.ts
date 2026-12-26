@@ -346,16 +346,17 @@ export default function createExpenseRoutes(deps: RouteDeps) {
       try {
         const crewId = sanitizeIdentifier((req.validatedParams as Params).crewId);
 
-        const [balancesCents, currency] = await Promise.all([
-          stores.expenses.getBalancesCents(crewId),
+        const [{ balances: balancesCents, left }, currency] = await Promise.all([
+          stores.expenses.computeLedger(crewId),
           stores.expenses.getCurrency(crewId),
         ]);
         const settlements = simplifyDebts(balancesCents);
 
         // Attach payee payment handles (only for users who actually receive a
-        // transfer in this plan). Handles are optional/nullable.
-        const payeeIds = [...new Set(settlements.map((s: any) => s.toUserId))];
-        const userMap = payeeIds.length ? await stores.users.getByIds(payeeIds) : new Map();
+        // transfer in this plan). Handles are optional/nullable. The people who
+        // left with an open balance are read too, for their names only.
+        const userIds = [...new Set([...settlements.map((s: any) => s.toUserId), ...left.map((l: any) => l.userId)])];
+        const userMap = userIds.length ? await stores.users.getByIds(userIds) : new Map();
         const settlementsWithHandles = settlements.map((s: any) => {
           const payee = userMap.get(s.toUserId);
           return {
@@ -383,7 +384,18 @@ export default function createExpenseRoutes(deps: RouteDeps) {
           balance: b.balanceCents / 100,
         }));
 
-        return sendSuccess(res, { balances, settlements: settlementsWithHandles, currency });
+        const leftBalances = left.map((l: any) => ({
+          userId: l.userId,
+          username: crewNameOf(userMap.get(l.userId), 'A deleted member'),
+          balance: l.balanceCents / 100,
+        }));
+
+        return sendSuccess(res, {
+          balances,
+          settlements: settlementsWithHandles,
+          currency,
+          ...(leftBalances.length > 0 && { left: leftBalances }),
+        });
       } catch (err) {
         log.error('get settlement plan failed', { error: (err as NodeJS.ErrnoException).message });
         return sendError(res, 500, 'Failed to load settlement plan', ErrorCodes.INTERNAL_ERROR);

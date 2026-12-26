@@ -9,6 +9,7 @@ import EmptyState from '../../components/EmptyState';
 import LoadErrorState from '../../components/LoadErrorState';
 import LoadingState from '../../components/LoadingState';
 import { useAnnounce } from '../../hooks/useAnnounce';
+import { leaveLink } from '../../lib/leaveSheet';
 
 /**
  * Festival route reached via festie.us/f/<slug>[?view=lineup|times] (universal link or festie:// link).
@@ -63,7 +64,7 @@ export default function FestivalLinkScreen() {
       if (cancelled) return;
       // After a failed switch the tabs show the previous festival, so its remembered view must not change.
       const scheduleView = switched ? scheduleViewForLink(view) : undefined;
-      router.dismissTo(scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
+      leaveLink(router, scheduleView ? { pathname: '/(tabs)', params: { scheduleView } } : '/(tabs)');
     })();
     return () => { cancelled = true; };
   }, [slug, view, router, attempt]);
@@ -86,7 +87,7 @@ export default function FestivalLinkScreen() {
               setAttempt((n) => n + 1);
             },
           }}
-          secondaryAction={{ label: 'Browse the lineup', onPress: () => router.dismissTo('/(tabs)') }}
+          secondaryAction={{ label: 'Browse the lineup', onPress: () => leaveLink(router, '/(tabs)') }}
         />
       ) : outcome === 'missing' ? (
         <EmptyState
@@ -96,7 +97,7 @@ export default function FestivalLinkScreen() {
           title="Festival not found"
           message={MISSING_LINE}
           action={{ label: 'Open on web', onPress: () => void WebBrowser.openBrowserAsync(buildFestivalPageUrl(slug)) }}
-          secondaryAction={{ label: 'Browse the lineup', onPress: () => router.dismissTo('/(tabs)') }}
+          secondaryAction={{ label: 'Browse the lineup', onPress: () => leaveLink(router, '/(tabs)') }}
         />
       ) : (
         <LoadingState label="Opening festival" />

@@ -57,7 +57,7 @@ export const lazyRouteComponent: typeof tanstackLazyRouteComponent = (importer, 
 // text fallback and eliminates the visible layout jolt when content arrives.
 // `guestFooter` adds the legal footer to a sign-in page, inside the same boundary: it appears with the page
 // and never beside the fallback, where it sat at the bottom of the screen and jumped when the page replaced it.
-// It is as wide as the column of AuthLayout, so it starts below the FESTIE name. verify-email has its own frame and draws its own.
+// It is as wide as the column of AuthLayout, so it starts below the FESTIE name. The message pages (Discord, verify-email) are wider and draw their own.
 function GuestFooterForGuests() {
   const isGuest = useAuthStore((s) => !s.user);
   return isGuest ? <GuestFooter className="max-w-[420px]" /> : null;
@@ -195,9 +195,9 @@ const ManagePage = withSkeleton(lazyRouteComponent(loadManage), MinimalFallback)
 const LoginPage = withSkeleton(lazyRouteComponent(loadLogin), MinimalFallback, { guestFooter: true });
 const RegisterPage = withSkeleton(lazyRouteComponent(loadRegister), RegisterFallback, { guestFooter: true });
 const FinishSignupPage = withSkeleton(lazyRouteComponent(loadFinishSignup), MinimalFallback, { guestFooter: true });
-const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback, { guestFooter: true });
-const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback, { guestFooter: true });
-const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback, { guestFooter: true });
+const LoginDiscordPage = withSkeleton(lazyRouteComponent(loadLoginDiscord), MinimalFallback);
+const DiscordSigninPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordSigninPage'), MinimalFallback);
+const DiscordLinkPage = withSkeleton(lazyRouteComponent(loadDiscordEntry, 'DiscordLinkPage'), MinimalFallback);
 const ForgotPasswordPage = withSkeleton(lazyRouteComponent(loadForgot), MinimalFallback, { guestFooter: true });
 const ResetPasswordPage = withSkeleton(lazyRouteComponent(loadReset), MinimalFallback, { guestFooter: true });
 const VerifyEmailPage = withSkeleton(lazyRouteComponent(loadVerifyEmail), MinimalFallback);

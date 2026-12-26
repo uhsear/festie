@@ -128,7 +128,7 @@ describe('rate-limiting: the refusal a person sees', () => {
     assert.equal(res.status, 429);
     assert.ok(res.headers['retry-after']);
     assert.equal(res.headers['cache-control'], 'no-store', 'the address can hold a token');
-    assert.match(res.headers['content-type'], /^text\/html/);
+    assert.match(String(res.headers['content-type']), /^text\/html/);
     assert.match(res.text, /<h1>Too many tries<\/h1>/);
     assert.match(res.text, /<a class="ds-cta" href="">Try again<\/a>/);
   });

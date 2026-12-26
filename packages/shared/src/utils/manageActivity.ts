@@ -21,9 +21,9 @@ const dayHeading = (ms: number, now: number) => {
 export const activityTime = (ms: number) =>
   new Date(ms).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
 
-/** Runs of entries under one day heading, in the order given. `ms` is NaN for an unreadable date. */
-export function groupActivityByDay(entries: readonly ManageActivityEntry[], now = Date.now()) {
-  const groups: { heading: string; items: { entry: ManageActivityEntry; ms: number }[] }[] = [];
+/** Runs of entries under one day heading, in the order given. `ms` is NaN for an unreadable date. The inbox uses it too. */
+export function groupActivityByDay<T extends { createdAt: string }>(entries: readonly T[], now = Date.now()) {
+  const groups: { heading: string; items: { entry: T; ms: number }[] }[] = [];
   for (const entry of entries) {
     const ms = Date.parse(entry.createdAt);
     const heading = Number.isNaN(ms) ? COPY.earlier : dayHeading(ms, now);

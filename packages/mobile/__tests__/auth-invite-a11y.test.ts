@@ -20,7 +20,7 @@ describe('R2 auth and invite (source-level guards)', () => {
   it('the join screen drops the invite on every button that leaves without it', () => {
     const src = read('app/join/[code].tsx');
     for (const start of ['const leave = () => {', "const goWithoutInvite = (path: '/(auth)/register' | '/(auth)/login') => {", 'label="Type an invite code"'])
-      expect(src.slice(src.indexOf(start)), start).toMatch(/^[^]{0,140}?setPendingInvite\(null\);\s+router\./);
+      expect(src.slice(src.indexOf(start)), start).toMatch(/^[^]{0,140}?setPendingInvite\(null\);\s+(router\.|leaveLink\(router, )/);
   });
 
   // The company buttons do this in lib/afterSignedIn, which has its own test.

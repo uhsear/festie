@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { emptyCrewData, retryCrewDays, useCrewStore, parseActivityPage } from './crewStore';
 import { useAuthStore } from './authStore';
+import { resetAccountStores } from './resetStores';
 import { api } from '../services/api';
 import type { Crew, CrewMember, CrewMemberStatus, CrewPoll, PollSetRef } from '../types/domain';
 import { utcDay } from '../utils/crewManage';
@@ -765,7 +766,7 @@ describe('crewStore', () => {
     it('sets error and throws on failure', async () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('boom'));
       await expect(useCrewStore.getState().loadExpenses('crew-1')).rejects.toThrow('boom');
-      expect(useCrewStore.getState().error).toBe('boom');
+      expect(useCrewStore.getState().sectionErrors.expenses).toBe('boom');
     });
 
     it('asks for the plan before the list answers, and keeps the list when the plan fails', async () => {
@@ -861,6 +862,16 @@ describe('crewStore', () => {
       vi.mocked(api.get).mockResolvedValueOnce([]).mockResolvedValueOnce({ balances: [], settlements: [] });
       await useCrewStore.getState().loadExpenses('crew-1');
       expect(useCrewStore.getState().expenseCurrency).toBe('USD');
+    });
+
+    it('loadBalances keeps who left with an open balance, and nobody once the plan names nobody', async () => {
+      const left = [{ userId: 'ben', username: 'Ben', balance: -1 }];
+      vi.mocked(api.get).mockResolvedValueOnce([]).mockResolvedValueOnce({ balances: [], settlements: [], left });
+      await useCrewStore.getState().loadExpenses('crew-1');
+      expect(useCrewStore.getState().leftBalances).toEqual(left);
+      vi.mocked(api.get).mockResolvedValueOnce([]).mockResolvedValueOnce({ balances: [], settlements: [] });
+      await useCrewStore.getState().loadExpenses('crew-1');
+      expect(useCrewStore.getState().leftBalances).toEqual([]);
     });
 
     it('setExpenseCurrency sets at once and rolls back on error', async () => {
@@ -1115,10 +1126,20 @@ describe('crewStore', () => {
       expect(useCrewStore.getState().activity).toEqual([{ id: 'a1' }]);
     });
 
-    it('sets error and throws on failure', async () => {
+    it('throws on failure and leaves the shared error empty', async () => {
       vi.mocked(api.get).mockRejectedValueOnce(new Error('nope'));
       await expect(useCrewStore.getState().loadActivity('crew-1')).rejects.toThrow('nope');
-      expect(useCrewStore.getState().error).toBe('nope');
+      expect(useCrewStore.getState().error).toBeNull();
+    });
+
+    it.each(['loadActivity', 'loadOlderActivity'] as const)('%s leaves the message of an action alone when it fails or loads', async (load) => {
+      useCrewStore.setState({ error: 'The vote failed', activityNextCursor: 'c1' });
+      vi.mocked(api.get).mockRejectedValueOnce(new Error('down'));
+      await expect(useCrewStore.getState()[load]('crew-1')).rejects.toThrow('down');
+      expect(useCrewStore.getState().error).toBe('The vote failed');
+      vi.mocked(api.get).mockResolvedValueOnce([]);
+      await useCrewStore.getState()[load]('crew-1');
+      expect(useCrewStore.getState().error).toBe('The vote failed');
     });
 
     it('loadOlderActivity appends page 2 and a later loadActivity keeps it', async () => {
@@ -1617,6 +1638,92 @@ describe('crewStore', () => {
       await useCrewStore.getState().selectCrew('crew-2').catch(() => {});
       expect(useCrewStore.getState().sectionStatus.expenses).toBe('idle');
       vi.mocked(api.get).mockReset();
+    });
+  });
+
+  describe.each([
+    ['polls', 'loadPolls'],
+    ['meetingPoints', 'loadMeetingPoints'],
+    ['packing', 'loadPacking'],
+    ['rides', 'loadRides'],
+    ['expenses', 'loadExpenses'],
+    ['statuses', 'loadStatuses'],
+  ] as const)('a failed load of %s', (key, loader) => {
+    const none = { polls: null, meetingPoints: null, packing: null, rides: null, expenses: null, statuses: null };
+    const store = () => useCrewStore.getState();
+    const body = { polls: [], meetingPoints: [], items: [], offers: [], expenses: [], statuses: [], balances: [], settlements: [], currency: 'EUR' };
+    const crewB: Crew = { ...mockCrew, id: 'crew-B' };
+    const failLoad = async (message = 'down') => {
+      vi.mocked(api.get).mockRejectedValue(new Error(message));
+      await store()[loader]('crew-1').catch(() => {});
+    };
+    const failVote = async () => {
+      vi.mocked(api.post).mockRejectedValueOnce(new Error('down'));
+      await store().votePoll('crew-1', 'p1', [0]).catch(() => {});
+    };
+    beforeEach(() => useCrewStore.setState({ ...emptyCrewData(), activeCrew: mockCrew, error: null }));
+    afterEach(() => void vi.mocked(api.get).mockReset());
+
+    it('stays with its section until that section loads, and never reaches `error`', async () => {
+      const others = { ...none, polls: 'old polls', rides: 'old rides' };
+      useCrewStore.setState({ sectionErrors: others });
+      await failLoad();
+      expect(store()).toMatchObject({ error: null, sectionErrors: { ...others, [key]: 'down' } });
+
+      vi.mocked(api.get).mockResolvedValue(body);
+      const again = store()[loader]('crew-1');
+      expect(store().sectionErrors[key]).toBe('down');
+      await again;
+      expect(store()).toMatchObject({ error: null, sectionErrors: { ...others, [key]: null } });
+    });
+
+    it('is told also when the section on screen stays loaded', async () => {
+      vi.mocked(api.get).mockResolvedValue(body);
+      await store()[loader]('crew-1');
+      await failLoad();
+      // The statuses have no load status of their own.
+      if (key !== 'statuses') expect(store().sectionStatus[key]).toBe('loaded');
+      expect(store().sectionErrors[key]).toBe('down');
+    });
+
+    it.each(['before', 'during', 'after'])('keeps the message of an action that fails with the same words %s it', async (when) => {
+      if (when === 'before') await failVote();
+      vi.mocked(api.get).mockRejectedValue(new Error('down'));
+      const load = store()[loader]('crew-1').catch(() => {});
+      if (when === 'during') await failVote();
+      await load;
+      if (when === 'after') await failVote();
+      expect(store().error).toBe('down');
+      expect(store().sectionErrors[key]).toBe('down');
+
+      vi.mocked(api.get).mockResolvedValue(body);
+      await store()[loader]('crew-1');
+      expect(store().error).toBe('down');
+    });
+
+    it('never marks another crew, and a crew switch or sign-out clears it', async () => {
+      await failLoad();
+      vi.mocked(api.get).mockRejectedValue(new Error('no crew'));
+      await store().selectCrew('crew-B').catch(() => {});
+      expect(store().sectionErrors).toEqual(none);
+
+      let failLate!: (e: Error) => void;
+      useCrewStore.setState({ activeCrew: mockCrew });
+      vi.mocked(api.get).mockReturnValue(new Promise((_, reject) => (failLate = reject)));
+      const late = store()[loader]('crew-1');
+      useCrewStore.setState({ ...emptyCrewData(), activeCrew: crewB });
+      failLate(new Error('late'));
+      await late;
+      expect(store().sectionErrors).toEqual(none);
+
+      const mine = { ...none, [key]: 'crew B failed' };
+      useCrewStore.setState({ sectionErrors: mine });
+      vi.mocked(api.get).mockResolvedValue(body);
+      await store()[loader]('crew-1');
+      expect(store().sectionErrors).toEqual(mine);
+
+      resetAccountStores();
+      expect(store().sectionErrors).toEqual(none);
     });
   });
 
