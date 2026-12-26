@@ -37,12 +37,6 @@
       "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
     },
     {
-      "file": "src/components/account/DiscordConsentDialog.tsx",
-      "rule": "button-class",
-      "max": 2,
-      "reason": "Offender today. The size and variant of Button replace the class, then the entry is deleted."
-    },
-    {
       "file": "src/components/account/EmailSection.tsx",
       "rule": "button-class",
       "max": 1,

@@ -331,12 +331,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "app/discord/[action].tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
       "file": "app/festival-mode.tsx",
       "rule": "title",
       "max": 1,
@@ -1624,18 +1618,6 @@
       "file": "components/CrewTabBar.tsx",
       "rule": "raw-press",
       "max": 1,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
-      "file": "components/DiscordConsentHost.tsx",
-      "rule": "title",
-      "max": 1,
-      "reason": "Offender today. typeStyle('display-sm') replaces the old title role, then the entry is deleted."
-    },
-    {
-      "file": "components/DiscordSharingRow.tsx",
-      "rule": "raw-press",
-      "max": 2,
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
