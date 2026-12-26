@@ -15,7 +15,7 @@ vi.mock('@festie/shared/stores', () => ({
 
 const push = vi.fn();
 const tap = (path: string, extra: Record<string, unknown> = {}) =>
-  routeNotification({ push }, { festivalId: 'f2', deepLink: `https://festie.us${path}`, ...extra });
+  routeNotification({ push, dismissTo: vi.fn() }, { festivalId: 'f2', deepLink: `https://festie.us${path}`, ...extra });
 
 beforeEach(() => {
   vi.clearAllMocks();

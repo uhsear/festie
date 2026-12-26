@@ -24,7 +24,7 @@ vi.mock('@tanstack/react-router', () => ({
 
 // Today's pick, whatever day is selected, and the strip's own hook, which is null on another day.
 const nowNext = vi.hoisted(() => ({ today: vi.fn<() => unknown>(() => null), focus: vi.fn<() => unknown>(() => null) }));
-vi.mock('./NowNextStrip', () => ({ useNowNextToday: nowNext.today, useNowNextFocus: nowNext.focus }));
+vi.mock('../../hooks/useNowNext',() => ({ useNowNextToday: nowNext.today, useNowNextFocus: nowNext.focus }));
 
 vi.mock('../../hooks/useHaptics', () => ({
   useHaptics: () => ({

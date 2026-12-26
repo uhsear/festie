@@ -727,6 +727,34 @@ describe('facing', () => {
     expect(guide.now.facing.usable).toBe(false);
   });
 
+  it.each([
+    ['ios', 'face down', { roll: rad(180) }], ['ios', 'on its long side', { roll: rad(80) }],
+    ['android', 'face down', { roll: rad(180) }], ['android', 'on its long side', { roll: rad(80) }],
+  ] as const)('%s: opened %s, it says to hold the phone flat from the start, and a tap changes nothing', async (os, _, wrong) => {
+    await phone(os);
+    const guide = await open();
+    await hold(1_000, 10, { magHeading: 100 }, wrong);
+    expect(guide.now.facing).toMatchObject({ usable: false, source: 'none' });
+    guide.now.faceIt(250);
+    await hold(500, 10, { magHeading: 100 }, wrong);
+    expect(guide.now.facing).toMatchObject({ usable: false, source: 'none' });
+    expect(guide.now.heading.value).toBeNull();
+    await hold(1_000, 100, { magHeading: 100 });
+    expect(guide.now.facing).toMatchObject({ usable: true, source: 'compass' });
+    expect(guide.now.heading.value?.deg).toBeCloseTo(100);
+  });
+
+  it.each([['a rotation sensor', [4, 5]], ['only a compass', [4]]])('with %s, no word about the pose before the first sample', async (_, has) => {
+    h.has = has;
+    const guide = await open();
+    // Frames only: no sensor has spoken yet.
+    for (let i = 0; i < 25; i++) {
+      await wait(20);
+      h.frames.forEach((f) => f.active && f.run({ timeSincePreviousFrame: 20 }));
+      expect(guide.now.facing.usable).toBe(true);
+    }
+  });
+
   it('a compass that needs calibration never gives a small error', async () => {
     const guide = await open();
     await hold(1_000, 10, { magHeading: 100, accuracy: 0 });

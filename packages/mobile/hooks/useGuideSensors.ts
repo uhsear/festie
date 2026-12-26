@@ -308,7 +308,7 @@ function facingOf(c: Core, h: Heading | null, t: number): Facing {
   'worklet';
   const { s } = c;
   return {
-    usable: s.rel === null || s.usable,
+    usable: s.usable,
     source: headingSource(s, t),
     // An absolute rotation sensor has a compass inside it.
     hasCompass: c.heard || (s.absolute && s.rel !== null) || !isDue(c.startedAt, t, COMPASS_WAIT_MS),
