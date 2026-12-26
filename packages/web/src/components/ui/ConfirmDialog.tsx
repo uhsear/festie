@@ -37,6 +37,8 @@ interface Props {
   error?: string;
   /** Where focus lands on close when the opener is gone, for example a button in a sheet that closed. */
   returnFocusTo?: () => HTMLElement | null;
+  /** A third way out, above the last row. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -57,6 +59,7 @@ export default function ConfirmDialog({
   busy = false,
   error,
   returnFocusTo,
+  children,
 }: Props) {
   // A password prompt raised by the confirmed action replaces this dialog. Once it has,
   // stay hidden until the caller closes this one or the request ends, so it does not flash
@@ -82,6 +85,7 @@ export default function ConfirmDialog({
         />
       }
     >
+      {children}
       {error && (
         <p role="alert" className="text-sm text-[var(--color-text-danger)] field-error-enter">
           {error}

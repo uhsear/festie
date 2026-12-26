@@ -11,9 +11,10 @@ interface UserMenuAccountSectionProps {
   user: { isAdmin?: boolean; organizations?: ReadonlyArray<unknown> };
   onClose: () => void;
   onLogout: () => void;
+  asking?: boolean;
 }
 
-export default function UserMenuAccountSection({ user, onClose, onLogout }: UserMenuAccountSectionProps) {
+export default function UserMenuAccountSection({ user, onClose, onLogout, asking }: UserMenuAccountSectionProps) {
   const navigate = useNavigate();
   const light = useUIStore((s) => s.theme === 'daylight');
   const setTheme = useUIStore((s) => s.setTheme);
@@ -39,7 +40,7 @@ export default function UserMenuAccountSection({ user, onClose, onLogout }: User
       <MenuRow icon={LifeBuoy} label={GUEST_LEGAL_COPY.help} opens onClick={go({ to: '/account', hash: 'help' })} />
       <MenuRow icon={Coffee} label={ACCOUNT_FIRST_LOAD_COPY.supportFestie} opens href={SUPPORT_URL_PAYPAL} />
       <MenuRow icon={Download} label={DATA_COPY.title} opens onClick={go({ to: '/account', hash: 'offline' })} />
-      <MenuRow icon={LogOut} label={COPY.auth.signOut} onClick={onLogout} />
+      <MenuRow icon={LogOut} label={COPY.auth.signOut} onClick={onLogout} busy={asking} />
     </section>
   );
 }

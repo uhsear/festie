@@ -169,7 +169,7 @@ describe('TBASection', () => {
     expect(ana).toHaveAccessibleName('Ana Cruz (Must See)');
     expect(ana!.querySelector('img')).toHaveAttribute('src', '/uploads/avatars/ana.webp?v=1');
     expect(nameless).toHaveAccessibleName('Crew member (Maybe)');
-    expect(nameless).toHaveTextContent('CM');
+    expect(nameless!.querySelectorAll('[data-letters="CM"]')).toHaveLength(1);
     // The list item already names the person, so the picture must not repeat it.
     expect(container.querySelector('[role="listitem"] [role="img"]')).toBeNull();
   });

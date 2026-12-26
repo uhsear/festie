@@ -13,14 +13,16 @@ type Scrollable = {
  * Android-only. Attach the returned ref to the FlatList or ScrollView.
  * With `keepPosition`, a success notice is only spoken: a row save in a long list keeps its place.
  * Errors still scroll up, because nothing else shows that the save failed.
+ * One notice can ask for the same with its own `keepPosition`.
  */
-export function useNoticeScroll<T>(notice: { text: string; error?: boolean } | null, opts?: { keepPosition?: boolean }) {
+export function useNoticeScroll<T>(notice: { text: string; error?: boolean; keepPosition?: boolean } | null, opts?: { keepPosition?: boolean }) {
   const ref = useRef<T>(null);
   useEffect(() => {
     if (!notice) return;
     // Android speaks the notice through its live region; announcing too would read it twice.
     if (Platform.OS !== 'android') AccessibilityInfo.announceForAccessibility(notice.text);
     if (opts?.keepPosition && !notice.error) return;
+    if (notice.keepPosition) return;
     // FlatList has scrollToOffset, ScrollView has scrollTo; their instance types do not share a shape.
     const list = ref.current as Scrollable | null;
     list?.scrollToOffset?.({ offset: 0, animated: false });

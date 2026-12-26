@@ -1,7 +1,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, onTestFinished } from 'vitest';
 import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ManageOrganization } from '@festie/shared/services/organizer';
 import { createTestQueryClient, renderWithQueryClient } from '../../test-utils';
@@ -228,6 +228,224 @@ describe('ManageArtists', () => {
         organizationId: 'org-a',
       }),
     );
+  });
+
+  describe('text typed while a save runs', () => {
+    const V2 = '2026-12-05T00:00:00.000Z';
+    const V3 = '2026-12-06T00:00:00.000Z';
+    const editForm = () => within(screen.getByRole('form', { name: /^Edit/ }));
+    const name = () => editForm().getByLabelText(/^Name/);
+    const note = () => editForm().getByLabelText('Note that tells same-name artists apart');
+    const link = () => editForm().getByLabelText('Add a link');
+    const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+    const save = () => userEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    const openRow = async () => {
+      render(org());
+      await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    };
+    const changedByOther = (over: Record<string, unknown>) =>
+      new ApiClientError('conflict', 409, 'ARTIST_CHANGED', null, false, { artist: { ...artist, ...over, updatedAt: V2 } });
+
+    it('stays, and the next save sends only that with the new version', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      type(link(), 'https://x.example');
+      mockPatch.mockImplementationOnce(async () => {
+        type(name(), 'AVELLO Live');
+        type(note(), 'NL');
+        note().focus();
+        return { status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 };
+      });
+      await save();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('Saved. 1 festival updated. What you typed after that is still here. Save again to send it.', 'success'));
+      expect(name()).toHaveValue('AVELLO Live');
+      expect(note()).toHaveValue('NL');
+      expect(note()).toHaveFocus();
+      expect(link()).toHaveValue('');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy'));
+      mockPatch.mockResolvedValueOnce({ status: 'saved', artist: { ...artist, name: 'AVELLO Live', label: 'NL', updatedAt: V3 }, festivalsUpdated: 1 });
+      await save();
+      await waitFor(() => expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a1', { expectedUpdatedAt: V2, changes: { name: 'AVELLO Live', label: 'NL' }, organizationId: 'org-a' }));
+      await waitFor(() => expect(screen.queryByRole('form', { name: /^Edit/ })).not.toBeInTheDocument());
+    });
+
+    it('stays when the save became a suggestion, and the text that was sent does not go twice', async () => {
+      await openRow();
+      type(link(), 'https://x.example');
+      mockPatch.mockImplementationOnce(async () => {
+        type(note(), 'NL');
+        return { status: 'suggested', suggestionId: 's2', message: 'Sent for review.' };
+      });
+      await save();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringMatching(/^Sent for review\. What you typed after that/), 'success'));
+      expect(link()).toHaveValue('');
+      expect(note()).toHaveValue('NL');
+    });
+
+    it('stays in view when the saved name no longer matches the search', async () => {
+      await openRow();
+      type(name(), 'Other');
+      mockPatch.mockImplementationOnce(async () => {
+        type(note(), 'NL');
+        mockGet.mockImplementation(async (path: string) => (path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [] }));
+        return { status: 'saved', artist: { ...artist, name: 'Other', updatedAt: V2 }, festivalsUpdated: 1 };
+      });
+      await save();
+      expect(await screen.findByText('No artist matches. Create it below.')).toBeInTheDocument();
+      expect(note()).toHaveValue('NL');
+    });
+
+    it('asks once, with their value, when somebody else changed the same field', async () => {
+      await openRow();
+      type(link(), 'https://x.example');
+      mockPatch.mockImplementationOnce(async () => {
+        type(name(), 'AVELLO');
+        throw changedByOther({ name: 'Avello NL' });
+      });
+      await save();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('Someone changed the name to "Avello NL". Your text is still here. Save again to use yours instead.', 'warning'));
+      expect(name()).toHaveValue('AVELLO');
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).not.toHaveAttribute('aria-busy'));
+      mockPatch.mockResolvedValueOnce({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V3 }, festivalsUpdated: 1 });
+      await save();
+      await waitFor(() => expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a1', { expectedUpdatedAt: V2, changes: { name: 'AVELLO', addLink: 'https://x.example' }, organizationId: 'org-a' }));
+      expect(mockPatch).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not open a form again that was discarded, and leaves the form opened after it alone', async () => {
+      mockGet.mockImplementation(async (path: string) =>
+        path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [artist, { ...artist, id: 'a2', name: 'Cyclops' }] },
+      );
+      await openRow();
+      type(link(), 'https://x.example');
+      let refuse: (error: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((_resolve, reject) => (refuse = reject)));
+      await save();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+      expect(screen.queryByRole('form', { name: /^Edit/ })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Cyclops' }));
+      type(note(), 'UK');
+      refuse(changedByOther({ label: 'NL' }));
+      await waitFor(() => expect(toastError).toHaveBeenCalled());
+      expect(screen.getByRole('form', { name: 'Edit Cyclops' })).toBeInTheDocument();
+      expect(name()).toHaveValue('Cyclops');
+      expect(note()).toHaveValue('UK');
+    });
+
+    it('leaves the form opened after a discarded one alone when the first save succeeds', async () => {
+      mockGet.mockImplementation(async (path: string) =>
+        path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [artist, { ...artist, id: 'a2', name: 'Cyclops' }] },
+      );
+      await openRow();
+      type(name(), 'AVELLO');
+      let answer: (value: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await save();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Edit Cyclops' }));
+      type(note(), 'UK');
+      answer({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 });
+      await waitFor(() => expect(toast).toHaveBeenCalledWith('Saved. 1 festival updated.', 'success'));
+      // The buttons come back when the save has ended.
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Avello' })).toBeEnabled());
+      expect(screen.getByRole('form', { name: 'Edit Cyclops' })).toBeInTheDocument();
+      expect(name()).toHaveValue('Cyclops');
+      expect(note()).toHaveValue('UK');
+      // The text belongs to the second artist: its save goes there, and only with what was typed.
+      mockPatch.mockResolvedValueOnce({ status: 'saved', artist: { ...artist, id: 'a2', name: 'Cyclops', label: 'UK', updatedAt: V3 }, festivalsUpdated: 0 });
+      await save();
+      await waitFor(() =>
+        expect(mockPatch).toHaveBeenLastCalledWith('/manage/artists/a2', { expectedUpdatedAt: artist.updatedAt, changes: { label: 'UK' }, organizationId: 'org-a' }),
+      );
+    });
+
+    it('closes the discard question when the save it was asked over succeeds', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      let answer: (value: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await save();
+      await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(await screen.findByText('Discard changes?')).toBeInTheDocument();
+      answer({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 });
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument());
+    });
+
+    it('stays when it is only a link', async () => {
+      await openRow();
+      type(name(), 'AVELLO');
+      mockPatch.mockImplementationOnce(async () => {
+        type(link(), 'https://x.example');
+        return { status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 };
+      });
+      await save();
+      await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('What you typed after that is still here.'), 'success'));
+      expect(link()).toHaveValue('https://x.example');
+    });
+
+    it('is safe from Edit on another artist, which is off until the answer arrives', async () => {
+      mockGet.mockImplementation(async (path: string) =>
+        path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [artist, { ...artist, id: 'a2', name: 'Cyclops' }] },
+      );
+      await openRow();
+      type(name(), 'AVELLO');
+      let answer: (value: unknown) => void = () => {};
+      mockPatch.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      await save();
+      expect(screen.getByRole('button', { name: 'Edit Cyclops' })).toBeDisabled();
+      answer({ status: 'saved', artist: { ...artist, name: 'AVELLO', updatedAt: V2 }, festivalsUpdated: 1 });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Edit Cyclops' })).toBeEnabled());
+    });
+
+    it('stays in the create form, also in a field that was sent', async () => {
+      render(org());
+      const createForm = within(screen.getByRole('form', { name: 'Create an artist' }));
+      const field = (label: string | RegExp) => createForm.getByLabelText(label);
+      type(field(/^Name/), 'New One');
+      type(field(/^Note/), 'UK');
+      type(field(/^Link/), 'https://x.example');
+      mockPost.mockImplementationOnce(async () => {
+        type(field(/^Name/), 'Next One');
+        type(field(/^Link/), 'https://y.example');
+        return { artist: { ...artist, id: 'a2', name: 'New One' } };
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(field(/^Note/)).toHaveValue(''));
+      expect(field(/^Name/)).toHaveValue('Next One');
+      expect(field(/^Link/)).toHaveValue('https://y.example');
+    });
+
+    it('stays in the create form', async () => {
+      render(org());
+      const createName = () => within(screen.getByRole('form', { name: 'Create an artist' })).getByLabelText(/^Name/);
+      const createNote = () => screen.getByLabelText('Note, only if another artist has this name');
+      type(createName(), 'New One');
+      mockPost.mockImplementationOnce(async () => {
+        type(createNote(), 'UK');
+        return { artist: { ...artist, id: 'a2', name: 'New One' } };
+      });
+      await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+      await waitFor(() => expect(createName()).toHaveValue(''));
+      expect(createNote()).toHaveValue('UK');
+    });
+  });
+
+  it('asks before Edit on another artist drops typed text', async () => {
+    mockGet.mockImplementation(async (path: string) =>
+      path.startsWith('/manage/artists/suggestions') ? { suggestions: [] } : { artists: [artist, { ...artist, id: 'a2', name: 'Cyclops' }] },
+    );
+    render(org());
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit Avello' }));
+    await userEvent.type(screen.getByLabelText('Add a link'), 'https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Cyclops' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    expect(screen.getByLabelText('Add a link')).toHaveValue('https://x.example');
+    await userEvent.click(screen.getByRole('button', { name: 'Edit Cyclops' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+    expect(within(await screen.findByRole('form', { name: 'Edit Cyclops' })).getByLabelText(/^Name/)).toHaveFocus();
+    expect(screen.getByLabelText('Add a link')).toHaveValue('');
   });
 
   it('shows the label on its own line so same-name artists differ', async () => {

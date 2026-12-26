@@ -501,6 +501,9 @@ describe('SetCard', () => {
   });
 
   describe('crew overlap', () => {
+    /** CSS draws the letters of a face from an attribute, so no text query finds them. */
+    const drawnLetters = () => [...document.querySelectorAll('.card-overlap [data-letters]')].map((el) => el.getAttribute('data-letters'));
+
     it('renders crew avatars with an accessible count label when crew data is present', () => {
       render(
         <SetCard
@@ -514,8 +517,7 @@ describe('SetCard', () => {
       // Avatars replace the bare count; the accessible label still conveys the count.
       expect(screen.getByLabelText(/2 crew members picked Daft Punk/)).toBeInTheDocument();
       // Initials avatars render for each crew member (no avatar image provided).
-      expect(screen.getByText('A')).toBeInTheDocument();
-      expect(screen.getByText('B')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['A', 'B']);
     });
 
     it('opens the set when the crew avatars are tapped', async () => {
@@ -544,14 +546,17 @@ describe('SetCard', () => {
           ]}
         />,
       );
-      expect(screen.getByText('+2')).toBeInTheDocument();
-      expect(screen.getByLabelText(/5 crew members picked Daft Punk/)).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['A', 'C', 'B', '+2']);
+      const cluster = screen.getByLabelText(/5 crew members picked Daft Punk/);
+      expect(cluster).toBeInTheDocument();
+      // The label says the count. Text here would count as a visible label that the name does not hold.
+      expect(cluster.textContent).toBe('');
     });
 
     it('groups avatars by priority (must before want before maybe) in the cluster', () => {
       // Provide friends out of priority order with distinct initials; the cluster
       // should re-sort so must (A) renders before want (B) before maybe (C).
-      const { container } = render(
+      render(
         <SetCard
           {...defaultProps}
           friendProfiles={[
@@ -561,10 +566,8 @@ describe('SetCard', () => {
           ]}
         />,
       );
-      const text = container.querySelector('.card-overlap')?.textContent ?? '';
       // Visible initials sequence reflects must → want → maybe ordering.
-      expect(text.indexOf('A')).toBeLessThan(text.indexOf('B'));
-      expect(text.indexOf('B')).toBeLessThan(text.indexOf('C'));
+      expect(drawnLetters()).toEqual(['A', 'B', 'C']);
     });
 
     it('summarizes the priority breakdown in the accessible label', () => {
@@ -605,7 +608,7 @@ describe('SetCard', () => {
       const img = container.querySelector('img[alt="Alice"]');
       expect(img).toHaveAttribute('src', 'https://cdn/alice.png');
       // Bob has no crew-member match and no avatarUrl -> initials fallback.
-      expect(screen.getByText('B')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['B']);
     });
 
     it('shows a photo that arrives after the first render', () => {

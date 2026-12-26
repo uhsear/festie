@@ -2,11 +2,14 @@ import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import Avatar from './Avatar';
 
+/** CSS draws the letters from an attribute, so no text query finds them. */
+const drawnLetters = () => [...document.querySelectorAll('[data-letters]')].map((el) => el.getAttribute('data-letters'));
+
 describe('Avatar', () => {
   it('falls back to initials when the image fails to load', () => {
     render(<Avatar name="Jane Doe" image="https://example.invalid/x.png" />);
     fireEvent.error(screen.getByRole('img'));
-    expect(screen.getByText('JD')).toBeInTheDocument();
+    expect(drawnLetters()).toEqual(['JD']);
   });
 
   describe('Spotify artist photo', () => {
@@ -18,7 +21,7 @@ describe('Avatar', () => {
       fireEvent.error(screen.getByRole('img'));
       expect(screen.getByRole('img')).toHaveAttribute('src', big);
       fireEvent.error(screen.getByRole('img'));
-      expect(screen.getByText('JD')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['JD']);
     });
 
     it('requests the small variant first at the default size', () => {
@@ -43,22 +46,22 @@ describe('Avatar', () => {
   describe('fallback (no image)', () => {
     it('renders initials from name', () => {
       render(<Avatar name="Jane Doe" />);
-      expect(screen.getByText('JD')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['JD']);
     });
 
     it('defaults to "User" when no name is provided', () => {
       render(<Avatar />);
-      expect(screen.getByText('U')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['U']);
     });
 
     it('handles empty string name', () => {
       render(<Avatar name="" />);
-      expect(screen.getByText('U')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['U']);
     });
 
     it('handles undefined name', () => {
       render(<Avatar name={undefined} />);
-      expect(screen.getByText('U')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['U']);
     });
 
     it('applies a deterministic background color', () => {
@@ -70,7 +73,7 @@ describe('Avatar', () => {
 
     it('renders single-word name initial', () => {
       render(<Avatar name="Madonna" />);
-      expect(screen.getByText('M')).toBeInTheDocument();
+      expect(drawnLetters()).toEqual(['M']);
     });
   });
 
@@ -124,6 +127,7 @@ describe('Avatar', () => {
   it('drops initials at xxs, as mobile does', () => {
     render(<Avatar name="Jane Doe" size="xxs" />);
     expect(screen.getByRole('img')).toBeEmptyDOMElement();
+    expect(drawnLetters()).toEqual([]);
   });
 
   it('applies custom className to wrapper', () => {
@@ -148,7 +152,15 @@ describe('Avatar accessibility', () => {
   it('hides a decorative avatar from assistive tech', () => {
     render(<Avatar name="Jane Doe" decorative />);
     expect(screen.queryByRole('img')).toBeNull();
-    expect(screen.getByText('JD')).toHaveAttribute('aria-hidden', 'true');
+    expect(drawnLetters()).toEqual(['JD']);
+    expect(document.querySelector('[data-letters]')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it.each([24, 32, 40, 56] as const)('draws the letters at %i px without putting text on the page', (size) => {
+    const { container } = render(<Avatar name="Jane Doe" size={size} />);
+    expect(drawnLetters()).toEqual(['JD']);
+    // Text inside a labelled button counts as its visible label (WCAG 2.5.3), and nobody says "JD" to open a menu.
+    expect(container.textContent).toBe('');
   });
 
   it('gives a decorative photo empty alt text', () => {
