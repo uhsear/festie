@@ -421,6 +421,110 @@ describe('an open card', () => {
   });
 });
 
+describe('a card that opens from the list', () => {
+  const SUB = { points: [at(3, 1.5)], target: at(3, 1.5) };
+  /** The header, and a dock from this height down. */
+  const dockAt = (t: number): Box[] => [COVERS[0]!, { l: 0, t, r: SCREEN.w, b: SCREEN.h }];
+  const eases = () => map().eases.length;
+  const y = () => Math.round(map().project([SUB.target.longitude, SUB.target.latitude]).y);
+  /** The order of the phone and of the web: the camera is asked first, and the dock tells its new height after that. */
+  function choose(): void {
+    open();
+    page.set({}, dockAt(130));
+    page.keepView();
+    page.show(SUB, true);
+  }
+
+  it('moves the map once, to the middle between the header and the card', () => {
+    choose();
+    vi.advanceTimersByTime(60);
+    expect(eases()).toBe(0);
+    page.set({}, dockAt(500));
+    vi.advanceTimersByTime(1000);
+    expect(eases()).toBe(1);
+    expect(Math.abs(y() - 300)).toBeLessThan(5);
+    // The card grows, shrinks, and the list opens and closes: the map stays.
+    for (const top of [400, 560, 130, 620]) page.covers(dockAt(top));
+    vi.advanceTimersByTime(1000);
+    expect(eases()).toBe(1);
+  });
+
+  it('moves the map also when the card is as high as what was there, and not again when it grows later', () => {
+    choose();
+    // A button over the map is no new height.
+    page.covers([...dockAt(130), { l: 326, t: 560, r: 374, b: 608 }]);
+    expect(eases()).toBe(0);
+    vi.advanceTimersByTime(200);
+    expect(eases()).toBe(1);
+    page.covers(dockAt(400));
+    vi.advanceTimersByTime(1000);
+    expect(eases()).toBe(1);
+  });
+
+  it('jumps with Reduce Motion', () => {
+    calm.matches = true;
+    choose();
+    page.covers(dockAt(500));
+    expect(map().eases.map((ease) => ease.duration)).toEqual([0]);
+  });
+
+  it('leaves the map to a person who moved it, and to the guide', () => {
+    for (const event of [{ originalEvent: new Event('touchmove') }, {}]) {
+      choose();
+      map().fire('movestart', event);
+      map().fire('moveend');
+      page.covers(dockAt(500));
+      vi.advanceTimersByTime(1000);
+      expect(eases()).toBe(0);
+      page.destroy();
+    }
+  });
+
+  it('leaves the map to an SOS', () => {
+    choose();
+    // MapLibre tells no new start while the map still moves.
+    map().listeners = map().listeners.filter(({ type }) => type !== 'movestart');
+    page.show({ points: [at(-2, -2)], maxZoom: 16 });
+    const there = map().center;
+    page.covers(dockAt(500));
+    vi.advanceTimersByTime(1000);
+    expect([eases(), map().center]).toEqual([1, there]);
+  });
+
+  it('does not move the map after the card closed or the map went away', () => {
+    for (const end of [() => page.back(), () => page.destroy()]) {
+      choose();
+      end();
+      const before = eases();
+      page.covers(dockAt(620));
+      vi.advanceTimersByTime(1000);
+      expect(eases()).toBe(before);
+      page.destroy();
+    }
+  });
+
+  it('does not move the map after a second card closed at once, on a map that the person moved', () => {
+    open();
+    page.keepView();
+    map().fire('movestart', { originalEvent: new Event('touchmove') });
+    map().fire('moveend');
+    page.show(SUB, true);
+    page.back();
+    vi.advanceTimersByTime(1000);
+    expect(eases()).toBe(0);
+  });
+
+  it('shows the whole festival over the dock of a new meeting point', () => {
+    open();
+    const whole = map().center;
+    page.set({}, dockAt(130));
+    page.goHome(undefined, true);
+    page.set({}, COVERS);
+    expect(map().center.lat).toBeCloseTo(whole.lat, 6);
+    expect(eases()).toBe(1);
+  });
+});
+
 describe('the view', () => {
   it('opens on the whole festival, and tells when it left it', () => {
     open();

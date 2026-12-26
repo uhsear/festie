@@ -14,6 +14,8 @@ const HOME_MAX_ZOOM = 17;
 /** The opening zoom when only the address is known. */
 const AROUND_ZOOM = 14.8;
 const FIT_MAX_ZOOM = 16.8;
+/** The dock tells its new height a moment after a card opens. No word by then: the height is the same. */
+const DOCK_MS = 200;
 
 /** The dock of a wide screen is a panel at the left, 320 or 360 px wide. With a short list it is low, but still there. */
 const PANEL_MIN_WIDTH = 300;
@@ -63,6 +65,8 @@ export class MapCamera {
   private homeCamera: GlCamera | null = null;
   private backTo: GlCamera | null = null;
   private away = false;
+  /** The move for a card that just opened, and what was free then. */
+  private waits: { go(): void; free: string; timer: number } | null = null;
 
   constructor(
     private readonly host: CameraHost,
@@ -73,7 +77,35 @@ export class MapCamera {
     return { center: this.host.map.getCenter(), zoom: this.host.map.getZoom() };
   }
 
+  private free(): string {
+    return JSON.stringify(freePadding(this.host.size(), this.host.covers()));
+  }
+
+  /** Makes the move once the dock has its new height, so the map moves one time, to the right place. */
+  whenFree(go: () => void): void {
+    this.drop();
+    this.waits = { go, free: this.free(), timer: window.setTimeout(() => this.arrive(), DOCK_MS) };
+  }
+
+  /** Something else moves the map now. */
+  drop(): void {
+    clearTimeout(this.waits?.timer);
+    this.waits = null;
+  }
+
+  /** Something else lies over the map now. */
+  covered(): void {
+    if (this.waits && this.waits.free !== this.free()) this.arrive();
+  }
+
+  private arrive(): void {
+    const { waits } = this;
+    this.drop();
+    waits?.go();
+  }
+
   private go({ center, zoom }: GlCamera): void {
+    this.drop();
     const { map, size, calm } = this.host;
     const { w, h } = size();
     const p = map.project(center);
@@ -131,6 +163,7 @@ export class MapCamera {
 
   /** Back to the kept view, unless the person moved the map since. */
   back(): void {
+    this.drop();
     if (this.backTo && !this.moved) this.go(this.backTo);
     this.backTo = null;
   }

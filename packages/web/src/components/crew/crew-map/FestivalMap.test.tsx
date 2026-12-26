@@ -67,6 +67,8 @@ let slot: MapDockSlot;
 let guide: MapGuide | null;
 /** How high the dock is with a card in it. */
 let cardPx = 160;
+/** As in a browser: the dock tells the height of a new card after the camera was asked. */
+let tellsLate = false;
 const maps: FakeMap[] = [];
 const map = () => maps.at(-1)!;
 const watchPosition = vi.fn();
@@ -74,7 +76,11 @@ const watchPosition = vi.fn();
 function Dock({ dock }: { dock: MapDockSlot }) {
   const { onHeight, model } = dock;
   const height = model.card ? cardPx : 160;
-  useLayoutEffect(() => onHeight(height), [onHeight, height]);
+  useLayoutEffect(() => {
+    if (!tellsLate) return onHeight(height);
+    const id = setTimeout(() => onHeight(height), 30);
+    return () => clearTimeout(id);
+  }, [onHeight, height]);
   return <section data-testid="dock">{dock.model.card?.title ?? dock.model.crew?.title ?? dock.model.line.title}</section>;
 }
 const renderDock: FestivalMapProps['renderDock'] = (dock, g) => {
@@ -95,8 +101,8 @@ async function show(ui: React.ReactElement) {
   });
   return view;
 }
-/** The camera moves one frame after a card opens. */
-const settled = () => act(() => new Promise((done) => setTimeout(done, 40)));
+/** The camera moves when the dock has the height of a card that opens, or a moment later when that is the same. */
+const settled = (ms = 240) => act(() => new Promise((done) => setTimeout(done, ms)));
 const mark = (name: RegExp) => screen.getByRole('button', { name });
 const tapMap = (point = { x: 40, y: 400 }) => {
   const event: GlEvent = { point, lngLat: map().unproject([point.x, point.y]), originalEvent: new MouseEvent('click', { detail: 1 }) };
@@ -112,6 +118,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   maps.length = 0;
   cardPx = 160;
+  tellsLate = false;
   stubBrowser({ matches: true });
   load.mockResolvedValue({
     ...fakeGl,
@@ -153,9 +160,14 @@ describe('the map page', () => {
     vi.stubGlobal('innerWidth', SCREEN.w);
     vi.stubGlobal('innerHeight', SCREEN.h);
     cardPx = 460;
+    tellsLate = true;
     await show(docked());
+    const before = map().eases.length;
     fireEvent.click(mark(/^Main Stage/));
+    // React draws the new height only when `act` ends.
+    await settled(60);
     await settled();
+    expect(map().eases).toHaveLength(before + 1);
     expect(slot.model.shape.form).toBe('phone');
     // In the middle of the free part. With the height of the dock before the card it stands much lower.
     const { y } = map().project([LNG - 0.001, LAT - 0.003]);
