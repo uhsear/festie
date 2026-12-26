@@ -9,7 +9,7 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useCrewStore } from './crewStore';
-import { dismissFailed, drainQueue, retryFailed, type QueuedMutation } from '../services/offlineQueue';
+import { dismissFailed, drainQueue, retryFailed, setWaiting, type QueuedMutation } from '../services/offlineQueue';
 import { createStoreSink } from '../realtime/crewRealtimeSink';
 import { useUIStore } from '../stores/uiStore';
 import { useAuthStore } from './authStore';
@@ -218,8 +218,10 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
         splitWith: ['u1', 'u2'],
         category: 'travel',
         paidBy: 'u2',
+        shares: [{ userId: 'u1', cents: 300 }, { userId: 'u2', cents: 700 }],
       });
       const taxi = useCrewStore.getState().expenses[0]!;
+      expect([e.split_amounts, taxi.split_amounts]).toEqual([null, { u1: 300, u2: 700 }]);
       expect(taxi.paid_by).toBe('u2');
       expect(taxi.paid_by_name).toBe('Bob');
       expect(expenseShareLine(taxi, 'u1', ['u1', 'u2'])).not.toMatch(/Not counted/);
@@ -786,6 +788,32 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       warn.mockRestore();
     });
 
+    it('shows the payment once when the server has it but its answer was lost, and sends it again with the old key', async () => {
+      const [{ idempotencyKey }] = readQueue() as [QueuedMutation];
+      const sentKeys: unknown[] = [];
+      let answers = false;
+      const listed = { ...serverRow, split_with: ['u2'], created_by: 'u1', created_at: new Date().toISOString() };
+      fetchSpy.mockImplementation(async (url: unknown, init?: { headers?: Record<string, string> }) => {
+        if (!isSettlePost(url)) {
+          if (String(url).endsWith('/expenses')) return envelope([listed]);
+          return envelope({ balances: [], settlements: [plan[1]] });
+        }
+        sentKeys.push(init?.headers?.['Idempotency-Key']);
+        if (!answers) throw new TypeError('Failed to fetch');
+        return envelope(listed);
+      });
+      useUIStore.setState({ offlineMode: false });
+      await drainQueue();
+      expect(readQueue()[0]).toMatchObject({ maybeSent: true });
+      useUIStore.setState({ offlineMode: false });
+      await useCrewStore.getState().loadExpenses('crew-1');
+      expect(rows().map((e) => e.id)).toEqual(['pay-1']);
+      answers = true;
+      await drainQueue();
+      expect(rows().map((e) => e.id)).toEqual(['pay-1']);
+      expect(sentKeys).toEqual([idempotencyKey, idempotencyKey]);
+    });
+
     it('keeps waiting when a reload lands before the payment is sent', async () => {
       useUIStore.setState({ offlineMode: false });
       fetchSpy.mockImplementation(async (url: unknown) =>
@@ -965,6 +993,22 @@ describe('crewStore offline optimistic create + reconciliation (Phase 2)', () =>
       expect(fetchSpy).not.toHaveBeenCalled();
       expect(outcome).toBe('queued');
       expect(useCrewStore.getState().rideOffers[0]!.passenger_ids).toEqual(['u1']);
+    });
+
+    it('a read keeps the packing item and the ride that wait in the website queue', async () => {
+      useUIStore.setState({ offlineMode: true });
+      const item = await useCrewStore.getState().createPackingItem('crew-1', { label: 'Lamp' });
+      const ride = await useCrewStore.getState().createRideOffer('crew-1', { note: 'Van' });
+      setWaiting([{ clientId: item.id }, { clientId: ride.id }]);
+      try {
+        fetchSpy.mockResolvedValue(envelope([]));
+        await useCrewStore.getState().loadPacking('crew-1');
+        await useCrewStore.getState().loadRides('crew-1');
+        const { packingItems, rideOffers } = useCrewStore.getState();
+        expect([...packingItems, ...rideOffers].map((r) => r.id)).toEqual([item.id, ride.id]);
+      } finally {
+        setWaiting([]);
+      }
     });
 
     it('addPackingItems placeholders are dropped by the next loadPacking', async () => {

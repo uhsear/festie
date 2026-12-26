@@ -1,7 +1,7 @@
 import { create, StateCreator } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 import { api, randomId } from '../services/api';
-import { registerCreateReconciler } from '../services/offlineQueue';
+import { registerCreateReconciler, unsentPaymentWrites, unsentWrites } from '../services/offlineQueue';
 import { mapErrorToUserMessage, parseRetryAfterMs } from '../services/errors';
 import { getStorage } from '../platform/storage';
 import { writeOutcomeOf, type WriteOutcome } from '../utils/writeOutcome';
@@ -12,7 +12,8 @@ import {
   beginInFlight,
   endInFlight,
   inFlightListKey,
-  keepRefused,
+  isSaved,
+  keepUnsent,
   mergeInFlight,
   placeFirst,
   placeMeetingPoint,
@@ -452,18 +453,23 @@ function dropOptimistic<T extends { _optimistic?: boolean }>(list: T[]): T[] {
   return list.filter((item) => item._optimistic !== true);
 }
 
-/** What a read puts on screen: the server's rows, plus the creates it refused (see keepRefused). */
+/** What a read puts on screen: the server's rows, plus the creates it does not have (see keepUnsent). */
 function serverList<T extends { id: string; _optimistic?: boolean }>(fresh: T[], shown: readonly T[], place?: Placer<T>): T[] {
-  return keepRefused(dropOptimistic(fresh), shown, useUIStore.getState().failedSync, place);
+  return keepUnsent(dropOptimistic(fresh), shown, unsentWrites(), useAuthStore.getState().user?.id, place);
 }
 
 /**
  * Drops the reloaded crew's payments that nothing holds any more. While the queue has entries they stay:
- * the reconnect reload can land before the drain sends the payment.
+ * the reconnect reload can land before the drain sends the payment. One whose answer was lost goes once it is in `read`.
  */
-function keepUnsentPayments(list: CrewExpense[], crewId: string): CrewExpense[] {
+function keepUnsentPayments(list: CrewExpense[], crewId: string, read: CrewExpense[]): CrewExpense[] {
   const { pendingSync, failedSync } = useUIStore.getState();
-  return list.filter((p) => p.crew_id !== crewId || pendingSync > 0 || failedSync.some((f) => f.clientId === p.id));
+  const me = useAuthStore.getState().user?.id;
+  return list.filter(
+    (p) =>
+      p.crew_id !== crewId ||
+      ((pendingSync > 0 || failedSync.some((f) => f.clientId === p.id)) && !isSaved(p, read, unsentPaymentWrites(), me)),
+  );
 }
 
 /**
@@ -1423,32 +1429,28 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
   addPackingItems: async (crewId: string, labels: string[]) => {
     set({ error: null });
     try {
-      let clientId: string | null = null;
       const res = await api.post<{ items: CrewPackingItem[] } | { id: string; _optimistic: true }>(
         `/crews/${crewId}/packing/batch`,
         { labels },
         {
           onOptimisticCreate: (result) => {
-            clientId = (result as { id: string }).id;
+            const { id } = result as { id: string };
+            const now = new Date().toISOString();
+            const placeholders: CrewPackingItem[] = labels.map((label, i) => ({
+              id: `${id}-${i}`,
+              crew_id: crewId,
+              created_by: '',
+              label,
+              brought_by: null,
+              claimed: false,
+              created_at: now,
+              _optimistic: true,
+            }));
+            setForCrew(crewId, (state) => ({ packingItems: [...placeholders, ...state.packingItems] }));
           },
         },
       );
-      if (clientId !== null) {
-        const id: string = clientId;
-        const now = new Date().toISOString();
-        const placeholders: CrewPackingItem[] = labels.map((label, i) => ({
-          id: `${id}-${i}`,
-          crew_id: crewId,
-          created_by: '',
-          label,
-          brought_by: null,
-          claimed: false,
-          created_at: now,
-          _optimistic: true,
-        }));
-        setForCrew(crewId, (state) => ({ packingItems: [...placeholders, ...state.packingItems] }));
-        return 'queued';
-      }
+      if (writeOutcomeOf(res) === 'queued') return 'queued';
       const { items } = res as { items: CrewPackingItem[] };
       setForCrew(crewId, (state) => ({ packingItems: [...(items ?? []), ...state.packingItems] }));
       return 'sent';
@@ -1881,7 +1883,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       // offline-created expense isn't duplicated once the server list arrives.
       set((state) => ({
         expenses: mergeInFlight(inFlightListKey('expenses', crewId), serverList(expenses, state.expenses), placeFirst),
-        unsentPayments: keepUnsentPayments(state.unsentPayments, crewId),
+        unsentPayments: keepUnsentPayments(state.unsentPayments, crewId, expenses),
       }));
     };
     try {
@@ -1921,6 +1923,7 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
       description: request.description,
       amount: request.amount,
       split_with: request.splitWith,
+      split_amounts: request.shares ? Object.fromEntries(request.shares.map((s) => [s.userId, s.cents])) : null,
       category: request.category,
       planned: request.planned === true,
       created_at: new Date().toISOString(),
@@ -2087,26 +2090,27 @@ const crewStore: StateCreator<CrewStore> = (set, get) => ({
     try {
       // Random per-call key (api.ts): a repeat settle of the same amount is a real second payment.
       // The timeout re-queue reuses the call's key; the UI must block double taps while in flight.
-      const res = await api.post<{ id: string }>(`/crews/${crewId}/expenses/settle`, request);
-      // Queued offline: nothing was recorded server-side yet, and a refetch
-      // would fail offline anyway. The unsent row blocks a second payment to the same person.
-      if (writeOutcomeOf(res) === 'queued') {
-        const me = useAuthStore.getState().user;
-        const queued: CrewExpense = {
-          id: res.id,
-          crew_id: crewId,
-          paid_by: me?.id ?? '',
-          paid_by_name: me?.name ?? me?.username ?? '',
-          description: 'Settlement payment',
-          amount: request.amount,
-          split_with: [request.toUserId],
-          category: 'settlement',
-          created_at: new Date().toISOString(),
-          _optimistic: true,
-        };
-        set((state) => ({ unsentPayments: placeFirst(state.unsentPayments, queued) }));
-        return 'queued';
-      }
+      const res = await api.post<{ id: string }>(`/crews/${crewId}/expenses/settle`, request, {
+        // The unsent row blocks a second payment to the same person.
+        onOptimisticCreate: (result) => {
+          const me = useAuthStore.getState().user;
+          const queued: CrewExpense = {
+            id: (result as { id: string }).id,
+            crew_id: crewId,
+            paid_by: me?.id ?? '',
+            paid_by_name: me?.name ?? me?.username ?? '',
+            description: 'Settlement payment',
+            amount: request.amount,
+            split_with: [request.toUserId],
+            category: 'settlement',
+            created_at: new Date().toISOString(),
+            _optimistic: true,
+          };
+          set((state) => ({ unsentPayments: placeFirst(state.unsentPayments, queued) }));
+        },
+      });
+      // Queued offline: nothing was recorded server-side yet, and a refetch would fail offline anyway.
+      if (writeOutcomeOf(res) === 'queued') return 'queued';
       try {
         await useCrewStore.getState().loadExpenses(crewId);
       } catch {

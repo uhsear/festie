@@ -94,7 +94,7 @@ export function manageSavedCrewData(qc: QueryClient): () => void {
 }
 
 /** The points "Download for offline" put in the crew store. An empty list there can also mean "never loaded". */
-function downloadedMeetingPoints(crewId: string): CrewMeetingPoint[] | undefined {
+export function downloadedMeetingPoints(crewId: string): CrewMeetingPoint[] | undefined {
   const points = useCrewStore.getState().meetingPoints.filter((p) => p.crew_id === crewId);
   return points.length > 0 ? points : undefined;
 }
