@@ -28,8 +28,10 @@ describe('AuthBrand name', () => {
 
   it('stands in the same place on MessagePage, so it does not jump between sign-in and Discord', () => {
     const place = (page: React.ReactElement) => {
-      const { getByLabelText, getByTestId, unmount } = render(page);
+      const { container, getByLabelText, getByTestId, unmount } = render(page);
       const classes = [getByLabelText('Festie home').className, getByTestId('brand-wordmark').className];
+      // Nothing above or around the name may move it down.
+      expect(container.firstElementChild?.firstElementChild).toBe(getByLabelText('Festie home'));
       unmount();
       return classes;
     };

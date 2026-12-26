@@ -172,6 +172,8 @@ describe('Discord on mobile', () => {
     expect(src.indexOf('await discordStartBlock(')).toBeGreaterThan(-1);
     expect(src.indexOf('await discordStartBlock(')).toBeLessThan(src.indexOf('await discordLogin()'));
     expect(src.match(/await discordStartBlock\(/g)).toHaveLength(1);
+    // Its answer stops the flow: the screen says why, and no browser opens.
+    expect(src).toMatch(/if \(blocked\) \{\s*setStop\(\{ kind: 'off', reason: blocked \}\);\s*return;\s*\}\s*offered = true;/);
     // Try again runs the whole effect once more, so that check comes first again.
     expect(src).toMatch(/const retry = \(\) => \{\s*started\.current = false;\s*setStop\(null\);\s*setAttempt\(\(n\) => n \+ 1\);\s*\};/);
     expect(src).toContain('label={PROVIDER_COPY.tryAgain} onPress={retry}');
