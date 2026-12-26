@@ -664,6 +664,7 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     const token = unsubscribeToken(userId, SECRET);
     const res = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
     assert.equal(res.status, 200);
+    assert.equal(res.headers['cache-control'], 'no-store', 'the address holds a signed token');
     assert.match(res.text, /<form method="post" action="\/api\/v1\/auth\/unsubscribe\?token=[^"]+&amp;from=page">/);
     assert.match(res.text, /Turn off Festie lineup, crew and Wrap messages\?/);
     assert.match(res.text, /<a class="ds-cta ds-cta-outline" href="\/account">Keep them<\/a>/);

@@ -352,7 +352,24 @@ describe('sign-in page footer', () => {
     expect(screen.queryByRole('contentinfo', { name: 'Legal and help' })).not.toBeInTheDocument();
     await act(async () => gate.open());
     expect(screen.getByTestId('register-page')).toBeInTheDocument();
-    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toBeInTheDocument();
+    // As wide as the column of AuthLayout, so the links start below the FESTIE name on a wide window.
+    expect(screen.getByRole('contentinfo', { name: 'Legal and help' })).toHaveClass('max-w-[420px]');
+  });
+
+  it('shows the legal links once on the email confirmation page, which draws its own', async () => {
+    const { RouterContextProvider } = await import('@tanstack/react-router');
+    // Loaded first, so a slow machine does not use up the wait below.
+    await import('./routes/verify-email');
+    const VerifyEmailPage = router.routesByPath['/verify-email'].options.component as () => React.JSX.Element;
+    await router.navigate({ to: '/verify-email' });
+    await act(async () => {
+      render(
+        <RouterContextProvider router={router}>
+          <VerifyEmailPage />
+        </RouterContextProvider>,
+      );
+    });
+    expect(await screen.findAllByRole('contentinfo', { name: 'Legal and help' })).toHaveLength(1);
   });
 
   it('is left out for a signed-in visitor', async () => {

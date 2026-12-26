@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { describe, it, beforeEach, mock } from 'node:test';
 import express from 'express';
+import request from 'supertest';
 
 import {
   createRateLimiters,
@@ -109,6 +110,36 @@ describe('rate-limiting: createRateLimiters', () => {
     assert.equal(stats.auth, 0);
     assert.equal(stats.socket, 0);
   });
+});
+
+describe('rate-limiting: the refusal a person sees', () => {
+  const CHROME = 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8';
+
+  async function refused(accept?: string) {
+    const app = express();
+    app.get('/link', createRateLimiters(makeDeps({ sendError })).rateLimit(1, 'link'), (_req, res) => void res.send('ok'));
+    const ask = () => (accept ? request(app).get('/link').set('Accept', accept) : request(app).get('/link'));
+    assert.equal((await ask()).text, 'ok');
+    return ask();
+  }
+
+  it('is a page with a way to try again when a browser opens the address', async () => {
+    const res = await refused(CHROME);
+    assert.equal(res.status, 429);
+    assert.ok(res.headers['retry-after']);
+    assert.equal(res.headers['cache-control'], 'no-store', 'the address can hold a token');
+    assert.match(res.headers['content-type'], /^text\/html/);
+    assert.match(res.text, /<h1>Too many tries<\/h1>/);
+    assert.match(res.text, /<a class="ds-cta" href="">Try again<\/a>/);
+  });
+
+  for (const accept of [undefined, '*/*', 'application/json', 'image/avif,image/webp,*/*;q=0.8']) {
+    it(`stays JSON for Accept: ${accept ?? 'none'}`, async () => {
+      const res = await refused(accept);
+      assert.equal(res.status, 429);
+      assert.equal(res.body.error.code, 'RATE_LIMITED');
+    });
+  }
 });
 
 describe('rate-limiting: rateLimit middleware (global, in-memory fallback)', () => {
