@@ -187,12 +187,114 @@ describe('planLineupImport: stages', () => {
   });
 });
 
+describe('planLineupImport: spreadsheet dates', () => {
+  // 6 April and 4 June 2027 read the same as 4/6 and 6/4.
+  const june = (dates = ['2027-06-04', '2027-06-05']) =>
+    festival({ days: dates.map((date, dayIndex) => ({ dayIndex, label: `Day ${dayIndex + 1}`, date, sets: [] })) });
+  const act = (n: number, fields: any) => row(n, { artist: `Act ${n}`, stage: 'Forest', ...fields });
+  const rowsOf = (rows: any[], f: any = june(), opts: any = {}) => plan(rows, opts, f).plan.rows;
+
+  it('uses the reading that is a festival day', () => {
+    for (const date of ['6/4/2027', '06/04/2027', '4/6/2027', '4.6.2027', '04-06-2027', '6/4/27', '6/4']) {
+      const [r] = rowsOf([act(2, { date })]);
+      assert.deepEqual(r!.errors, [], date);
+      assert.equal(r!.dayLabel, 'Day 1', date);
+    }
+  });
+
+  it('reads the date from a Day column too, unless a day has that label', () => {
+    assert.equal(rowsOf([act(2, { day: '6/5/2027' })])[0]!.dayLabel, 'Day 2');
+    const labelled = june();
+    labelled.days[1].label = '6/4';
+    assert.equal(rowsOf([act(2, { day: '6/4' })], labelled)[0]!.dayLabel, '6/4');
+    // A Date column wins over a date in the Day column.
+    assert.equal(rowsOf([act(2, { date: '2027-06-04', day: '6/5/2027' })])[0]!.dayLabel, 'Day 1');
+  });
+
+  it('asks when both readings are festival days', () => {
+    const [r] = rowsOf([act(2, { date: '03/04/2027' })], june(['2027-03-04', '2027-04-03']));
+    assert.deepEqual(r!.errors, [
+      { field: 'date', message: 'Date "03/04/2027" can mean 2027-03-04 or 2027-04-03. Type the one you mean.' },
+    ]);
+  });
+
+  it('never moves a date with another year onto a festival day', () => {
+    const [r] = rowsOf([act(2, { date: '6/4/2026' })]);
+    assert.equal(r!.dayLabel, undefined);
+    assert.match(r!.errors[0]!.message, /^Date "6\/4\/2026" can mean 2026-06-04 or 2026-04-06\. /);
+  });
+
+  it('asks when neither reading is a festival day, and one typed date settles the same date in every row', () => {
+    const asked = plan([act(2, { date: '6/11/2027' }), act(3, { day: '6/11/2027' })], {}, june());
+    assert.deepEqual(asked.plan.rows.map((r) => r.errors), [
+      [{ field: 'date', message: 'Date "6/11/2027" can mean 2027-06-11 or 2027-11-06. Type the one you mean, and the other rows with this date follow.' }],
+      [{ field: 'day', message: 'Date "6/11/2027" can mean 2027-06-11 or 2027-11-06. Type the one you mean, and the other rows with this date follow.' }],
+    ]);
+    assert.deepEqual(asked.plan.newDays, []);
+    // The corrected row is the last one, so the order of the rows does not matter.
+    const settled = plan([act(2, { date: '6/11/2027' }), act(3, { date: '2027-06-11' })], {}, june());
+    assert.equal(settled.plan.counts.error, 0);
+    assert.deepEqual(settled.plan.newDays.map((d) => d.date), ['2027-06-11']);
+  });
+
+  it('adds a new day from a date that has one reading, and refuses a date that has none', () => {
+    const { plan: p } = plan([act(2, { date: '6/25/2027' }), act(3, { day: '6/25/2027' })], {}, june());
+    assert.equal(p.counts.error, 0);
+    assert.deepEqual(p.newDays.map((d) => d.date), ['2027-06-25']);
+    assert.ok(!p.newDays[0]!.label.includes('/'));
+    // With the Day column alone, the typed text must not become the public name of the day.
+    const dayOnly = plan([act(2, { day: '6/25/2027' })], {}, june()).plan;
+    assert.deepEqual(dayOnly.newDays, [{ label: '2027-06-25', date: '2027-06-25' }]);
+    for (const date of ['13/13/2027', '7/4', '2/30/2027']) {
+      assert.equal(rowsOf([act(2, { date })])[0]!.errors[0]!.message, `Date "${date}" is not a date. Use YYYY-MM-DD.`);
+    }
+  });
+});
+
+describe('planLineupImport: damaged letters', () => {
+  const bad = 'Bj\ufffdrk';
+
+  it('stops a name that lost a letter, so it never imports silently', () => {
+    const { plan: p, writes } = plan([
+      row(2, { artist: bad, stage: 'Forest', day: 'Friday' }),
+      row(3, { artist: `Kai vs ${bad}` }),
+      row(4, { artist: 'Mira', displayName: `Mira & ${bad}`, stage: 'Forest', day: 'Friday' }),
+    ]);
+    assert.deepEqual(p.rows.map((r) => [r.status, r.errors[0]!.field]), [['error', 'artist'], ['error', 'artist'], ['error', 'displayName']]);
+    assert.equal(p.rows[0]!.errors[0]!.message, `"${bad}" has a damaged letter. Type it again.`);
+    assert.deepEqual([writes.inserts, writes.announced.inserts], [[], []]);
+  });
+
+  it('stops a new stage or day with a damaged name, in every row that names it', () => {
+    const { plan: p } = plan([
+      row(2, { artist: 'A', stage: 'B\ufffdhne', day: 'Friday' }),
+      row(3, { artist: 'B', stage: 'B\ufffdhne', day: 'Friday' }),
+      row(4, { artist: 'C', stage: 'Forest', day: 'S\ufffdndag', date: '2026-08-23' }),
+    ]);
+    assert.deepEqual(p.rows.map((r) => r.errors.map((e) => e.field)), [['stage'], ['stage'], ['day']]);
+    assert.deepEqual([p.newStages, p.newDays], [[], []]);
+  });
+
+  it('still matches a stage that is stored with a damaged name', () => {
+    const f = festival({ stages: [{ id: 'b', name: 'B\ufffdhne', color: '#ff3366' }] });
+    assert.deepEqual(plan([row(2, { artist: 'A', stage: 'B\ufffdhne', day: 'Friday' })], {}, f).plan.rows[0]!.errors, []);
+  });
+});
+
 describe('planLineupImport: times', () => {
   it('normalises times', () => {
     assert.equal(normalizeTime('9pm'), '21:00');
     assert.equal(normalizeTime('21:00:00'), '21:00');
     assert.equal(normalizeTime('9:30 AM'), '09:30');
     assert.equal(normalizeTime('12am'), '00:00');
+  });
+
+  it('reads the seconds that a US spreadsheet shows', () => {
+    assert.equal(normalizeTime('9:00:00 PM'), '21:00');
+    assert.equal(normalizeTime('12:30:00 am'), '00:30');
+    // Excel for Mac puts a narrow no-break space before PM.
+    assert.equal(normalizeTime('9:00:00\u202fPM'), '21:00');
+    assert.equal(normalizeTime('9:00:0 PM'), '9:00:0 PM');
   });
 
   it('treats TBA and empty as null, and rejects 25:99', () => {
