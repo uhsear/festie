@@ -22,6 +22,7 @@
 import crypto from 'crypto';
 import { loadConfig } from './config.js';
 import { redisRateCheck as redisRateCheckFn } from './redis.js';
+import { messagePage } from './helpers/public-page';
 import { redactInviteCodePath } from './helpers/sanitize.js';
 import { clientIpKey } from './helpers/ip-key.js';
 
@@ -30,6 +31,12 @@ const FALLBACK_WARN_INTERVAL_MS = 30_000;
 const ANON_TOKEN_IP_MULTIPLIER = 10;
 // Unresolved IPs all share the key 'unknown'; skip the IP-wide ceiling for them so unrelated users are not locked out together.
 const UNRESOLVED_IP = 'unknown';
+// Says what mapErrorToUserMessage says in the apps. "Try again" loads the same address.
+const TOO_MANY_PAGE = {
+  title: 'Too many tries',
+  line: 'Wait a minute and try again.',
+  button: { label: 'Try again', href: '' },
+};
 
 function resolveClusterSize(config: any) {
   if (config && Number.isFinite(config.CLUSTER_SIZE)) {
@@ -202,6 +209,12 @@ function createRateLimiters({
       }
       res.setHeader('Retry-After', String(result.retryAfter));
       promMetrics?.rateLimitHitsCounter?.inc({ tier: 'route', action: scope || 'default' });
+      // Only a browser that opens an address or posts a form asks for HTML; the apps get the JSON answer.
+      if (/text\/html/i.test(String(req.headers?.accept || ''))) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        return res.status(429).send(messagePage(TOO_MANY_PAGE));
+      }
       return sendError(res, 429, 'Too many requests', ErrorCodes.RATE_LIMITED);
     };
 

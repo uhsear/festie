@@ -416,6 +416,15 @@ describe('LockscreenPanel', () => {
     expect(two).toBeGreaterThanOrEqual(96);
   });
 
+  it('gives the full-size copies no height in the dialog, which Firefox would scroll as empty space', async () => {
+    mockCaptureMany.mockResolvedValue('shared');
+    setup();
+    fireEvent.click(screen.getByRole('button', { name: 'Save image' }));
+    await waitFor(() => expect(mockCaptureMany).toHaveBeenCalledTimes(1));
+    const [copy] = mockCaptureMany.mock.calls[0]![0] as HTMLElement[];
+    expect(copy!.parentElement).toHaveStyle({ position: 'fixed', height: '0px', overflow: 'hidden' });
+  });
+
   it('shows the failure toast when capture rejects', async () => {
     mockCaptureMany.mockRejectedValue(new Error('Capture failed'));
     setup();
