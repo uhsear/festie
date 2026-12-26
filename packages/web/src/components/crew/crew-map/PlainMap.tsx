@@ -6,7 +6,6 @@ import { Link } from '@tanstack/react-router';
 import { LocateFixed } from 'lucide-react';
 import { FIND_FRIEND_COPY, OFFLINE_MAP_COPY } from '@festie/shared/constants';
 import { useFestivalReadOnly } from '@festie/shared/hooks';
-import { useAuthStore } from '@festie/shared/stores/authStore';
 import { useCrewStore } from '@festie/shared/stores/crewStore';
 import type { AmenityType, PeerLocation, SosEntry } from '@festie/shared/types';
 import {
@@ -73,7 +72,6 @@ export default function PlainMap({
   const { toast } = useToast();
   const editor = authoring && !hasList;
   const crewId = useCrewStore((s) => s.activeCrew?.id);
-  const selfId = useAuthStore((s) => s.user?.id);
   const geo = useGeolocationWatch();
   const { selfCoord, accuracyM, geoState } = geo;
   const { model, input } = useMapModel({ festival, crewId, meetingPoints, peers, sosList: activeSosList, view: REST, geo, asked: false });
@@ -200,10 +198,10 @@ export default function PlainMap({
   });
   useEffect(() => {
     const ids = callIds ? callIds.split(',') : [];
-    const fresh = ids.find((call) => call !== selfId && !known.current.has(call));
+    const fresh = ids.find((call) => !known.current.has(call));
     known.current = new Set(ids);
     if (fresh) openCall(fresh);
-  }, [callIds, selfId]);
+  }, [callIds]);
   const arrive = useEffectEvent(show);
   useEffect(() => {
     if (focusSosUserId) arrive(`sos:${focusSosUserId}`);

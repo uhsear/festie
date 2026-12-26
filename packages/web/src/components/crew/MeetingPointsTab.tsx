@@ -110,6 +110,12 @@ const EMPTY_FORM: MeetingPointFormFields = {
   coords: null,
 };
 
+/** Keeps an element where it was just scrolled: the crew status above it is often still loading, and pushes it when it lands. */
+function holdInPlace(el: Element) {
+  const scroller = scrollerOf(el);
+  if (scroller) holdRow(el, scroller, el.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+}
+
 /** The two panes of the Find tab. Every load state renders this one frame, so a form open in `lead` stays open when the list lands. */
 function FindPanes({
   lead,
@@ -296,12 +302,22 @@ export default function MeetingPointsTab({
     if (!focusSosUserId || !sosLoaded || (!ownSos && (isLoading || view !== 'map'))) return;
     const target = (!ownSos && sosPlaced && mapBoxRef.current) || document.getElementById(`sos-card-${focusSosUserId}`);
     target?.scrollIntoView?.({ block: 'center' });
-    // The crew status above is often still loading, and it moves the target when it lands.
-    const scroller = target && scrollerOf(target);
-    if (scroller) holdRow(target, scroller, target.getBoundingClientRect().top - scroller.getBoundingClientRect().top);
+    if (target) holdInPlace(target);
     if (!ownSos) setSosOnMap((prev) => ({ userId: focusSosUserId, arrival: (prev?.arrival ?? 0) + 1 }));
     void navigate({ to: '/crew', search: { tab: 'find' }, replace: true });
   }, [focusSosUserId, ownSos, sosLoaded, sosPlaced, isLoading, view, navigate]);
+
+  // The form renders above the list and the map, and the button that opened it can unmount: bring the form on screen and
+  // focus its first field. A page that opens with a spot from the map shows the form only once the points have loaded.
+  const formOpened = useRef(false);
+  useEffect(() => {
+    const opened = formRef.current;
+    if (!formOpened.current || !opened) return;
+    formOpened.current = false;
+    opened.scrollIntoView?.({ block: 'nearest' });
+    labelInputRef.current?.focus();
+    holdInPlace(opened);
+  });
 
   const createPoint = useMutation({
     mutationFn: (payload: MeetingPointPayload) => createMeetingPoint(crewId, payload),
@@ -402,24 +418,16 @@ export default function MeetingPointsTab({
     setShowForm(false);
   }
 
-  // The Add buttons unmount when the form opens, so bring the form on screen and focus its first field.
-  function openAddForm() {
+  function openForm() {
     setShowForm(true);
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView?.({ block: 'nearest' });
-      labelInputRef.current?.focus();
-    });
+    formOpened.current = true;
   }
 
   function startCreateAt({ latitude, longitude }: { latitude: number; longitude: number }) {
     setForm({ ...EMPTY_FORM, coords: { lat: latitude, lng: longitude } });
     setEditingId(null);
-    setShowForm(true);
+    openForm();
     setPlacing(false);
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ block: 'nearest' });
-      labelInputRef.current?.focus();
-    });
   }
 
   function handleSetMeetingPoint(place: MapPlace) {
@@ -442,12 +450,7 @@ export default function MeetingPointsTab({
       coords:
         typeof p.latitude === 'number' && typeof p.longitude === 'number' ? { lat: p.latitude, lng: p.longitude } : null,
     });
-    setShowForm(true);
-    // The form renders above the list; bring it on screen and focus its first field.
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView?.({ block: 'nearest' });
-      labelInputRef.current?.focus();
-    });
+    openForm();
   }
 
   // F4: capture the device's current position via the browser Geolocation API.
@@ -711,7 +714,7 @@ export default function MeetingPointsTab({
           {/* With no points the empty state carries the only Add button. */}
           {readOnly && <p className="text-sm text-text-secondary">{crewFormCopy.readOnly}</p>}
           {!readOnly && !ended && !showForm && (current.length > 0 || past.length > 0) && (
-            <Button id="add-meeting-point" variant="primary" onClick={openAddForm} className="w-full min-h-11">
+            <Button id="add-meeting-point" variant="primary" onClick={openForm} className="w-full min-h-11">
               <Plus className="w-4 h-4" aria-hidden="true" /> Add meeting point
             </Button>
           )}
@@ -731,7 +734,7 @@ export default function MeetingPointsTab({
               compact
               title="No meeting points yet"
               description="Drop a pin so your crew knows where to meet."
-              cta={{ label: 'Add meeting point', onClick: openAddForm }}
+              cta={{ label: 'Add meeting point', onClick: openForm }}
             />)
           ) : (
             <>

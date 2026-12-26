@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
   search: {} as { focusStage?: string; sos?: string },
   navigate: vi.fn(),
   sosList: [] as unknown[],
+  peers: {} as Record<string, unknown>,
   error: null as string | null,
   loading: false,
   festivalList: [{ id: 'f1' }] as unknown[],
@@ -56,7 +57,7 @@ vi.mock('@festie/shared/hooks', () => ({
 }));
 
 vi.mock('@festie/shared/stores/liveLocationStore', () => {
-  const state = { peers: {}, get activeSosList() { return h.sosList; } };
+  const state = { get peers() { return h.peers; }, get activeSosList() { return h.sosList; } };
   const useLiveLocationStore = (sel: (s: typeof state) => unknown) => sel(state);
   useLiveLocationStore.getState = () => ({ setActiveCrew: h.setActiveCrew, sweepStale: vi.fn() });
   return { useLiveLocationStore };
@@ -121,6 +122,7 @@ beforeEach(() => {
   h.queryError = false;
   h.queryData = [{ id: 'mp1', label: 'Gate' }];
   h.sosList = [];
+  h.peers = {};
   h.model = { view: { kind: 'rest' }, shape: { form: 'phone', panelWidth: null }, status: null };
   h.guide = null;
 });
@@ -128,7 +130,7 @@ beforeEach(() => {
 describe('MapView', () => {
   const lastCrewMapProps = async () => {
     await screen.findByTestId('crew-map');
-    return h.crewMapProps.mock.calls.at(-1)![0] as { onSetMeetingPoint?: (place: unknown) => void; crewId?: string | null };
+    return h.crewMapProps.mock.calls.at(-1)![0] as { onSetMeetingPoint?: (place: unknown) => void; crewId?: string | null; peers?: unknown[] };
   };
 
   // First in this file: the map loads only once, so no later test sees it load.
@@ -141,6 +143,17 @@ describe('MapView', () => {
     await screen.findByTestId('crew-map');
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Fest');
     expect(screen.queryByText('Sundown Town')).not.toBeInTheDocument();
+  });
+
+  it('shows friends to their crew only: a person who left the crew gets none, also while the store still holds them', async () => {
+    h.user = { id: 'u1' };
+    h.peers = { u2: { userId: 'u2' } };
+    const { unmount } = render(<MapView />);
+    expect((await lastCrewMapProps()).peers).toEqual([]);
+    unmount();
+    h.crew = { id: 'c1' };
+    render(<MapView />);
+    expect((await lastCrewMapProps()).peers).toEqual([{ userId: 'u2' }]);
   });
 
   it('passes no set-meeting-point handler without a crew', async () => {
