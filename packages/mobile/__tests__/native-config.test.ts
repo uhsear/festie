@@ -1,5 +1,6 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { colors } from '@festie/shared/tokens';
 import { read } from './read-source';
@@ -20,6 +21,14 @@ describe('t41 native config source guards', () => {
     expect(prefixes).toEqual(expect.arrayContaining(['/f/', '/discord/']));
     expect(prefixes).not.toContain('/f');
     expect(prefixes).not.toContain('/discord');
+  });
+  it('only the GitHub Android build names an update channel itself, because EAS Build sets its own', () => {
+    const build = createRequire(import.meta.url)(join(process.cwd(), 'app.config.js'));
+    vi.stubEnv('ANDROID_GH_SIGNING', '1');
+    expect(build({ config: expo }).updates).toEqual({ url: expo.updates.url, requestHeaders: { 'expo-channel-name': 'production' } });
+    vi.stubEnv('ANDROID_GH_SIGNING', undefined);
+    expect(build({ config: expo }).updates).toEqual({ url: expo.updates.url });
+    vi.unstubAllEnvs();
   });
   it('ships iPhone only: ios.supportsTablet is false', () => {
     expect(expo.ios.supportsTablet).toBe(false);

@@ -10,7 +10,7 @@
  * DEVICE (a QR code or pasted SMS body) — fully untrusted input. It must:
  *   - never throw on garbage,
  *   - reject oversized payloads BEFORE decoding (QR/SMS DoS + memory guard),
- *   - strictly Zod-validate the decoded shape, dropping anything malformed,
+ *   - strictly validate the decoded shape, dropping anything malformed,
  *   - reject unknown envelope versions so a future format can't be
  *     mis-interpreted by an old client.
  *
@@ -24,13 +24,11 @@
  * `atob` (none of which are guaranteed present in the RN/Hermes runtime).
  */
 
-// Before zod: sets zod jitless so the web CSP never sees the eval probe (see zodJitless.ts).
-import '../zodJitless';
-import * as z from 'zod/mini';
 import type { CrewMeetingPoint, Priority } from '../types';
 import { planBLine } from '../constants/copy';
 import { PRIORITY_WEIGHT } from './crewNudges';
 import { formatMeetWhen } from './crewPlan';
+import { isRecord } from './isRecord';
 
 /** Current envelope version. Bump when the payload shape changes incompatibly. */
 export const PLAN_SNAPSHOT_VERSION = 1 as const;
@@ -59,43 +57,49 @@ export const MAX_PICKS = 50;
 const PICK_PRIORITIES = ['must', 'want', 'maybe'] as const;
 export type PickPriority = (typeof PICK_PRIORITIES)[number];
 
-/**
- * Zod schema for ONE pick. Kept tiny: a set id + a priority. `strictObject` so an
- * attacker can't smuggle extra fields through.
- */
-const pickSchema = z.strictObject({
-  setId: z.string().check(z.minLength(1), z.maxLength(128)),
-  priority: z.enum(PICK_PRIORITIES),
-});
-
-/** Optional meeting point: a human label + a coord. Lat/lng range-checked. */
-const meetingPointSchema = z.strictObject({
-  label: z.string().check(z.minLength(1), z.maxLength(120)),
-  lat: z.number().check(z.gte(-90), z.lte(90)),
-  lng: z.number().check(z.gte(-180), z.lte(180)),
-});
-
-/**
- * Full versioned envelope. `v` is validated FIRST (as a literal) so an unknown
- * version is reported as a clean version mismatch rather than a field error.
- */
-const envelopeFields = {
-  festivalId: z.string().check(z.minLength(1), z.maxLength(128)),
-  festivalName: z.string().check(z.minLength(1), z.maxLength(200)),
-  picks: z.array(pickSchema).check(z.maxLength(MAX_PICKS)),
-  meetingPoint: z.optional(meetingPointSchema),
-};
-
-const envelopeSchema = z.strictObject({ v: z.literal(PLAN_SNAPSHOT_VERSION), ...envelopeFields });
-
-const envelopeSchemaPlanB = z.strictObject({
-  v: z.literal(PLAN_SNAPSHOT_VERSION_PLAN_B),
-  ...envelopeFields,
-  planB: z.optional(z.string().check(z.minLength(1), z.maxLength(PLAN_B_MAX))),
-});
+interface PlanSnapshotFields {
+  festivalId: string;
+  festivalName: string;
+  picks: Array<{ setId: string; priority: PickPriority }>;
+  meetingPoint?: { label: string; lat: number; lng: number };
+}
 
 /** The validated, decoded snapshot a consumer receives (v1, or v2 with Plan B). */
-export type PlanSnapshot = z.infer<typeof envelopeSchema> | z.infer<typeof envelopeSchemaPlanB>;
+export type PlanSnapshot =
+  | (PlanSnapshotFields & { v: typeof PLAN_SNAPSHOT_VERSION })
+  | (PlanSnapshotFields & { v: typeof PLAN_SNAPSHOT_VERSION_PLAN_B; planB?: string });
+
+// The checks are written by hand to keep zod out of the app bundles. planSnapshot.test.ts holds the zod schema and
+// compares the two. An unknown key fails, so an attacker can't smuggle extra fields through.
+const hasOnlyKeys = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).every((key) => keys.includes(key));
+
+/** Text of 1 to `max` characters. An emoji is one character, as in zod. */
+const isTextUpTo = (v: unknown, max: number) => typeof v === 'string' && v !== '' && (v.length <= max || [...v].length <= max);
+
+const isWithin = (v: unknown, limit: number) => typeof v === 'number' && Math.abs(v) <= limit;
+
+const isPick = (v: unknown) =>
+  isRecord(v) && hasOnlyKeys(v, ['setId', 'priority']) && isTextUpTo(v.setId, 128) && PICK_PRIORITIES.includes(v.priority as PickPriority);
+
+const isMeetingPoint = (v: unknown) =>
+  isRecord(v) && hasOnlyKeys(v, ['label', 'lat', 'lng']) && isTextUpTo(v.label, 120) && isWithin(v.lat, 90) && isWithin(v.lng, 180);
+
+/** Every field of the envelope. A Plan B line is allowed only in version 2. */
+const isPlanSnapshot = (v: unknown): v is PlanSnapshot => {
+  if (!isRecord(v)) return false;
+  const withPlanB = v.v === PLAN_SNAPSHOT_VERSION_PLAN_B;
+  return (
+    (withPlanB || v.v === PLAN_SNAPSHOT_VERSION) &&
+    hasOnlyKeys(v, ['v', 'festivalId', 'festivalName', 'picks', 'meetingPoint', ...(withPlanB ? ['planB'] : [])]) &&
+    isTextUpTo(v.festivalId, 128) &&
+    isTextUpTo(v.festivalName, 200) &&
+    Array.isArray(v.picks) &&
+    v.picks.length <= MAX_PICKS &&
+    v.picks.every(isPick) &&
+    (v.meetingPoint === undefined || isMeetingPoint(v.meetingPoint)) &&
+    (v.planB === undefined || isTextUpTo(v.planB, PLAN_B_MAX))
+  );
+};
 
 /** Input accepted by {@link encodePlanSnapshot} (the version is added for you). */
 export interface PlanSnapshotInput {
@@ -275,8 +279,8 @@ export function encodePlanSnapshot(input: PlanSnapshotInput): string {
  *   - oversized input (checked before decode),
  *   - non-base64url / malformed-utf8 / non-JSON content,
  *   - unknown envelope version,
- *   - any field that fails the Zod schema (wrong type, out-of-range coord, too
- *     many picks, extra keys via `strictObject`).
+ *   - any field that fails its check (wrong type, out-of-range coord, too
+ *     many picks, extra keys).
  */
 export function decodePlanSnapshot(text: unknown): DecodeResult {
   if (typeof text !== 'string' || text.length === 0) {
@@ -307,11 +311,10 @@ export function decodePlanSnapshot(text: unknown): DecodeResult {
     return { ok: false, error: 'unsupported snapshot version' };
   }
 
-  const result = (version === PLAN_SNAPSHOT_VERSION_PLAN_B ? envelopeSchemaPlanB : envelopeSchema).safeParse(parsed);
-  if (!result.success) {
+  if (!isPlanSnapshot(parsed)) {
     return { ok: false, error: 'snapshot failed validation' };
   }
-  return { ok: true, data: result.data };
+  return { ok: true, data: parsed };
 }
 
 // ---------------------------------------------------------------------------

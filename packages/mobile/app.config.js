@@ -51,5 +51,9 @@ module.exports = ({ config }) => {
     googleSignIn: Boolean(process.env.GOOGLE_IOS_URL_SCHEME),
     liveActivity,
   };
-  return { ...config, ios, plugins, extra };
+  // EAS Build writes the channel of its profile into a build. The GitHub Android build (ANDROID_GH_SIGNING=1)
+  // does not run there, and without a channel Expo refuses every update request of that build.
+  const updates = { ...config.updates };
+  if (process.env.ANDROID_GH_SIGNING === '1') updates.requestHeaders = { 'expo-channel-name': 'production' };
+  return { ...config, ios, plugins, extra, updates };
 };

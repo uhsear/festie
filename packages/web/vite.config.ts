@@ -11,6 +11,7 @@ import { readFileSync } from 'node:fs';
 import type { Plugin } from 'vite';
 import { LOADED_WITH_ENTRY, SHARED_SIDE_EFFECT_FREE } from './chunking';
 import { dropUnusedMapRules } from './mapCss';
+import { dropQrCanvas } from './qrSvgOnly';
 import { adminOnlyUrls } from './swPrecache';
 
 // Build id for the Account version line and the Sentry release. Vitest keeps 'dev'.
@@ -56,6 +57,15 @@ function maplibreCssInUse(): Plugin {
   };
 }
 
+// The QR code library without the component the app does not use (see qrSvgOnly.ts).
+function qrSvgOnly(): Plugin {
+  return {
+    name: 'festie:qr-svg-only',
+    apply: 'build', // the dev server pre-bundles the library, so size does not matter there
+    transform: (code, id) => (/[\\/]qrcode\.react[\\/]lib[\\/]esm[\\/]index\.js$/.test(id) ? { code: dropQrCanvas(code), map: null } : null),
+  };
+}
+
 const SHARED_SRC = /[\\/]packages[\\/]shared[\\/]src[\\/]/;
 
 // Android long-press shortcut menu: without icons it shows generic glyphs.
@@ -85,7 +95,7 @@ export default defineConfig({
     sourcemap: process.env.FESTIE_WEB_SOURCEMAPS === '1' && process.env.SENTRY_AUTH_TOKEN ? 'hidden' : false,
     rolldownOptions: {
       // Without this, the shared barrel keeps every shared module as a side-effect import of festie-shared,
-      // so lazy-only code loads on first paint. zodJitless is the one shared module that must stay (see chunking.ts).
+      // so lazy-only code loads on first paint (see chunking.ts).
       treeshake: { moduleSideEffects: [{ test: SHARED_SIDE_EFFECT_FREE, sideEffects: false }] },
       output: {
         // Split the vendor bundle into logical chunks so the 697 KB index chunk
@@ -106,8 +116,8 @@ export default defineConfig({
             // modulepreload request (37 -> 12 on first load, FCP -0.5s in Lighthouse).
             { name: 'festie-shared', test: SHARED_SRC, tags: ['$initial'], priority: 10 },
             { name: 'react-core', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 9 },
-            { name: 'router', test: /@tanstack/, tags: ['$initial'], priority: 8 },
-            // zod is not in this group on purpose: only the lazy routes need its schemas, so it goes to their chunks.
+            // Only the router uses use-sync-external-store. Alone it was one more request on first load.
+            { name: 'router', test: /@tanstack|use-sync-external-store/, tags: ['$initial'], priority: 8 },
             { name: 'data', test: /zustand|socket\.io|engine\.io|@socket\.io/, tags: ['$initial'], priority: 7 },
             // motion re-exports framer-motion, motion-dom and motion-utils. Left out, they formed a
             // separate chunk that imported ui-motion while ui-motion imported it: a cycle that threw
@@ -126,6 +136,7 @@ export default defineConfig({
   plugins: [
     maplibreSharedOnce(true),
     maplibreCssInUse(),
+    qrSvgOnly(),
     react(),
     tailwindcss(),
     process.env.ANALYZE && visualizer({ open: true, gzipSize: true, brotliSize: true }),
@@ -203,6 +214,9 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, './src'),
       '@festie/shared': path.resolve(__dirname, '../shared/src'),
+      // The router asks for the variant that carries a stand-in for React before 18. With React's own hook present the
+      // stand-in never runs, so take the variant without it. The rest of the two files is the same.
+      'use-sync-external-store/shim/with-selector': 'use-sync-external-store/with-selector',
       // The reader for saved maps. The package's built file is for old browsers and keeps every part, so the build takes its
       // source, which leaves out what the map does not use.
       pmtiles: path.resolve(__dirname, './node_modules/pmtiles/src/index.ts'),

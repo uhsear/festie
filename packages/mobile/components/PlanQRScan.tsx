@@ -31,7 +31,7 @@ import { ArtistNameRuns } from './ArtistName';
 
 // ── Untrusted import with preview (offline-native) ─────────────────────────
 // A scanned QR string is fully untrusted, cross-device input. We hand it
-// STRAIGHT to the shared codec, which size-bounds + Zod-validates it and never
+// STRAIGHT to the shared codec, which size-bounds + strictly validates it and never
 // throws — we only ever act on `{ ok: true }`. We never eval/JSON.parse it
 // ourselves. On success we show a preview and write NOTHING until the user taps
 // Add; Undo restores the previous values. Writes go through the stores' existing setters (the same offline-queued write paths the rest of the

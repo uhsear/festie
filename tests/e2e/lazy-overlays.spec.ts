@@ -3,7 +3,7 @@
  * something asks for them. Each check proves the overlay still appears for the person who needs it.
  */
 import type { Browser, BrowserContext, BrowserContextOptions } from '@playwright/test';
-import { test, expect, registerViaApi, createCrewViaApi, openUserContext, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
+import { test, expect, API_HEADERS, registerViaApi, createCrewViaApi, openUserContext, signIn, DEFAULT_PASSWORD, FIXTURE_NOW } from './fixtures.js';
 
 test.describe('lazy shell overlays', () => {
   test('a first visit shows the welcome walkthrough, and a returning visit loads none of it', async ({
@@ -277,6 +277,48 @@ test('the sign-in page leaves the set sheet for the pages that show sets', async
 });
 
 // Its button is off without a signal, so there is no offline half.
+test('a plan code and a shared picks link open for a guest, and a changed plan code is refused', async ({ app, page, browser }) => {
+  const friend = `lzshare_${Date.now()}`;
+  await registerViaApi(page.context(), app, friend);
+  const send = async (method: 'POST' | 'PUT', path: string, data: object) => {
+    const res = await page.context().request.fetch(`${app.baseUrl}/api/v1${path}`, { method, headers: API_HEADERS, data });
+    expect(res.ok(), `${path} failed (${res.status()})`).toBe(true);
+    return ((await res.json()) as { data: { id: string; token: string } }).data;
+  };
+  const { id } = await send('POST', '/profiles', { festivalId: 'fest-1' });
+  await send('PUT', `/profiles/${id}`, { pickDeltas: { 'set-a': 'must', 'set-b': 'want-to-see', 'set-d': 'maybe' } });
+  const { token } = await send('POST', '/account/share-link/fest-1', {});
+
+  const code = (plan: object) => Buffer.from(JSON.stringify(plan), 'utf8').toString('base64url');
+  const plan = {
+    v: 2,
+    festivalId: 'fest-1',
+    festivalName: 'Test Fest',
+    picks: [{ setId: 'set-a', priority: 'must' }],
+    meetingPoint: { label: 'Björk 🎧 tree', lat: 41.88, lng: -87.62 },
+    planB: 'Gate 2',
+  };
+  const guest = await openUserContext(browser);
+  try {
+    const guestPage = await guest.newPage();
+    await guestPage.goto(`${app.baseUrl}/friend-picks?from=${encodeURIComponent(token)}`);
+    await expect(guestPage.getByRole('heading', { level: 1, name: `${friend}'s Test Fest picks` })).toBeVisible();
+    for (const artist of ['Alpha', 'Beta', 'Delta']) await expect(guestPage.locator('#main-content')).toContainText(artist);
+
+    await guestPage.goto(`${app.baseUrl}/p#${code(plan)}`);
+    const shown = guestPage.getByTestId('plan-snapshot');
+    await expect(shown).toContainText('Alpha');
+    await expect(shown).toContainText('Meet at Björk 🎧 tree');
+    await expect(shown).toContainText('Gate 2');
+
+    await guestPage.goto('about:blank');
+    await guestPage.goto(`${app.baseUrl}/p#${code({ ...plan, extra: 1 })}`);
+    await expect(guestPage.getByRole('heading', { name: "This code can't be read" })).toBeVisible();
+  } finally {
+    await guest.close();
+  }
+});
+
 test('the change-email form loads when it is asked for and gives focus back', async ({ app, browser }) => {
   const { context, page, requested } = await openSavedApp(browser, app);
   try {
