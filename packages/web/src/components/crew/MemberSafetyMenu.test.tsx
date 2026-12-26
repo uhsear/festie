@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { ApiClientError } from '@festie/shared/services/api';
 import { useModerationStore } from '@festie/shared/stores/moderationStore';
+import { onLazyLoadFailed } from '../../lib/lazyMount';
 import MemberSafetyMenu from './MemberSafetyMenu';
 
 const toast = vi.fn();
@@ -12,13 +13,41 @@ vi.mock('../../lib/toastContext', () => ({ useToast: () => ({ toast, toastError 
 const svc = vi.hoisted(() => ({ reportUser: vi.fn(), blockUser: vi.fn(), unblockUser: vi.fn() }));
 vi.mock('@festie/shared/services/moderation', () => svc);
 
-const renderMenu = () => render(<MemberSafetyMenu crewId="c1" userId="u2" displayName="Bob" />);
+const form = vi.hoisted(() => ({ fail: false }));
+vi.mock('../features/ReportDialog', (importOriginal) => {
+  if (form.fail) throw new Error('chunk failed');
+  return importOriginal();
+});
+
+const renderMenu =() => render(<MemberSafetyMenu crewId="c1" userId="u2" displayName="Bob" />);
 const openMenu = () => userEvent.click(screen.getByRole('button', { name: 'Report or block: Bob' }));
 
 describe('MemberSafetyMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     useModerationStore.setState({ blockedUserIds: [] });
+  });
+
+  // Keep this first: the form stays loaded for the rest of the file.
+  it('says so when the report form does not load, and opens it on the next tap', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const told = vi.fn();
+    const stop = onLazyLoadFailed(told);
+    form.fail = true;
+    renderMenu();
+    const report = async () => {
+      await openMenu();
+      await userEvent.click(screen.getByRole('menuitem', { name: 'Report' }));
+    };
+    await report();
+    await waitFor(() => expect(told).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    form.fail = false;
+    await report();
+    expect(await screen.findByRole('dialog', { name: 'Report this member' })).toBeInTheDocument();
+    expect(told).toHaveBeenCalledTimes(1);
+    stop();
+    logged.mockRestore();
   });
 
   it('offers Report and Block for an unblocked member', async () => {
