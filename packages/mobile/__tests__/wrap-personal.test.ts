@@ -23,6 +23,18 @@ describe('personal wrap tab and empty-state source guards', () => {
 
   it('the row under the cards goes to Rate while sets are left, else to the caught list', () => {
     expect(wrap).toMatch(/rateNext\s+\? \{ pathname: '\/rate',[^\n]*\s+: \{ pathname: '\/caught',/);
-    expect(wrap).toContain("{rateNext ? 'Rate your night' : 'Sets you caught'}");
+    // The row has the name of the page it opens, and is not there when that page is empty for good.
+    expect(wrap).toContain("{rateNext ? 'Rate your night' : CAUGHT_COPY.title}");
+    expect(wrap).toMatch(/\{caughtStaysEmpty\(data, archived\) \? null : \(\s*<AppPressable\s+style=\{styles\.nextRow\}/);
+  });
+
+  it('a rated row keeps its room for the artist: the stage gives way beside it and goes below it at large text', () => {
+    const row = wrap.slice(wrap.indexOf('Everything you rated</SectionLabel>'), wrap.indexOf('allSorted.length > RATED_PREVIEW_ROWS'));
+    expect(row).toMatch(/style=\{\[styles\.allStage, !largeText && styles\.allStageBeside\]\}\s+numberOfLines=\{largeText \? undefined : 1\}\s+maxFontSizeMultiplier=\{MAX_FONT_SCALE\}/);
+    expect(row).toMatch(/<View style=\{styles\.allCell\}>\s*<Text style=\{styles\.allArtistText\} numberOfLines=\{largeText \? undefined : 2\}[^]*?<\/Text>\s*\{largeText \? stage : null\}\s*<\/View>\s*\{largeText \? null : stage\}/);
+    expect(wrap).toMatch(/allCell: \{ flex: 1 \}/);
+    expect(wrap).toMatch(/allStageBeside: \{ flexShrink: 1, maxWidth: '40%' \}/);
+    // The word of the rating stands before the name, so it may not outgrow it.
+    expect(wrap).toContain('maxFontSizeMultiplier={compact ? MAX_FONT_SCALE : undefined}');
   });
 });

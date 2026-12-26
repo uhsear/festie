@@ -139,6 +139,10 @@ export function buildCaughtChecklist(
   };
 }
 
+/** True when "What you caught" has no row and, because the festival is archived, never gets one. Then nothing links to it. */
+export const caughtStaysEmpty = (wrap: WrapResponse, archived: boolean | undefined): boolean =>
+  archived === true && buildCaughtChecklist(wrap).days.length === 0;
+
 /** Most results findSetsToAdd returns; `truncated` reports whether more matches were cut. */
 export const ADD_SET_LIMIT = 20;
 

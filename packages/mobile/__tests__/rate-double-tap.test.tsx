@@ -15,6 +15,9 @@ interface PartProps {
   accessibilityLabel?: string;
   onPress?: () => void;
   onStartShouldSetResponderCapture?: () => boolean;
+  onTouchStart?: () => void;
+  onTouchEnd?: () => void;
+  onTouchCancel?: () => void;
 }
 
 const h = await vi.hoisted(async () => {
@@ -176,6 +179,80 @@ describe('a double tap on Rate your night', () => {
     await show(<RateScreen />);
     await press(/^Missed it$/);
     expect(touchIsTaken()).toBe(false);
+  });
+});
+
+describe('a finger on the five steps when the next set is due', () => {
+  const touch = (event: 'onTouchStart' | 'onTouchEnd' | 'onTouchCancel') => act(async () => all().forEach((p) => p[event]?.()));
+  const wait = () => act(() => new Promise((r) => setTimeout(r, 350)));
+  const onFiveSteps = () => named(/^Fire/) !== undefined;
+  beforeEach(async () => {
+    h.reduceMotion = false;
+    h.rateSet.mockReset().mockResolvedValue(undefined);
+    await show(<RateScreen />);
+    await press(/^Saw it$/);
+  });
+
+  it.each([['press, then release'], ['release, then press']])('keeps the set until the finger lifts, and the second choice counts: %s', async (order) => {
+    await press(/^Good/);
+    await touch('onTouchStart');
+    await wait();
+    expect(onFiveSteps()).toBe(true);
+    if (order.startsWith('release')) await touch('onTouchEnd');
+    await press(/^Nope/);
+    if (order.startsWith('press')) await touch('onTouchEnd');
+    expect(h.rateSet.mock.calls.map((c) => c[1])).toEqual([4, 1]);
+    await wait();
+    expect(onFiveSteps()).toBe(false);
+  });
+
+  it('also holds a move that comes due while the finger is down', async () => {
+    let save = () => {};
+    h.rateSet.mockImplementationOnce(() => new Promise<void>((done) => (save = done)));
+    await press(/^Good/);
+    await touch('onTouchStart');
+    await act(async () => save());
+    await wait();
+    expect(onFiveSteps()).toBe(true);
+    await touch('onTouchEnd');
+    await wait();
+    expect(onFiveSteps()).toBe(false);
+  });
+
+  it.each([['onTouchEnd'], ['onTouchCancel']] as const)('moves on after a touch that pressed nothing, such as a scroll: %s', async (end) => {
+    await press(/^Good/);
+    await touch('onTouchStart');
+    await touch(end);
+    await wait();
+    expect(onFiveSteps()).toBe(false);
+  });
+
+  it('stays when the press took the rating away', async () => {
+    h.clearSetRating.mockResolvedValue(undefined);
+    await press(/^Good/);
+    vi.advanceTimersByTime(400);
+    await touch('onTouchStart');
+    await press(/^Good/);
+    await touch('onTouchEnd');
+    expect(h.clearSetRating).toHaveBeenCalledTimes(1);
+    await wait();
+    expect(onFiveSteps()).toBe(true);
+  });
+
+  it('forgets the finger when the steps go before it lifts', async () => {
+    await touch('onTouchStart');
+    await press(/^Skip$/);
+    await press(/^Saw it$/);
+    await press(/^Good/);
+    await wait();
+    expect(onFiveSteps()).toBe(false);
+  });
+
+  it('moves nobody who has not rated the set', async () => {
+    await touch('onTouchStart');
+    await touch('onTouchCancel');
+    await wait();
+    expect(onFiveSteps()).toBe(true);
   });
 });
 

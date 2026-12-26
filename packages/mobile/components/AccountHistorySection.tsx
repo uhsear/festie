@@ -245,7 +245,7 @@ export default function AccountHistorySection({ refreshSignal = 0 }: AccountHist
               RATING_LABEL[a.bestRating] ?? `${a.bestRating}/5`,
               ...(a.timesRated > 1 ? [`rated ${a.timesRated} times`] : []),
             ];
-            const rating = <Text style={styles.artistMeta}>{facts.join(' · ')}</Text>;
+            const rating = <Text style={styles.artistMeta} maxFontSizeMultiplier={MAX_FONT_SCALE}>{facts.join(' · ')}</Text>;
             return (
               <ArtistNameRow
                 key={a.artist}

@@ -189,9 +189,19 @@ describe('WrapPage', () => {
     mocks.archived = archived;
     mocks.cards = [{ kind: 'plan', kicker: 'YOUR PLAN', headline: '2 sets planned' }];
     mocks.toRate = [{ setId: 'a' }];
+    mocks.get.mockResolvedValue({ ...response, planned: [{ setId: 'a', dayIndex: 0, startTime: null, caught: null }] });
     renderPage();
     expect(await screen.findByRole('link', { name: 'What you caught' })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Rate your night' })).toBeNull();
+  });
+
+  it('links no What you caught list that is empty for good', async () => {
+    mocks.archived = true;
+    mocks.cards = [{ kind: 'top', kicker: 'YOUR TOP SETS', headline: '3 sets rated' }];
+    mocks.get.mockResolvedValue({ ...response, allRatings: [{ setId: 'r', rating: 4, artist: 'Tango', startTime: null }] });
+    renderPage();
+    expect(await screen.findByText('Everything you rated')).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'What you caught' })).toBeNull();
   });
 
   it('links the What you caught list and repeats no card number under the cards', async () => {

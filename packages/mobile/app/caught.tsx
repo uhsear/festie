@@ -205,6 +205,17 @@ function CaughtBody() {
     if (!checklist) return '';
     return archived ? archivedCountLine(checklist) : caughtCountLine(checklist.counts);
   }, [checklist, archived]);
+
+  // Remove unmounts its button; land on the day, or on the add button when the day is gone.
+  // Only once the list is drawn again: a day that is about to go takes the focus with it.
+  const removedFrom = useRef<string | null>(null);
+  useEffect(() => {
+    const dayKey = removedFrom.current;
+    if (dayKey === null) return;
+    removedFrom.current = null;
+    focusNode(dayHeaderRefs.current.get(dayKey) ?? addRef.current);
+  }, [checklist, focusNode]);
+
   const sections = useMemo(
     () =>
       (checklist?.days ?? []).map((d, i, all) => {
@@ -252,8 +263,8 @@ function CaughtBody() {
                 variant="quiet"
                 accessibilityLabel={`Remove ${artist}`}
                 onPress={() => {
+                  removedFrom.current = dayKeyOf(item.dayIndex);
                   mark(item.setId, null, '', undefined, () => useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' }));
-                  focusNode(dayHeaderRefs.current.get(dayKeyOf(item.dayIndex)) ?? addRef.current);
                 }}
               />
             ) : (
