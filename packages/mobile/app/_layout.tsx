@@ -53,6 +53,7 @@ import { onHydrated } from '../lib/hydrationGate';
 import { isAdminRouteBlocked, isGuestBlocked } from '../lib/authRoutes';
 import { setReturnTo, takeReturnTo } from '../lib/returnTo';
 import { routeNotification } from '../lib/routeNotification';
+import { leaveSheet, noteRoute, transitionFinished } from '../lib/leaveSheet';
 import ArtistSheetHost from '../components/ArtistSheetHost';
 import DiscordConsentHost from '../components/DiscordConsentHost';
 
@@ -416,6 +417,8 @@ function AuthGate() {
   const insets = useSafeAreaInsets();
   const navigatorInsets = useMemo(() => insetsUnderBars(insets, barShows), [insets, barShows]);
 
+  useEffect(() => noteRoute(segments[0], router), [segments, router]);
+
   // Navigate when the user taps a push notification. Without this listener,
   // tapping a notification opens the app but never deep-links to the relevant
   // screen. The data payload from FCM/APNs includes a `deepLink` or `setId`
@@ -432,7 +435,7 @@ function AuthGate() {
         snoozeReminder(response.notification.request.content);
         return;
       }
-      routeNotification(router, response.notification.request.content.data);
+      leaveSheet(() => routeNotification(router, response.notification.request.content.data));
     });
     return () => {
       notificationResponseRef.current?.remove();
@@ -457,7 +460,7 @@ function AuthGate() {
         snoozeReminder(lastNotificationResponse.notification.request.content);
         return;
       }
-      routeNotification(router, data);
+      leaveSheet(() => routeNotification(router, data));
     });
     return () => cancelAnimationFrame(raf);
   }, [lastNotificationResponse, navState?.key, router]);
@@ -658,8 +661,12 @@ function AuthGate() {
             theme (light content on stage, dark content on daylight).
           */}
           <Stack
+            unstable_nativeProps={{ onFinishTransitioning: transitionFinished }}
             screenOptions={({ navigation }) => ({
               headerShown: false,
+              // Without this, a screen above a form sheet becomes a modal. iOS mounts a modal again each time its
+              // header comes or goes, and a screen that turns its own header on then mounts again without end.
+              presentation: 'card',
               // A link can open a screen first. iOS then has no back button and no swipe, so the screen was a dead end.
               ...(!navigation.canGoBack() && { headerLeft: () => <HeaderHome /> }),
               // The '(tabs)' group has no title, so iOS showed the route name as the back label.

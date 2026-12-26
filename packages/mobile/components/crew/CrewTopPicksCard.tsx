@@ -80,6 +80,8 @@ const useStyles = makeStyles((t) => ({
   },
   cardTitle: {
     ...typeStyle('label'),
+    // Text in a row keeps its full width unless it may shrink, and then runs over the card's edge.
+    flexShrink: 1,
     color: t.colors.text.primary,
   },
   emptyLine: {
