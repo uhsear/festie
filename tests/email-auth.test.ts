@@ -179,7 +179,7 @@ describe('email-auth: verify-email', { concurrency: 1 }, () => {
     const res = await server.request.get('/api/v1/auth/verify-email?token=not-hex');
     assert.equal(res.status, 400);
     assert.match(res.text, /<p>It may be old or used\. Sign in and send a new one\.<\/p>/);
-    assert.match(res.text, /<h1>This link doesn&#39;t work<\/h1>/);
+    assert.match(res.text, /<h1>This link doesn't work<\/h1>/);
     assert.match(res.text, /<a class="ds-cta" href="\/login">Sign in<\/a>/);
     assert.match(res.text, /href="\/"/);
     // The result page is built from lib/design-css.ts: tokens, the lockup, the pill CTA and the dead-link picture.
@@ -735,7 +735,7 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     } as never));
     const failed = await request(app).post(`/unsubscribe?token=${encodeURIComponent(unsubscribeToken('u1', SECRET))}&from=page`);
     assert.equal(failed.status, 500);
-    assert.match(failed.text, /<h1>We couldn&#39;t turn these messages off<\/h1>/);
+    assert.match(failed.text, /<h1>We couldn't turn these messages off<\/h1>/);
     assert.match(failed.text, /<a class="ds-cta" href="">Try again<\/a>/);
     assert.match(failed.text, /href="mailto:support@festie\.us"/);
     assert.doesNotMatch(failed.text, /messages are off|class="ds-picture"/);
@@ -798,14 +798,14 @@ describe('email-auth: unsubscribe', { concurrency: 1 }, () => {
     for (const token of bad) {
       const get = await server.request.get(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`);
       assert.equal(get.status, 400, token);
-      assert.match(get.text, /<h1>This link doesn&#39;t work<\/h1>/);
+      assert.match(get.text, /<h1>This link doesn't work<\/h1>/);
       assert.match(get.text, /href="\/account"/, 'the invalid page links to notification settings');
       assert.doesNotMatch(get.text, /Need a new link/, 'the sign-in retry hint does not apply to an unsubscribe link');
       const post = await server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}`).type('form').send('List-Unsubscribe=One-Click');
       assert.equal(post.status, 400, token);
       const page = await server.request.post(`/api/v1/auth/unsubscribe?token=${encodeURIComponent(token)}&from=page`);
       assert.equal(page.status, 400, token);
-      assert.match(page.text, /<h1>This link doesn&#39;t work<\/h1>/);
+      assert.match(page.text, /<h1>This link doesn't work<\/h1>/);
     }
     assert.equal(await prefs(userId), undefined, 'no prefs row was written');
   });
