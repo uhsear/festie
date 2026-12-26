@@ -13,7 +13,8 @@ describe('admin artists round 5', () => {
   it('festival-links and artists hold Back while a draft has changes', () => {
     for (const name of ['festival-links', 'artists']) {
       const src = read(`app/admin/${name}.tsx`);
-      expect(src).toContain('useUnsavedGuard(');
+      // Without the admin role the list and the question are gone, so Back must not be held there.
+      expect(src).toMatch(/useUnsavedGuard\(hasArtistEdits\(drafts, artists( \?\? \[\])?\) && isAdmin\)/);
       expect(src).toContain('{leaveDialog}');
     }
     // unsaved-guard-router.test.tsx runs the hook on the real router.

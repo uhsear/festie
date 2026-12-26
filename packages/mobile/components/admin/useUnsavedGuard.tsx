@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { usePreventRemove } from 'expo-router';
+import { useIsFocused, usePreventRemove } from 'expo-router';
 import { useAuthStore } from '@festie/shared/stores';
 import { LEAVE_COPY, type UnsavedWork } from '@festie/shared/constants/leaveCopy';
 import ConfirmDialog from './ConfirmDialog';
@@ -12,6 +12,7 @@ import ConfirmDialog from './ConfirmDialog';
 export function useLeaveGuard(dirty: boolean) {
   const [asking, setAsking] = useState(false);
   const [left, setLeft] = useState(false);
+  const focused = useIsFocused();
   const goOn = useRef<(() => void) | null>(null);
   const stopGuard = usePreventRemove(dirty && !left, ({ repeat }) => {
     // Signed out, also by the server: the work cannot be saved any more, and the sign-in page must open.
@@ -29,7 +30,8 @@ export function useLeaveGuard(dirty: boolean) {
     stopGuard();
   };
   return {
-    asking,
+    // The question is a native window above every screen. It waits while an SOS covers this one.
+    asking: asking && focused,
     ask: () => setAsking(true),
     stay: () => {
       goOn.current = null;

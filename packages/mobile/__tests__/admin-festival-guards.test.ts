@@ -25,6 +25,12 @@ describe('admin festival screens', () => {
     },
   );
 
+  // Each part names a state that returns before the question is drawn. Held there, Back would do nothing.
+  it('holds nothing in a state that shows no form', () => {
+    expect(read('app/admin/festival-edit.tsx')).toContain('const formShown = allowed && !(manage && forbidden) && !loading && !loadError;');
+    expect(read('app/admin/festival-map.tsx')).toContain('const mapShown = allowed && !loading && !forbidden && !(loadError && !detail);');
+  });
+
   it('festival-edit shows errors in the scrolled banner slot, confirms removals and pins Save', () => {
     const src = read('app/admin/festival-edit.tsx');
     expect(src).toContain('setBanner(text ? { text, error: true } : null)');

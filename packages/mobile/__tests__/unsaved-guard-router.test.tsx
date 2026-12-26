@@ -29,6 +29,7 @@ vi.mock('expo-router', () => {
   return {
     ...(router.load('react-navigation/core/usePreventRemove') as object),
     ...(router.load('react-navigation/core/useNavigation') as object),
+    ...(router.load('react-navigation/core/useIsFocused') as object),
   };
 });
 vi.mock('@festie/shared/stores', () => ({ useAuthStore: { getState: () => ({ user: h.user }) } }));
@@ -49,6 +50,7 @@ const { useNavigationTreeReportEvents } = router.load('global-state/useNavigatio
   useNavigationTreeReportEvents: (report: object, consume: object, history: object) => void;
 };
 const { NavigationContext } = router.load('react-navigation/core/NavigationContext') as { NavigationContext: { Provider: Provider } };
+const { IsFocusedContext } = router.load('react-navigation/core/useIsFocused') as { IsFocusedContext: { Provider: Provider } };
 const { StackRouter } = router.load('react-navigation/routers/StackRouter') as {
   StackRouter: (options: object) => { getStateForAction: (state: object, action: object, options: object) => unknown };
 };
@@ -99,9 +101,11 @@ function App({ initialState }: { initialState: object }) {
     tree = state;
     send = handleAction;
   });
-  return state.routes.map(({ key, name }) => (
+  return state.routes.map(({ key, name }, i) => (
     <PreventRemovalProvider key={key} routeKey={key} emitRemovalEvent={emit}>
-      <NavigationContext.Provider value={navigationFor(key)}><Screen name={name} /></NavigationContext.Provider>
+      <IsFocusedContext.Provider value={i === state.index}>
+        <NavigationContext.Provider value={navigationFor(key)}><Screen name={name} /></NavigationContext.Provider>
+      </IsFocusedContext.Provider>
     </PreventRemovalProvider>
   ));
 }
@@ -182,6 +186,39 @@ describe('unsaved organizer work', () => {
     await go({ type: 'PUSH', payload: { name: '(tabs)' } });
     expect(names()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
     expect(dialog().visible).toBe(false);
+  });
+
+  // The question is a native window. It would cover the page of the SOS.
+  describe.each(LEAVE)('with an SOS above the question of %s', (_name, action) => {
+    beforeEach(async () => {
+      await open('admin/festival-edit');
+      await go(action);
+      expect(dialog().visible).toBe(true);
+      await go({ type: 'PUSH', payload: { name: '(tabs)' } });
+    });
+
+    it('hides the question, and shows it again when the person returns', async () => {
+      expect(names()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
+      expect(dialog().visible).toBe(false);
+      await go({ type: 'GO_BACK' });
+      expect(names()).toEqual(['(tabs)', 'admin/festival-edit']);
+      expect(dialog().visible).toBe(true);
+    });
+
+    it('leaves the edit screen on Discard after the return', async () => {
+      await go({ type: 'GO_BACK' });
+      await act(async () => dialog().onConfirm());
+      expect(names()).toEqual(['(tabs)']);
+    });
+
+    it('keeps the guard on with Keep editing after the return', async () => {
+      await go({ type: 'GO_BACK' });
+      await act(async () => dialog().onCancel());
+      expect(dialog().visible).toBe(false);
+      await go(action);
+      expect(names()).toEqual(['(tabs)', 'admin/festival-edit']);
+      expect(dialog().visible).toBe(true);
+    });
   });
 
   it("runs the screen's own way back after its Cancel button asked", async () => {
