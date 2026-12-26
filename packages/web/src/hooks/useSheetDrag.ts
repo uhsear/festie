@@ -332,5 +332,5 @@ export function useSheetDrag({ open, enabled, snapPoints = FULL, snap = 1, onSna
   }, [sheet, enabled]);
   useLayoutEffect(() => motion.current?.follow(), [sheet, enabled, open, snap]);
 
-  return { contentRef, overlayRef, forceMount: (enabled && mounted) || undefined };
+  return { sheet, contentRef, overlayRef, forceMount: (enabled && mounted) || undefined };
 }
