@@ -144,6 +144,29 @@ describe('usePushNotifications', () => {
       await waitFor(() => expect(post).toHaveBeenCalledWith('/notifications/token', expect.objectContaining({ platform: 'web' })));
     });
 
+    it('sends the token once when the shell mounts it again before the first request ends, and again after a failure', async () => {
+      get.mockResolvedValue({ publicKey: 'BAAA' });
+      getSubscription.mockResolvedValue({ toJSON: () => ({ endpoint: 'https://push.example/1' }), options: {} });
+      const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+      let fail!: (err: Error) => void;
+      post.mockReturnValueOnce(new Promise((_, reject) => { fail = reject; }));
+      const signInPage = await freshHook({ deferKeyUntilGranted: true });
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+      signInPage.unmount();
+      const { usePushNotifications } = await import('./usePushNotifications');
+      const shell = renderHook(() => usePushNotifications({ deferKeyUntilGranted: true }));
+      await waitFor(() => expect(shell.result.current.checking).toBe(false));
+      await act(async () => {});
+      expect(post).toHaveBeenCalledTimes(1);
+
+      await act(async () => fail(new Error('offline')));
+      expect(shell.result.current.subscribed).toBe(true);
+      shell.unmount();
+      renderHook(() => usePushNotifications({ deferKeyUntilGranted: true }));
+      await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+      logged.mockRestore();
+    });
+
     it('a screen that lets the user enable notifications still loads the key on mount', async () => {
       setPermission('default');
       get.mockResolvedValue({ publicKey: 'BAAA' });
