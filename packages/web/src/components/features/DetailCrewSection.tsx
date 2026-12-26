@@ -60,6 +60,7 @@ export default function DetailCrewSection({ title, others, total, canViewAs, onV
                 />
               ) : (
                 <div
+                  aria-hidden="true"
                   className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[length:var(--font-size-12)] font-bold"
                   style={{ background: ink.background, color: ink.color }}
                 >
