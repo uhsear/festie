@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   setEngagementLabel,
   parseLatLng,
+  farMapPoints,
+  swapPointLabel,
   mapSaveBlocker,
   mapFormFrom,
   mapDetailAfterSave,
@@ -178,6 +180,67 @@ describe('mapSaveBlocker', () => {
     const message = 'You typed coordinates that are not on the map yet. Apply them or clear the field, then save the map.';
     expect(mapSaveBlocker({ ...clean, venueText: '28.5, -81.3' })).toBe(message);
     expect(mapSaveBlocker({ ...clean, stageText: { st1: '', st2: 'x' } })).toBe(message);
+  });
+});
+
+describe('farMapPoints', () => {
+  const venue = { latitude: 28.5383, longitude: -81.3792 };
+  const stage = (id: string, latitude: number | null, longitude: number | null) => ({ id, name: id, color: '#fff', latitude, longitude });
+  const lake = stage('lake', 28.539, -81.38);
+  const wood = stage('wood', -81.378, 28.5375); // typed the wrong way round
+  const zoneAt = (lng: number, lat: number): MapFestivalDetail['mapConfig'] => ({
+    version: 1,
+    zones: {
+      type: 'FeatureCollection',
+      features: [
+        { type: 'Feature', geometry: { type: 'Polygon', coordinates: [[[lng, lat], [lng + 0.01, lat], [lng, lat + 0.01], [lng, lat]]] }, properties: { id: 'z1', label: 'Camping' } },
+      ],
+    },
+  });
+
+  it('says nothing while every point is near the venue, or there is nothing to compare with', () => {
+    expect(farMapPoints({ venue, stages: [lake, stage('later', null, null)], mapConfig: null })).toEqual({ venue: null, byId: {}, draft: null });
+    expect(farMapPoints({ venue: null, stages: [wood], mapConfig: null })).toEqual({ venue: null, byId: {}, draft: null });
+    expect(farMapPoints({ venue, stages: [], mapConfig: null })).toEqual({ venue: null, byId: {}, draft: null });
+  });
+
+  it('offers the swapped pair for a stage in Antarctica, and leaves the points as they are', () => {
+    const { venue: atVenue, byId } = farMapPoints({ venue, stages: [lake, wood], mapConfig: null });
+    expect(atVenue).toBeNull();
+    expect(Object.keys(byId)).toEqual(['wood']);
+    expect(byId.wood!.swap).toEqual({ latitude: 28.5375, longitude: -81.378 });
+    expect(byId.wood!.text).toMatch(/^This point is \d+ (km|mi) from the venue\. Latitude and longitude look swapped\.$/);
+    expect(swapPointLabel(byId.wood!.swap!)).toBe('Swap to 28.53750, -81.37800');
+    expect(wood.latitude).toBe(-81.378);
+  });
+
+  it('has no swap to offer when the other way round is just as far', () => {
+    expect(farMapPoints({ venue, stages: [stage('paris', 48.85, 2.35)], mapConfig: null }).byId.paris).toEqual({
+      text: expect.stringMatching(/from the venue\. Move it, or check its coordinates\.$/),
+      swap: null,
+    });
+  });
+
+  it('names the venue when the venue is the swapped one', () => {
+    const swapped = { latitude: venue.longitude, longitude: venue.latitude };
+    const far = farMapPoints({ venue: swapped, stages: [lake, stage('hill', 28.541, -81.377)], mapConfig: null });
+    expect(far.venue).toEqual({ text: expect.stringContaining('from every other point. Latitude and longitude look swapped.'), swap: venue });
+  });
+
+  it('compares with the other points when there is no venue', () => {
+    const far = farMapPoints({ venue: null, stages: [lake, stage('hill', 28.541, -81.377), wood], mapConfig: null });
+    expect(Object.keys(far.byId)).toEqual(['wood']);
+    expect(far.byId.wood!.text).toContain('from every other point');
+  });
+
+  it('checks amenities, zones and the points being drawn', () => {
+    const water = { type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [28.5375, -81.378] as [number, number] }, properties: { id: 'a1', amenityType: 'water' as const, label: 'Water' } };
+    const mapConfig = { ...zoneAt(2.35, 48.85)!, amenities: { type: 'FeatureCollection' as const, features: [water] } };
+    const far = farMapPoints({ venue, stages: [], mapConfig }, [venue, { latitude: -81.378, longitude: 28.5375 }]);
+    expect(far.byId.a1!.swap).toEqual({ latitude: 28.5375, longitude: -81.378 });
+    expect(far.byId.z1).toEqual({ text: expect.stringMatching(/^This zone is \d+ (km|mi) from the venue\. Move or remove it\.$/), swap: null });
+    expect(far.draft).toMatchObject({ index: 1, swap: { latitude: 28.5375, longitude: -81.378 } });
+    expect(farMapPoints({ venue, stages: [], mapConfig: zoneAt(-81.38, 28.54) ?? null }).byId).toEqual({});
   });
 });
 

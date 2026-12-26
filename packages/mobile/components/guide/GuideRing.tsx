@@ -523,15 +523,30 @@ export function GuideLandmarks({ width, radius, stages, aim, turn, door, spread 
   const clear = GAP_DEG + (nameWidth / 2 + 12) / radius / RAD;
   const rough = aim.trust === 'rough';
   const { off, heading } = turn;
-  const alphas = useDerivedValue(() =>
-    landmarkAlphas(bearings, heading.value, off.value, clear, rough ? Math.min(80, spread.value) : 0, label, settle(off.value, door.value)),
+  const ids = stages.map((stage) => stage.id);
+  // The names that show go first, in the order in which they came. So the hand that shakes at a limit, or a new position
+  // that makes another stage the closest, never switches two names on and off: the new one waits until there is room.
+  const shown = useSharedValue<string[]>([]);
+  const names = useDerivedValue(() => {
+    const order = [...shown.value.filter((id) => ids.includes(id)), ...ids.filter((id) => !shown.value.includes(id))];
+    const alphas = landmarkAlphas(
+      order.map((id) => bearings[ids.indexOf(id)]!),
+      heading.value, off.value, clear, rough ? Math.min(80, spread.value) : 0, label, settle(off.value, door.value),
+    );
+    return order.map((id, i) => ({ id, alpha: alphas[i]! }));
+  });
+  useAnimatedReaction(
+    () => names.value.filter(({ alpha }) => alpha > 0).map(({ id }) => id),
+    (now) => {
+      if (now.join() !== shown.value.join()) shown.set(now);
+    },
   );
   const all = useAnimatedStyle(() => ({ opacity: fade.value }));
   return (
     <GuideLayer>
       <Animated.View style={[layer.fill, all]}>
-        {stages.map((stage, index) => (
-          <Landmark key={stage.id} {...{ stage, index, alphas, heading, label, nameWidth }} />
+        {stages.map((stage) => (
+          <Landmark key={stage.id} {...{ stage, names, heading, label, nameWidth }} />
         ))}
       </Animated.View>
     </GuideLayer>
@@ -540,23 +555,22 @@ export function GuideLandmarks({ width, radius, stages, aim, turn, door, spread 
 
 interface LandmarkProps {
   stage: GuideLandmark;
-  index: number;
-  alphas: SharedValue<number[]>;
+  names: SharedValue<{ id: string; alpha: number }[]>;
   heading: SharedValue<number>;
   label: LabelRoom;
   nameWidth: number;
 }
 
-function Landmark({ stage, index, alphas, heading, label, nameWidth }: LandmarkProps) {
+function Landmark({ stage, names, heading, label, nameWidth }: LandmarkProps) {
   const t = useTokens();
   const s = useStyles();
   const own = useSharedValue(nameWidth);
-  const { bearingDeg } = stage;
+  const { id, bearingDeg } = stage;
   const place = useAnimatedStyle(() => {
     const at = bearingDeg - heading.value;
     // Without a direction the name is hidden, and its place must still be a number.
     const [x, y] = labelAt(Number.isFinite(at) ? at : 0, label, label.screen - own.value);
-    return { opacity: alphas.value[index] ?? 0, transform: [{ translateX: x }, { translateY: y }] };
+    return { opacity: names.value.find((name) => name.id === id)?.alpha ?? 0, transform: [{ translateX: x }, { translateY: y }] };
   });
   const base = safeStageColor(stage.color, t.colors.stage.fallback);
   const color = t === tokensForTheme('daylight') ? shadeForDaylight(base) : base;

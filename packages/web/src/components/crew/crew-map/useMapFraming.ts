@@ -2,7 +2,14 @@
 // All Rights Reserved. See the LICENSE file.
 
 import { useEffect, useRef, type MutableRefObject } from 'react';
-import { extractSiteplan, extractZones, pickFestivalCamera, type MapPin as Pin } from '@festie/shared/utils';
+import {
+  extractSiteplan,
+  extractZones,
+  FAR_POINT_M,
+  haversineDistance,
+  pickFestivalCamera,
+  type MapPin as Pin,
+} from '@festie/shared/utils';
 import type { PeerLocation, SosEntry } from '@festie/shared/types';
 import type { GlRefObject, MapRefObject, MapStatus } from './mapDom';
 
@@ -66,8 +73,11 @@ export function useMapFraming(
       return;
     }
 
-    // 2. Fit the union of all plottable coords.
-    const coords: [number, number][] = [
+    // 2. Fit the union of all plottable coords. A map point far from the site is a typing error, so it is left out.
+    const site = cameraRef.current.center;
+    const onSite = ([longitude, latitude]: [number, number]) =>
+      !site || haversineDistance(site, { latitude, longitude }) <= FAR_POINT_M;
+    const fixed: [number, number][] = [
       ...pins.map((p) => [p.longitude, p.latitude] as [number, number]),
       ...stagePins.map((p) => [p.longitude, p.latitude] as [number, number]),
       ...amenityPins.map((p) => [p.longitude, p.latitude] as [number, number]),
@@ -75,6 +85,9 @@ export function useMapFraming(
       ...zones.flatMap((z) => z.rings.flat()),
       // Site-plan corners so a siteplan-only festival still frames its grounds.
       ...(siteplan ? siteplan.corners : []),
+    ];
+    const coords: [number, number][] = [
+      ...fixed.filter(onSite),
       ...peers.map((p) => [p.lng, p.lat] as [number, number]),
       ...sosList.filter((s) => s.position).map((s) => [s.position!.lng, s.position!.lat] as [number, number]),
     ];
