@@ -13,6 +13,17 @@ const FIXED_LABELS: Record<string, string> = {
   caught: 'Update seen mark',
 };
 
+// Writes where "Add", "Update" or "Remove" plus the thing in the path names something the person did not do.
+const ACTION_LABELS: Record<string, string> = {
+  'POST seat': 'Take a seat',
+  'DELETE seat': 'Leave ride',
+  'POST vote': 'Vote in a poll',
+  'DELETE polls': 'End poll',
+  'POST settle': 'Add payment',
+  'POST confirm': 'Update payment',
+  'PUT currency': 'Update currency',
+};
+
 const NOUNS: Record<string, string> = {
   polls: 'poll',
   'meeting-points': 'meeting point',
@@ -21,8 +32,6 @@ const NOUNS: Record<string, string> = {
   picks: 'pick',
   notes: 'note',
   crews: 'crew',
-  vote: 'vote',
-  settle: 'settlement',
   'home-base': 'home base',
   rides: 'ride',
   packing: 'packing item',
@@ -50,7 +59,7 @@ export function describeMutation(method: string | undefined, url: string | undef
     const segment = segments[i]!;
     // POST /profiles creates the profile (joins a festival); picks are PUT to /profiles/:id.
     if (segment === 'profiles' && m === 'POST') return 'Join festival';
-    const fixed = FIXED_LABELS[segment];
+    const fixed = ACTION_LABELS[`${m} ${segment}`] ?? FIXED_LABELS[segment];
     if (fixed) return fixed;
     const noun = NOUNS[segment];
     if (!noun) continue;
