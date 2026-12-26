@@ -39,10 +39,14 @@ describe('wrap and rate design sweep round 4 source guards', () => {
     expect(wrap).toContain('title: COPY.wrap.name');
   });
 
-  it('rate has Back, an announced finish and a 480 wide column', () => {
-    expect(rate).toContain('label="Back"');
-    expect(rate).toContain('announceForAccessibility');
-    expect(rate).toContain('maxWidth: 480');
+  it('rate steps back with the Back of the phone, announces the finish and keeps the 640 wide column to read', () => {
+    // On the first step and at the end Back leaves the screen, and what is not Back always gets through.
+    expect(rate).toContain('usePreventRemove(steps.length > 1 && !finished,');
+    expect(rate).toMatch(/if \(action\.type !== 'GO_BACK' && action\.type !== 'POP'\) \{\s*repeat\(\);\s*return;/);
+    expect(rate).toContain('setSteps((all) => all.slice(0, -1));');
+    expect(rate).not.toContain('label="Back"');
+    expect(rate).toContain('announceForAccessibility(doneTitle)');
+    expect(rate).toContain('maxWidth: 640');
   });
 
   it('hero number is capped for Dynamic Type, stage cell only shows a real stage, switch rows are 44pt', () => {

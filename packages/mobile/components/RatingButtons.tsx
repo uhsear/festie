@@ -31,8 +31,8 @@ interface RatingButtonsProps {
   showMemory?: boolean;
   /** Seed the existing rating and note, and skip the per-instance GET. For lists that already hold them. */
   initial?: { rating: number | null; note: string | null };
-  /** Hide the crowd and crew rating lines (a list row would otherwise fetch them per row). */
-  compact?: boolean;
+  /** The ratings of the crowd and the crew under the steps. A list passes false, because it would fetch them per row. */
+  showSummary?: boolean;
   /** Print the caption under the meter. A list prints it once for the page and passes false. */
   showCaption?: boolean;
   /** The artist, when a list shows many rows, so each group names its row. */
@@ -51,9 +51,9 @@ const MEMORY_MAX = 140;
  * so offline taps queue under a rate-<setId> clientId and collapse into one
  * replayed call. Mobile has no react-query, so the local useState is
  * optimistic and rolls back on error. Pass `initial` to skip the GET and
- * `compact` to hide the crowd/crew summary when rendering many rows.
+ * `showSummary={false}` to hide the crowd/crew summary when rendering many rows.
  */
-export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, compact = false, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
+export default function RatingButtons({ setId, festivalId, onRated, onCleared, showMemory = true, initial, showSummary = true, showCaption = true, name, showHeading = true }: RatingButtonsProps) {
   const styles = useStyles();
   const t = useTokens();
   const haptics = useHaptics();
@@ -213,7 +213,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
                 style={[styles.optionLabel, filled && styles.labelBefore, active && styles.labelActive]}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
-                {active || !compact ? r.label : ''}
+                {r.label}
               </Text>
             </PressableScale>
           );
@@ -298,7 +298,7 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
           ) : null}
         </View>
       ) : null}
-      {compact ? null : <SetRatingSummary setId={setId} festivalId={festivalId} />}
+      {showSummary ? <SetRatingSummary setId={setId} festivalId={festivalId} /> : null}
     </View>
   );
 }

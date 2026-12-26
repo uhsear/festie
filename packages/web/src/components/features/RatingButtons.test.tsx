@@ -44,11 +44,13 @@ describe('RatingButtons', () => {
     expect(screen.getByRole('group', { name: 'Rate Zebra Band' })).toBeInTheDocument();
   });
 
-  it('names only the active step in a compact list row', async () => {
-    renderButtons({ compact: true });
+  it('keeps the word of every step in a list row, and asks for no ratings of others there', async () => {
+    vi.mocked(api.get).mockClear();
+    renderButtons({ showSummary: false });
     await screen.findByRole('button', { name: 'Fire (5 of 5)', pressed: true });
-    expect(screen.getAllByText('Fire')).toHaveLength(1);
-    expect(screen.queryByText('Nope')).toBeNull();
+    for (const word of ['Nope', 'Meh', 'Okay', 'Good', 'Fire']) expect(screen.getAllByText(word)).toHaveLength(1);
+    // Only your own ratings, once for the festival.
+    expect(api.get).toHaveBeenCalledTimes(1);
   });
 
   it('fills every step up to the selected one in aqua, with the same fill for Fire and Nope', async () => {

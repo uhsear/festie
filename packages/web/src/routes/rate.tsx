@@ -7,35 +7,53 @@ import { useFestival, useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
 import type { WrapCaughtSet, WrapResponse } from '@festie/shared/types';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
-import { festivalLoadState, formatTime, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
-import { dayOfStart } from '@festie/shared/utils/calendarDays';
-import { caughtDayLabel } from '@festie/shared/utils/caught';
-import { Archive, Music } from 'lucide-react';
-import Button from '../components/ui/Button';
+import { festivalLoadState, isWrapUnlocked, isWrapUpcoming, selectSetsToRate } from '@festie/shared/utils';
+import { CAUGHT_PAGE_COPY, RATE_PAGE_COPY as COPY_RATE, ratedLine, rateWhen } from '@festie/shared/utils/caughtRows';
+import ProgressLine from '../components/day/ProgressLine';
+import BackLink from '../components/ui/BackLink';
+import Button, { buttonClasses } from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
 import Picture from '../components/ui/Picture';
+import StageName from '../components/ui/StageName';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
-import SeenToggle from '../components/features/SeenToggle';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { loadErrorMessage } from '../components/crew/loadErrorMessage';
 import { useToast } from '../lib/toastContext';
+import { STICKY_BAR_CONTROLS, stickyBarRef } from '../lib/stickyBar';
+import { cn } from '../lib/utils';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
 import { useStageColor } from '../hooks/useStageColor';
 import { ArtistNameButton } from '../components/features/ArtistName';
 
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** How many steps of "Rate your night" are behind this entry, so Back in the browser goes back one step. */
+    rateStep?: number;
+  }
+}
+
 const ADVANCE_DELAY_MS = 300;
-const RATE_TITLE = 'Rate your night';
+const PAGE = 'mx-auto flex w-full max-w-[640px] flex-1 flex-col pb-4';
 
-const listLinkClass =
-  'inline-flex min-h-11 items-center text-sm font-semibold text-accent-aqua underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+/** One step: a set of the queue, asked whether you saw it or, with `five`, how it was. `at` = queue length is the end. */
+interface Step {
+  at: number;
+  five: boolean;
+}
 
-const outlineLinkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-full border border-accent-aqua px-5 text-sm font-semibold text-accent-aqua focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+interface Session {
+  queue: WrapCaughtSet[];
+  steps: Step[];
+  seen: Record<string, boolean>;
+  rated: Record<string, true>;
+}
 
-const linkClass =
-  'inline-flex min-h-11 items-center justify-center rounded-full bg-accent-aqua px-5 text-sm font-semibold text-[var(--text-on-light-accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua';
+// The run survives a look at the full list, because Back comes to this page as a new mount.
+const kept: { key: string; session: Session | null } = { key: '', session: null };
+
+const stepInHistory = (): number => (window.history.state as { rateStep?: number } | null)?.rateStep ?? 0;
 
 export default function RatePage() {
   return (
@@ -47,7 +65,7 @@ export default function RatePage() {
 
 function RateSkeleton() {
   return (
-    <SkeletonGroup className="max-w-[480px] mx-auto w-full space-y-3">
+    <SkeletonGroup className={PAGE}>
       <Skeleton variant="card" />
     </SkeletonGroup>
   );
@@ -64,7 +82,7 @@ function RatePageInner() {
     return (
       <EmptyState
         headingLevel={1}
-        icon={<Music className="w-9 h-9" aria-hidden="true" />}
+        illustration="lineup"
         title="Nothing to rate right now"
         description="Sets you picked show up here after they end."
         cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
@@ -78,22 +96,43 @@ function RateFlow({ festivalId }: { festivalId: string }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const archived = useFestivalArchivedById(festivalId);
+  const isCurrent = useFestivalStore((s) => s.currentFestival?.id === festivalId);
   const reduceMotion = useReducedMotion();
-  const [queue, setQueue] = useState<WrapCaughtSet[] | null>(null);
-  const [index, setIndex] = useState(0);
-  // Per set, so Back to a set already marked shows its saved state and rating buttons.
-  const [seen, setSeen] = useState<Record<string, boolean>>({});
-  const [status, setStatus] = useState('');
-  const [ratedIds, setRatedIds] = useState<Record<string, true>>({});
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const artistRef = useRef<HTMLHeadingElement>(null);
-  const doneRef = useRef<HTMLHeadingElement>(null);
-  const ratingRef = useRef<HTMLDivElement>(null);
-  const focusRating = useRef(false);
   const userId = useAuthStore((s) => s.user?.id);
   const { toastError } = useToast();
   const { getStageColor: getStageColorRaw } = useFestival();
   const getStageColor = useStageColor(getStageColorRaw);
+
+  const key = `${festivalId}/${userId}`;
+  const [start] = useState(() => {
+    const step = stepInHistory();
+    const session = step > 0 && kept.key === key && kept.session && step < kept.session.steps.length ? kept.session : null;
+    return { session, step: session ? step : 0, lost: session ? 0 : step };
+  });
+  const [queue, setQueue] = useState<WrapCaughtSet[] | null>(start.session?.queue ?? null);
+  // Every step so far. `pos` is the one on screen; the ones after it are for Forward in the browser.
+  const [steps, setSteps] = useState<Step[]>(start.session?.steps ?? [{ at: 0, five: false }]);
+  const [pos, setPos] = useState(start.step);
+  // Per set, so a set already answered shows its answer after Back.
+  const [seen, setSeen] = useState<Record<string, boolean>>(start.session?.seen ?? {});
+  const [ratedIds, setRatedIds] = useState<Record<string, true>>(start.session?.rated ?? {});
+  const [status, setStatus] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const artistRef = useRef<HTMLHeadingElement>(null);
+  const doneRef = useRef<HTMLHeadingElement>(null);
+  const ratingRef = useRef<HTMLDivElement>(null);
+  const step = steps[pos]!;
+  const index = step.at;
+  // A set already marked as seen, such as one added on the caught page, is not asked about again.
+  const five = step.five || queue?.[index]?.caught === true;
+  // The step on screen, or null once the page is gone, so a rating that is saved late moves nobody.
+  const onScreen = useRef<Step | null>(null);
+  useEffect(() => {
+    onScreen.current = step;
+    return () => {
+      onScreen.current = null;
+    };
+  }, [step]);
 
   const { data, error, isLoading, isError, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
@@ -102,11 +141,12 @@ function RateFlow({ festivalId }: { festivalId: string }) {
 
   // Freeze the list on first load so a rated set does not vanish from under the user mid-flow.
   useEffect(() => {
-    if (!data || queue !== null) return;
-    const sets = selectSetsToRate([...data.planned, ...(data.caughtExtra ?? [])], data.festival);
-    setQueue(sets);
-    setSeen(Object.fromEntries(sets.filter((s) => s.caught).map((s) => [s.setId, true])));
+    if (data && queue === null) setQueue(selectSetsToRate([...data.planned, ...(data.caughtExtra ?? [])], data.festival));
   }, [data, queue]);
+
+  useEffect(() => {
+    if (queue) Object.assign(kept, { key, session: { queue, steps, seen, rated: ratedIds } });
+  }, [key, queue, steps, seen, ratedIds]);
 
   useEffect(
     () => () => {
@@ -118,36 +158,50 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     [qc, festivalId],
   );
 
-  const next = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => setIndex((i) => i + 1), reduceMotion ? 0 : ADVANCE_DELAY_MS);
-  }, [reduceMotion]);
+  // Back and Forward in the browser go through the steps.
+  const last = steps.length - 1;
+  useEffect(() => {
+    const onPop = () => {
+      if (timer.current) clearTimeout(timer.current);
+      setPos(Math.min(stepInHistory(), last));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [last]);
+
+  // A reload loses the steps but not their history entries: go back to the first one, so Back leaves the page at once.
+  const lost = useRef(start.lost);
+  useEffect(() => {
+    if (lost.current > 0) window.history.go(-lost.current);
+    lost.current = 0;
+  }, []);
 
   // Clearing the pending auto-advance keeps a quick Skip or Missed it from advancing twice.
-  const advance = useCallback(() => {
+  const goTo = useCallback(
+    (following: Step) => {
+      if (timer.current) clearTimeout(timer.current);
+      setSteps((all) => [...all.slice(0, pos + 1), following]);
+      setPos(pos + 1);
+      void navigate({ to: '/rate', search: true, state: (s) => ({ ...s, rateStep: pos + 1 }), resetScroll: false });
+    },
+    [navigate, pos],
+  );
+  const advance = useCallback(() => goTo({ at: index + 1, five: false }), [goTo, index]);
+  const next = useCallback(() => {
     if (timer.current) clearTimeout(timer.current);
-    setIndex((i) => i + 1);
-  }, []);
+    timer.current = setTimeout(advance, reduceMotion ? 0 : ADVANCE_DELAY_MS);
+  }, [advance, reduceMotion]);
 
-  const back = useCallback(() => {
-    if (timer.current) clearTimeout(timer.current);
-    setIndex((i) => Math.max(i - 1, 0));
-  }, []);
-
-  // The rating buttons the user just pressed unmount on advance, so move focus to the new artist,
-  // or to the heading of the finished view when the queue has ended.
+  // The button the user just pressed unmounts with its step, so the focus goes to the five steps of the same set, to the
+  // new artist, or to the heading of the finished view when the queue has ended.
+  const shownPos = useRef(pos);
   useEffect(() => {
+    if (shownPos.current === pos) return;
+    shownPos.current = pos;
     setStatus('');
-    if (index > 0) (artistRef.current ?? doneRef.current)?.focus();
-  }, [index]);
-
-  // Pressing Saw it mounts the rating group; move focus into it so the new step is announced.
-  const sawCurrent = !!queue && seen[queue[index]?.setId ?? ''] === true;
-  useEffect(() => {
-    if (!sawCurrent || !focusRating.current) return;
-    focusRating.current = false;
-    ratingRef.current?.querySelector('button')?.focus();
-  }, [sawCurrent]);
+    const steps5 = step.five ? ratingRef.current?.querySelector('button') : null;
+    (steps5 ?? artistRef.current ?? doneRef.current)?.focus();
+  }, [pos, step]);
 
   const mark = useCallback(
     (setId: string, caught: boolean) => {
@@ -157,22 +211,24 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     [userId, toastError],
   );
 
+  const listLink = (
+    <Link to="/caught" search={{ festival: festivalId }} className={buttonClasses({ variant: 'quiet', size: 'lg', className: 'no-underline' })}>
+      {COPY_RATE.fullListSpoken}
+    </Link>
+  );
+  const wrapLink = (
+    <Link to="/wrap" search={{ festival: festivalId }} className={buttonClasses({ size: 'lg', className: 'no-underline' })}>
+      {COPY.wrap.open}
+    </Link>
+  );
+
   if (archived) {
     return (
-      <div className="max-w-[480px] mx-auto w-full py-4">
-        <EmptyState
-          headingLevel={1}
-          icon={<Archive className="w-9 h-9" aria-hidden="true" />}
-          title="This festival is archived"
-          description="Ratings are closed."
-        />
+      <div className={PAGE}>
+        <EmptyState headingLevel={1} title="This festival is archived" description="Ratings are closed." />
         <div className="flex flex-wrap justify-center gap-3">
-          <Link to="/wrap" search={{ festival: festivalId }} className={linkClass}>
-            {COPY.wrap.open}
-          </Link>
-          <Link to="/caught" search={{ festival: festivalId }} className={outlineLinkClass}>
-            See the full list
-          </Link>
+          {wrapLink}
+          {listLink}
         </div>
       </div>
     );
@@ -206,147 +262,157 @@ function RateFlow({ festivalId }: { festivalId: string }) {
     return (
       <EmptyState
         headingLevel={1}
-        icon={<Music className="w-9 h-9" aria-hidden="true" />}
+        illustration="lineup"
         title={WRAP_STATE_COPY.notStarted.title}
-        description={WRAP_STATE_COPY.notStarted.description}
-        cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
+        description={COPY_RATE.notStarted}
+        cta={{ label: CAUGHT_PAGE_COPY.browse, onClick: () => void navigate({ to: '/' }) }}
       />
     );
   }
+
+  const over = isWrapUnlocked(data.festival);
   if (queue.length === 0) {
-    const over = isWrapUnlocked(data.festival);
     return (
-      <div className="max-w-[480px] mx-auto w-full py-4">
-        <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
+      <div className={PAGE}>
+        <BackLink to="/picks">Back to picks</BackLink>
+        <h1 className="type-heading text-text-primary">{COPY_RATE.title}</h1>
         {/* Say which festival this is about, so an empty page is not mistaken for a missing one. */}
-        <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
-        <EmptyState
-          icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title={over ? `Nothing to rate at ${data.festival.name}` : `Nothing to rate at ${data.festival.name} yet`}
-          description={over ? 'Add the sets you saw.' : 'Sets you picked show up here after they end.'}
-        />
-        <div className="mt-4 flex justify-center">
-          <Link to="/caught" search={{ festival: festivalId }} className={outlineLinkClass}>
-            See the full list
-          </Link>
+        <p className="text-sm text-text-secondary">{data.festival.name}</p>
+        <div className="flex flex-1 flex-col justify-center-safe">
+          <EmptyState
+            illustration="lineup"
+            title={over ? `Nothing to rate at ${data.festival.name}` : `Nothing to rate at ${data.festival.name} yet`}
+            description={over ? 'Add the sets you saw.' : 'Sets you picked show up here after they end.'}
+          />
+          <div className="flex justify-center">{listLink}</div>
         </div>
       </div>
     );
   }
 
   if (index >= queue.length) {
-    const unlocked = isWrapUnlocked(data.festival);
     // A rating cleared after saving leaves the ratings cache, so count from it when it is there.
     const saved = qc.getQueryData<{ setId: string }[]>(['ratings', festivalId]);
-    const ratedCount = queue.filter((q) => ratedIds[q.setId] && (!saved || saved.some((r) => r.setId === q.setId))).length;
-    const allRated = ratedCount === queue.length;
+    const rated = queue.filter((q) => ratedIds[q.setId] && (!saved || saved.some((r) => r.setId === q.setId)));
     return (
-      <div className="max-w-[480px] mx-auto w-full flex flex-col items-center gap-4 py-10 text-center">
+      <div className={cn(PAGE, 'items-center justify-center-safe gap-3 text-center')}>
         <Picture name="done" />
-        <h1 ref={doneRef} tabIndex={-1} data-focus-sink className="text-xl font-bold text-text-primary">{ratedCount === 0 ? "That's everything for now" : allRated ? 'All rated' : `Nice work, ${ratedCount} rated`}</h1>
-        <p className="text-sm text-text-secondary">
-          {ratedCount > 0 ? `Thanks. Your ratings go into your ${COPY.wrap.name}.` : 'Rate any set from the full list whenever you like.'}
+        <h1 ref={doneRef} tabIndex={-1} data-focus-sink className="type-heading mt-2 text-balance text-text-primary">
+          {rated.length === queue.length ? COPY_RATE.allRated : COPY_RATE.done}
+        </h1>
+        <p className="max-w-[32ch] text-pretty text-base text-text-secondary">
+          {rated.length > 0 ? ratedLine(rated, data.festival.days) : COPY_RATE.noneRated}
         </p>
-        <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
-          See the full list
-        </Link>
-        {unlocked ? (
-          <Link to="/wrap" search={{ festival: festivalId }} className={linkClass}>
-            {COPY.wrap.open}
-          </Link>
-        ) : (
-          <Link to="/picks" className={linkClass}>
-            Back to picks
-          </Link>
-        )}
+        <div className="mt-2 flex flex-wrap justify-center gap-3">
+          {over ? (
+            <>
+              {wrapLink}
+              {listLink}
+            </>
+          ) : (
+            <Link to="/caught" search={{ festival: festivalId }} className={buttonClasses({ size: 'lg', className: 'no-underline' })}>
+              {COPY_RATE.seeCaught}
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
 
   const set = queue[index]!;
-  const day = set.dayIndex === null ? undefined : data.festival.days[set.dayIndex];
-  const dayLabel = set.dayIndex === null ? null : caughtDayLabel(day && dayOfStart(day, set.startTime), set.dayIndex);
-  const meta = [set.stageName, dayLabel, set.startTime ? formatTime(set.startTime) : null].filter(Boolean).join(' · ');
+  const when = rateWhen(set, data.festival.days);
+  const answer = (saw: boolean) => {
+    mark(set.setId, saw);
+    setSeen((prev) => ({ ...prev, [set.setId]: saw }));
+    if (saw) goTo({ at: index, five: true });
+    else advance();
+  };
+  const half = 'min-w-[min(100%,7.75rem)] flex-[1_1_calc(50%-4px)]';
 
   return (
-    <div className="max-w-[480px] mx-auto w-full py-4">
-      <h1 className="text-lg font-bold text-text-primary">{RATE_TITLE}</h1>
-      <p className="text-sm text-text-secondary mt-1">
-        {data.festival.name} ·{' '}
-        <span className="whitespace-nowrap">
+    <div className={cn(PAGE, '@container')}>
+      <BackLink to="/picks">Back to picks</BackLink>
+      <h1 className="type-heading text-text-primary">{COPY_RATE.title}</h1>
+      {!isCurrent && <p className="text-sm text-text-secondary">{data.festival.name}</p>}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-1">
+        <p className="mr-auto whitespace-nowrap text-sm tabular-nums text-text-secondary">
           {index + 1} of {queue.length}
-        </span>
-      </p>
+        </p>
+        <Link
+          to="/caught"
+          search={{ festival: festivalId }}
+          aria-label={COPY_RATE.fullListSpoken}
+          className={buttonClasses({ variant: 'quiet', className: 'no-underline' })}
+        >
+          {COPY_RATE.fullList}
+        </Link>
+        <Button type="button" variant="quiet" onClick={advance}>
+          {COPY_RATE.skip}
+        </Button>
+      </div>
+      <ProgressLine value={index + 1} max={queue.length} label="Rating progress" />
       <p className="sr-only" role="status">
         {status}
       </p>
-      <div
-        role="progressbar"
-        aria-label="Rating progress"
-        aria-valuemin={1}
-        aria-valuemax={queue.length}
-        aria-valuenow={index + 1}
-        aria-valuetext={`${index + 1} of ${queue.length}`}
-        className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border"
-      >
-        <div
-          data-testid="rate-progress-fill"
-          className="h-full rounded-full forced-colors:bg-[Highlight]!"
-          style={{
-            width: `${((index + 1) / queue.length) * 100}%`,
-            backgroundColor: set.stageId ? getStageColor(set.stageId) : 'var(--color-text-muted)',
-          }}
-        />
-      </div>
-      <div className="mt-4 rounded-lg border border-border bg-bg-card p-5 text-center">
-        <h2 ref={artistRef} tabIndex={-1} data-focus-sink className="type-display-lg text-text-primary break-words">
+
+      {/* The space is small on a phone, so the docked answers leave the question free on one of 320 by 568. */}
+      <div className="mt-5 text-center sm:mt-8">
+        <h2 ref={artistRef} tabIndex={-1} data-focus-sink className="type-display-sm text-balance text-text-primary wrap-anywhere">
           <ArtistNameButton name={set.artist || 'Unknown artist'} />
         </h2>
-        {meta && <div className="mt-1 text-sm text-text-secondary">{meta}</div>}
-        <div className="mt-5 flex justify-center">
-          <SeenToggle
-            value={seen[set.setId] ?? null}
-            onChange={(saw) => {
-              mark(set.setId, saw);
-              if (saw) focusRating.current = true;
-              setSeen((prev) => ({ ...prev, [set.setId]: saw }));
-              if (!saw) advance();
+        {(set.stageName || when) && (
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-x-2.5 text-sm text-text-secondary">
+            {set.stageName && <StageName color={set.stageId ? getStageColor(set.stageId) : null} name={set.stageName} className="text-left" />}
+            {when && <span>{when}</span>}
+          </div>
+        )}
+        <p className="type-display-lg mt-5 text-balance sm:mt-8 text-text-primary">{five ? COPY_RATE.askRating : COPY_RATE.askSeen}</p>
+      </div>
+
+      {five ? (
+        // Capture phase: a click that clears the rating must cancel the pending advance before it fires.
+        <div ref={ratingRef} className="mt-4" onClickCapture={() => timer.current && clearTimeout(timer.current)}>
+          <RatingButtons
+            key={set.setId}
+            setId={set.setId}
+            festivalId={festivalId}
+            showMemory={false}
+            showCaption={false}
+            onRated={() => {
+              setRatedIds((prev) => ({ ...prev, [set.setId]: true }));
+              // The answer can come after the person left the page or this step. Then only the count needs it.
+              if (kept.key === key && kept.session) kept.session.rated = { ...kept.session.rated, [set.setId]: true };
+              if (onScreen.current !== step) return;
+              setStatus('Saved, next set');
+              mark(set.setId, true);
+              next();
             }}
           />
         </div>
-        {seen[set.setId] === true && (
-          // Capture phase: a click that clears the rating must cancel the pending advance before it fires.
-          <div ref={ratingRef} className="mt-4" onClickCapture={() => timer.current && clearTimeout(timer.current)}>
-            <RatingButtons
-              key={set.setId}
-              setId={set.setId}
-              festivalId={festivalId}
-              showMemory={false}
-              onRated={() => {
-                setRatedIds((prev) => ({ ...prev, [set.setId]: true }));
-                setStatus('Saved, next set');
-                mark(set.setId, true);
-                next();
-              }}
-            />
+      ) : (
+        <>
+          <div className="min-h-8 flex-1 lg:flex-none" />
+          {/* On a phone the two answers dock 8px above the tab bar, but not on its side or at large text, where they would cover the question.
+              The negative offsets cancel the padding of the page. */}
+          <div
+            ref={stickyBarRef}
+            role="group"
+            aria-label={COPY_RATE.askSeen}
+            className={cn(
+              'sticky -bottom-2 z-10 -mx-2 -mb-6 flex flex-wrap gap-2 rounded-xl border border-border-edge bg-bg-card p-3 shadow-[0_4px_16px_var(--color-shade-8)] sm:-mx-4',
+              '@max-[12rem]:static short:static lg:static lg:m-0 lg:border-0 lg:bg-transparent lg:p-0 lg:shadow-none',
+              STICKY_BAR_CONTROLS,
+            )}
+          >
+            <Button type="button" size="lg" variant="quiet" on={seen[set.setId] === false} onClick={() => answer(false)} className={half}>
+              {COPY_RATE.missed}
+            </Button>
+            <Button type="button" size="lg" variant="quiet" on={seen[set.setId] === true} onClick={() => answer(true)} className={half}>
+              {COPY_RATE.saw}
+            </Button>
           </div>
-        )}
-      </div>
-      <div className="mt-4 flex justify-between gap-2">
-        {index > 0 && (
-          <Button type="button" variant="ghost" onClick={back} className="min-h-11 border-border">
-            Back
-          </Button>
-        )}
-        <Button type="button" variant="ghost" onClick={advance} className="ml-auto min-h-11 border-border">
-          Skip
-        </Button>
-      </div>
-      <div className="mt-2 flex justify-center">
-        <Link to="/caught" search={{ festival: festivalId }} className={listLinkClass}>
-          See the full list
-        </Link>
-      </div>
+        </>
+      )}
     </div>
   );
 }

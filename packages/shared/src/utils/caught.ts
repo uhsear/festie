@@ -64,8 +64,10 @@ export function lineupFromDays(days: Array<{ date: string; sets?: FestivalSet[] 
 export interface ChecklistRow {
   setId: string;
   artist: string | null;
+  stageId: string | null;
   stageName: string | null;
   startTime: string | null;
+  endTime: string | null;
   dayIndex: number | null;
   rating: number | null;
   caught: boolean | null;
@@ -105,8 +107,10 @@ export function buildCaughtChecklist(
     return {
       setId: s.setId,
       artist: s.artist,
+      stageId: s.stageId,
       stageName: s.stageName,
       startTime: s.startTime,
+      endTime: s.endTime,
       dayIndex: s.dayIndex,
       rating: s.rating,
       caught: s.caught,

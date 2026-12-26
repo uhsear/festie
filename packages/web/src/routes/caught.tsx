@@ -1,50 +1,65 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { api, fetchWrap, isApiClientError, markCaught } from '@festie/shared/services';
 import { COPY, WRAP_STATE_COPY } from '@festie/shared/constants';
 import { useFestivalArchivedById } from '@festie/shared/hooks';
 import { useAuthStore, useFestivalStore } from '@festie/shared/stores';
-import type { FestivalDay, FestivalSet, Stage } from '@festie/shared/types';
-import type { WrapResponse } from '@festie/shared/types';
+// Their own paths: the route tests mock the barrel.
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import type { FestivalDay, FestivalSet, Stage, WrapResponse } from '@festie/shared/types';
 import {
   applyCaughtMark,
   archivedCountLine,
   archivedMark,
-  billedNameSegments,
   buildCaughtChecklist,
   CAUGHT_COPY,
   caughtDayLabel,
   caughtSetFromLineup,
-  checklistCountLine,
   findSetsToAdd,
-  formatTime,
   festivalLoadState,
   isWrapUnlocked,
   isWrapUpcoming,
   lineupFromDays,
 } from '@festie/shared/utils';
-import { dayOfStart } from '@festie/shared/utils/calendarDays';
-import { Music } from 'lucide-react';
+import type { ChecklistRow } from '@festie/shared/utils/caught';
+import {
+  billedTarget,
+  CAUGHT_PAGE_COPY,
+  caughtCountLine,
+  caughtRowWords,
+  dayOpensFirst,
+  ratingPillLabel,
+  startDayLabel,
+} from '@festie/shared/utils/caughtRows';
+import { setRowWords } from '@festie/shared/utils/dayRows';
+import { Plus } from 'lucide-react';
+import SetRow from '../components/day/SetRow';
+import BackLink from '../components/ui/BackLink';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
+import FoldHeading from '../components/ui/FoldHeading';
+import Input from '../components/ui/Input';
+import Notice from '../components/ui/Notice';
 import FestivalLoadError from '../components/features/FestivalLoadError';
 import Skeleton, { SkeletonGroup } from '../components/ui/Skeleton';
 import RatingButtons from '../components/features/RatingButtons';
 import SeenToggle from '../components/features/SeenToggle';
 import { loadErrorMessage } from '../components/crew/loadErrorMessage';
-import { cn } from '../lib/utils';
+import { OfflineSign } from '../lib/conceptIcons';
+import { RATING_META } from '../lib/ratingIcon';
 import { RenderErrorBoundary } from '../components/layout/RouteErrorBoundary';
 import { useToast } from '../lib/toastContext';
 import { useRouteFestivalId } from '../hooks/useRouteFestivalId';
-import React from 'react';
-import { ArtistNameButton } from '../components/features/ArtistName';
 
 interface FestivalDetail {
   b2bSeparator?: string;
   stages?: Stage[];
   days: Array<FestivalDay & { sets?: FestivalSet[] }>;
 }
+
+const PAGE = 'mx-auto flex w-full max-w-[640px] flex-1 flex-col pb-4';
 
 export default function CaughtPage() {
   return (
@@ -65,7 +80,7 @@ function CaughtPageInner() {
     return (
       <EmptyState
         headingLevel={1}
-        icon={<Music className="w-9 h-9" aria-hidden="true" />}
+        illustration="lineup"
         title={COPY.festivalLoad.noneTitle}
         description={COPY.festivalLoad.noneBody}
         cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
@@ -77,8 +92,8 @@ function CaughtPageInner() {
 
 function CaughtSkeleton() {
   return (
-    <div className="max-w-[560px] mx-auto w-full space-y-3 py-4">
-      <h1 className="sr-only">What you caught</h1>
+    <div className={PAGE}>
+      <h1 className="type-heading mb-4 text-text-primary">{CAUGHT_COPY.title}</h1>
       <SkeletonGroup>
         <Skeleton variant="card" />
       </SkeletonGroup>
@@ -94,7 +109,16 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   const { toast, toastError } = useToast();
   const navigate = useNavigate();
   const [announcement, setAnnouncement] = useState('');
+  const [adding, setAdding] = useState(false);
+  // What the person opened or closed. A day without an entry keeps the way it started.
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
+  const isCurrent = useFestivalStore((s) => s.currentFestival?.id === festivalId);
   const b2bSeparator = useFestivalStore((s) => (s.currentFestival?.id === festivalId ? s.currentFestival.b2bSeparator : undefined));
+  const storeSets = useFestivalStore((s) => s.sets);
+  const storeStages = useFestivalStore((s) => s.stages);
+  // The lineup in hand. A set of another festival has no sheet here, so its row opens the artist.
+  const lineup = useMemo(() => new Map(isCurrent ? storeSets.map((s) => [s.id, s]) : []), [isCurrent, storeSets]);
+  const colors = useMemo(() => new Map(isCurrent ? storeStages.map((s) => [s.id, s.color]) : []), [isCurrent, storeStages]);
 
   const { data, error, isLoading, isError, isFetching, refetch } = useQuery<WrapResponse>({
     queryKey: ['wrap', festivalId],
@@ -126,10 +150,10 @@ function CaughtList({ festivalId }: { festivalId: string }) {
 
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
 
-  // Remove unmounts the focused button; land on the day heading, or the page heading when the day is gone.
+  // Remove unmounts the focused button; land on the day, or on the title or the add button when the day is gone.
   const focusAfterRemove = useCallback((dayKey: string) => {
     requestAnimationFrame(() => {
-      (document.getElementById(`caught-day-${dayKey}`) ?? document.getElementById('caught-heading'))?.focus();
+      [`caught-day-${dayKey}`, 'caught-heading', 'caught-add'].map((id) => document.getElementById(id)).find(Boolean)?.focus();
     });
   }, []);
 
@@ -158,176 +182,263 @@ function CaughtList({ festivalId }: { festivalId: string }) {
     );
   }
   if (isLoading || !data || !checklist || archived === undefined) {
-    return (
-      <CaughtSkeleton />
-    );
+    return <CaughtSkeleton />;
   }
+
+  const browse = { label: CAUGHT_PAGE_COPY.browse, onClick: () => void navigate({ to: '/' }) };
 
   if (isWrapUpcoming(data.festival)) {
     return (
       <EmptyState
         headingLevel={1}
-        icon={<Music className="w-9 h-9" aria-hidden="true" />}
+        illustration="lineup"
         title={WRAP_STATE_COPY.notStarted.title}
-        description={WRAP_STATE_COPY.notStarted.description}
-        cta={{ label: COPY.festivalLoad.noneCta, onClick: () => void navigate({ to: '/' }) }}
+        description={CAUGHT_PAGE_COPY.empty.text}
+        cta={browse}
       />
     );
   }
 
-  const countLine = archived ? archivedCountLine(checklist) : checklistCountLine(checklist.counts);
+  const countLine = archived ? archivedCountLine(checklist) : caughtCountLine(checklist.counts);
   const isEmpty = checklist.days.length === 0;
-  // Only several days have something to put beside each other; one day alone would stretch.
-  const multiDay = checklist.days.length > 1;
+  const over = isWrapUnlocked(data.festival);
+
+  const addButton = (
+    <Button
+      id="caught-add"
+      type="button"
+      // On a finished festival with nothing in the list it is the only way on, so it is the filled one.
+      variant={isEmpty && over ? 'primary' : 'quiet'}
+      size={isEmpty ? 'lg' : 'md'}
+      icon={<Plus aria-hidden="true" />}
+      aria-label={CAUGHT_PAGE_COPY.addField}
+      aria-expanded={adding}
+      aria-controls="caught-add-panel"
+      onClick={() => setAdding((v) => !v)}
+    >
+      {CAUGHT_PAGE_COPY.add}
+    </Button>
+  );
+  const addPanel = !archived && adding && <AddPanel festivalId={festivalId} data={data} onAdd={apply} />;
+  const stale = isError && (
+    <Notice
+      role="status"
+      data-testid="caught-stale"
+      tone="wait"
+      sign={OfflineSign}
+      text={CAUGHT_COPY.staleBanner}
+      action={
+        <Button type="button" variant="quiet" onClick={() => refetch()} isLoading={isFetching}>
+          {COPY.festivalLoad.retry}
+        </Button>
+      }
+      className="mt-4"
+    />
+  );
+
+  if (isEmpty) {
+    return (
+      <div className={PAGE}>
+        <BackLink to="/picks">Back to picks</BackLink>
+        {stale}
+        <div className="flex flex-1 flex-col justify-center-safe">
+          <EmptyState
+            headingLevel={1}
+            illustration="lineup"
+            title={archived ? 'Nothing marked' : CAUGHT_PAGE_COPY.empty.title}
+            description={
+              archived
+                ? "You didn't pick or mark any sets at this festival."
+                : over
+                  ? 'Add a set you caught.'
+                  : CAUGHT_PAGE_COPY.empty.text
+            }
+            cta={archived || over ? undefined : browse}
+          />
+          {!archived && <div className="flex justify-center">{addButton}</div>}
+          {addPanel}
+        </div>
+      </div>
+    );
+  }
+
+  const rowEnd = (row: ChecklistRow, name: string, dayKey: string): ReactNode => {
+    if (archived) return archivedMark(row);
+    if (!row.started) return CAUGHT_PAGE_COPY.notPlayed;
+    if (row.added) {
+      return (
+        <Button
+          type="button"
+          variant="quiet"
+          aria-label={`Remove ${name}`}
+          onClick={() => {
+            apply(row.setId, null, '', undefined, () => toast(`Removed ${name}`, 'success'));
+            focusAfterRemove(dayKey);
+          }}
+        >
+          Remove
+        </Button>
+      );
+    }
+    return (
+      <SeenToggle
+        name={name}
+        value={row.caught}
+        onChange={(next) =>
+          row.caught === next
+            ? apply(row.setId, null, `Removed mark for ${name}`)
+            : apply(row.setId, next, `Marked ${name} as ${next ? 'seen' : 'missed'}`)
+        }
+      />
+    );
+  };
 
   return (
-    <div className={cn('max-w-[560px] mx-auto w-full py-4', multiDay && 'lg:max-w-6xl')}>
-      <h1 id="caught-heading" tabIndex={-1} data-focus-sink className="text-lg font-bold text-text-primary">
-        {CAUGHT_COPY.title}
-      </h1>
-      <p className="text-sm text-text-secondary mt-1">{data.festival.name}</p>
-      <p className="text-xs text-text-secondary mt-1" aria-live="polite">
-        {countLine}
-      </p>
-      {isError && (
-        <div className="mt-2 flex max-w-[560px] flex-wrap items-center gap-2" role="status" data-testid="caught-stale">
-          <p className="text-xs text-text-secondary">{CAUGHT_COPY.staleBanner}</p>
-          <Button type="button" variant="secondary" size="sm" onClick={() => refetch()} isLoading={isFetching}>
-            {COPY.festivalLoad.retry}
-          </Button>
+    <div className={PAGE}>
+      <BackLink to="/picks">Back to picks</BackLink>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div className="min-w-0 flex-[1_1_9rem]">
+          <h1 id="caught-heading" tabIndex={-1} data-focus-sink className="type-heading text-text-primary">
+            {CAUGHT_COPY.title}
+          </h1>
+          {!isCurrent && <p className="text-sm text-text-secondary">{data.festival.name}</p>}
+          <p className="text-sm tabular-nums text-text-secondary" aria-live="polite">
+            {countLine}
+          </p>
         </div>
-      )}
-      {/* The hint and the shortcut describe rows, so they wait for a row. */}
-      {!isEmpty && !archived && <p className="text-xs text-text-secondary mt-1">{CAUGHT_COPY.rateHint}</p>}
+        {!archived && addButton}
+      </div>
+      {stale}
       <span className="sr-only" aria-live="polite">
         {announcement}
       </span>
+      {addPanel}
 
-      {isEmpty && (
-        <EmptyState
-          icon={<Music className="w-9 h-9" aria-hidden="true" />}
-          title={archived ? 'Nothing marked' : 'Nothing to check off yet'}
-          description={
-            archived
-              ? "You didn't pick or mark any sets at this festival."
-              : isWrapUnlocked(data.festival)
-                ? 'Add a set you caught.'
-                : 'Pick sets from the lineup, or add a set you caught.'
-          }
-        />
-      )}
-
-      {/* Under the count line, as on mobile, so Add never hides below hundreds of rows. */}
-      {!archived && <AddSet festivalId={festivalId} data={data} onAdd={apply} onlyAction={isEmpty} />}
-
-      <div className={cn(multiDay && 'page-panes lg:mt-5')}>
-        {checklist.days.map((day) => {
-          const dayKey = String(day.dayIndex ?? 'tba');
-          return (
-            <section key={dayKey} className={cn('mt-5', multiDay && 'lg:mt-0')}>
-              <h2 id={`caught-day-${dayKey}`} tabIndex={-1} data-focus-sink className="text-sm font-bold text-text-primary mb-2">
-                {day.label}
-              </h2>
-              <ul className="rounded-lg border border-border bg-bg-card divide-y divide-border">
-                {day.rows.map((row) => {
-                  const name = row.artist || CAUGHT_COPY.unknownArtist;
-                  const meta = [row.stageName, row.startTime ? formatTime(row.startTime) : null]
-                    .filter(Boolean)
-                    .join(' · ');
+      {checklist.days.map((day, i) => {
+        const dayKey = String(day.dayIndex ?? 'tba');
+        const open = folds[dayKey] ?? dayOpensFirst(checklist.days, i);
+        return (
+          <section key={dayKey} className="mt-6">
+            <FoldHeading
+              id={`caught-day-${dayKey}`}
+              title={day.label}
+              count={day.rows.length}
+              open={open}
+              controls={`caught-rows-${dayKey}`}
+              onToggle={() => setFolds((f) => ({ ...f, [dayKey]: !open }))}
+            />
+            <ul id={`caught-rows-${dayKey}`} hidden={!open} className="mt-1">
+              {open &&
+                day.rows.map((row, r) => {
+                  const words = caughtRowWords(row, data.festival.days);
+                  const added = row.added && !archived;
                   return (
-                    <li key={row.setId} className="p-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <div className="min-w-0 flex-[1_1_10rem]">
-                          <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
-                            <BilledName name={row.artist} separator={b2bSeparator} />
-                            {row.added && !archived && (
-                              <span className="ml-2 rounded-full border border-border px-2 py-0.5 text-xs font-medium text-text-secondary">
-                                Added
-                              </span>
-                            )}
-                          </div>
-                          {meta && <div className="text-xs text-text-secondary">{meta}</div>}
-                        </div>
-                        {archived && <span className="text-xs text-text-secondary">{archivedMark(row)}</span>}
-                        {!archived && !row.started && <span className="text-xs text-text-secondary">Not played yet</span>}
-                        {!archived && row.started && row.added && (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            aria-label={`Remove ${name}`}
-                            onClick={() => {
-                              apply(row.setId, null, '', undefined, () => toast(`Removed ${name}`, 'success'));
-                              focusAfterRemove(dayKey);
-                            }}
-                          >
-                            Remove
-                          </Button>
-                        )}
-                        {!archived && row.started && !row.added && (
-                          <SeenToggle
-                            name={name}
-                            value={row.caught}
-                            onChange={(next) =>
-                              row.caught === next
-                                ? apply(row.setId, null, `Removed mark for ${name}`)
-                                : apply(row.setId, next, `Marked ${name} as ${next ? 'seen' : 'missed'}`)
-                            }
-                          />
-                        )}
-                      </div>
+                    <li key={row.setId}>
+                      <SetRow
+                        words={words}
+                        stageColor={row.stageId ? colors.get(row.stageId) : null}
+                        onOpen={openRow(row.artist, lineup.get(row.setId), b2bSeparator)}
+                        first={r === 0}
+                        end={rowEnd(row, words.name, dayKey)}
+                        childrenSpoken={added ? CAUGHT_PAGE_COPY.added : undefined}
+                      >
+                        {added && CAUGHT_PAGE_COPY.added}
+                      </SetRow>
                       {!archived && row.started && (row.caught === true || row.added) && (
-                        <div className="mt-2">
-                          <RatingButtons
-                            setId={row.setId}
-                            festivalId={festivalId}
-                            name={name}
-                            compact
-                            showMemory={false}
-                            showCaption={false}
-                            onRated={() => {
-                              if (row.caught !== true) apply(row.setId, true, `Marked ${name} as seen`);
-                            }}
-                          />
-                        </div>
+                        <RowRating
+                          setId={row.setId}
+                          festivalId={festivalId}
+                          name={words.name}
+                          rating={row.rating}
+                          onRated={() => {
+                            if (row.caught !== true) apply(row.setId, true, `Marked ${words.name} as seen`);
+                          }}
+                        />
                       )}
                     </li>
                   );
                 })}
-              </ul>
-            </section>
-          );
-        })}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * What a tap on a row opens: the set, when its lineup is loaded, else its artists. A missing artist opens nothing, so
+ * there is no sheet for a made-up artist.
+ */
+function openRow(artist: string | null, set: FestivalSet | undefined, separator?: string): (() => void) | undefined {
+  if (set) return () => useUIStore.getState().setDetailSet(set);
+  return artist ? () => useArtistSheetStore.getState().open(billedTarget(artist, separator)) : undefined;
+}
+
+/** The rating of a set you saw: the five steps until one is chosen, then a pill with its word. A tap on the pill opens them again. */
+function RowRating({
+  setId,
+  festivalId,
+  name,
+  rating,
+  onRated,
+}: {
+  setId: string;
+  festivalId: string;
+  name: string;
+  rating: number | null;
+  onRated: () => void;
+}) {
+  const [picking, setPicking] = useState(rating === null);
+  const box = useRef<HTMLDivElement>(null);
+  const meta = rating === null ? undefined : RATING_META[rating];
+  const steps = picking || !meta;
+
+  // The button that was pressed is gone, so the focus goes to what took its place.
+  useEffect(() => {
+    if (document.activeElement !== document.body || !box.current?.dataset.pressed) return;
+    (box.current.querySelector<HTMLElement>('[aria-pressed="true"]') ?? box.current.querySelector('button'))?.focus();
+  }, [steps]);
+
+  return (
+    <div ref={box} onClickCapture={(e) => (e.currentTarget.dataset.pressed = 'yes')} className="pb-3 pl-4">
+      <div
+        key={String(steps)}
+        className="flex max-w-[360px] transition-[opacity,translate] duration-(--duration-fast) ease-(--ease-out) starting:-translate-y-1 starting:opacity-0"
+      >
+        {steps ? (
+          <div className="flex-1 pt-1">
+            <RatingButtons
+              setId={setId}
+              festivalId={festivalId}
+              name={name}
+              listed={rating}
+              showMemory={false}
+              showCaption={false}
+              showSummary={false}
+              onRated={() => {
+                setPicking(false);
+                onRated();
+              }}
+            />
+          </div>
+        ) : (
+          <Button type="button" variant="quiet" icon={<meta.Icon aria-hidden="true" />} aria-label={ratingPillLabel(name, meta.label)} onClick={() => setPicking(true)}>
+            {meta.label}
+          </Button>
+        )}
       </div>
     </div>
   );
 }
 
-/** A caught row's name: each B2B artist opens its own sheet; a missing artist is plain text, not a made-up artist. */
-function BilledName({ name, separator }: { name: string | null | undefined; separator?: string }) {
-  if (!name) return <>{CAUGHT_COPY.unknownArtist}</>;
-  const sep = separator || 'b2b';
-  return (
-    <>
-      {billedNameSegments(name, separator).map((seg, i) => (
-        <React.Fragment key={`${seg.label}-${i}`}>
-          {i > 0 && ` ${sep} `}
-          <ArtistNameButton target={seg.target}>{seg.label}</ArtistNameButton>
-        </React.Fragment>
-      ))}
-    </>
-  );
-}
-
-function AddSet({
+function AddPanel({
   festivalId,
   data,
   onAdd,
-  onlyAction,
 }: {
   festivalId: string;
   data: WrapResponse;
-  onlyAction: boolean;
   onAdd: (
     setId: string,
     next: boolean | null,
@@ -340,21 +451,18 @@ function AddSet({
   const storeSets = useFestivalStore((s) => s.sets);
   const storeDays = useFestivalStore((s) => s.days);
   const storeStages = useFestivalStore((s) => s.stages);
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const { toast } = useToast();
-  const inputRef = useRef<HTMLInputElement>(null);
   const isCurrent = festivalId === currentFestival?.id;
 
   const detail = useQuery<FestivalDetail>({
     queryKey: ['festival-detail', festivalId],
     queryFn: () => api.get<FestivalDetail>(`/festivals/${festivalId}`),
-    enabled: open && !isCurrent,
+    enabled: !isCurrent,
   });
 
-  useEffect(() => {
-    if (open) inputRef.current?.focus();
-  }, [open]);
+  const focusField = () => document.getElementById('caught-search')?.focus();
+  useEffect(focusField, []);
 
   const source = useMemo(() => {
     if (isCurrent) {
@@ -381,110 +489,80 @@ function AddSet({
     });
   }, [source, data, query]);
 
-  const stageName = (set: FestivalSet) => source?.stages.find((s) => s.id === set.stageId)?.name ?? null;
-  // The list groups by festival day; beside a start time it is the day the set starts on.
-  const dayLabel = (set: FestivalSet, startTime?: string) => {
-    if (set.dayIndex == null) return COPY.tba.time;
-    const day = data.festival.days[set.dayIndex];
-    return caughtDayLabel(day && dayOfStart(day, startTime), set.dayIndex);
-  };
+  // The heading that the set goes under: the festival day, also after midnight.
+  const listDay = (set: FestivalSet) =>
+    set.dayIndex == null ? COPY.tba.time : caughtDayLabel(data.festival.days[set.dayIndex], set.dayIndex);
+  const asked = query.trim();
 
   return (
-    <section className="mt-4">
-      <div className={cn(onlyAction && 'flex justify-center')}>
-        <Button
-          type="button"
-          variant={onlyAction ? 'primary' : 'secondary'}
-          size="sm"
-          aria-expanded={open}
-          aria-controls="caught-add-panel"
-          onClick={() => setOpen((v) => !v)}
-        >
-          Add a set I caught
-        </Button>
-      </div>
-      {open && (
-        <div id="caught-add-panel" className="mt-3 max-w-[560px]">
-          <label htmlFor="caught-search" className="sr-only">
-            Search the lineup
-          </label>
-          <input
-            id="caught-search"
-            ref={inputRef}
-            type="search"
-            value={query}
-            placeholder="Search the lineup"
-            onChange={(e) => setQuery(e.target.value)}
-            className="min-h-11 w-full rounded-xl border border-border-input bg-bg-card px-3 text-base text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
-          />
-          <p className="mt-1 text-xs text-text-secondary">Your picks are already in the list.</p>
-          {!query.trim() && source && (
-            <p className="mt-3 text-sm text-text-secondary">
-              {source.lineup.length === 0
-                ? 'No lineup is published yet.'
-                : 'Type an artist or stage to find sets that have already played.'}
-            </p>
-          )}
-          {detail.isError && (
-            <div className="mt-3 text-sm text-text-secondary">
-              <p>Couldn&apos;t load the lineup.</p>
-              <Button type="button" variant="secondary" size="sm" onClick={() => detail.refetch()} className="mt-2">
-                Try again
-              </Button>
-            </div>
-          )}
-          {detail.isLoading && (
-            <SkeletonGroup className="mt-3">
-              <Skeleton variant="card" />
-            </SkeletonGroup>
-          )}
-          <p className="sr-only" aria-live="polite">
-            {query.trim() && source ? (results.length === 0 ? 'No sets match' : `${results.length} ${results.length === 1 ? 'set' : 'sets'}`) : ''}
-          </p>
-          {query.trim() && source && results.length === 0 && (
-            <p className="mt-3 text-sm text-text-secondary">No sets match &quot;{query.trim()}&quot;.</p>
-          )}
-          {truncated && (
-            <p className="mt-3 text-xs text-text-secondary">
-              Showing the first {results.length}. Keep typing to narrow.
-            </p>
-          )}
-          {results.length > 0 && (
-            <ul className="mt-3 rounded-lg border border-border bg-bg-card divide-y divide-border">
-              {results.map((set) => {
-                const label = caughtSetFromLineup(set, stageName(set), source?.b2b);
-                const name = label.artist || CAUGHT_COPY.unknownArtist;
-                const meta = [label.stageName, dayLabel(set, set.startTime), set.startTime ? formatTime(set.startTime) : null]
-                  .filter(Boolean)
-                  .join(' · ');
-                return (
-                  <li key={set.id} className="flex flex-wrap items-center gap-2 p-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="break-words [overflow-wrap:anywhere] font-semibold text-text-primary">
-                        <BilledName name={label.artist} separator={source?.b2b} />
-                      </div>
-                      <div className="text-xs text-text-secondary">{meta}</div>
-                    </div>
+    <div id="caught-add-panel" className="mt-4">
+      <Input
+        id="caught-search"
+        type="search"
+        variant="search"
+        label={CAUGHT_PAGE_COPY.addField}
+        value={query}
+        placeholder={CAUGHT_PAGE_COPY.addHint}
+        onChange={(e) => setQuery(e.target.value)}
+        onClear={() => setQuery('')}
+      />
+      {!asked && source?.lineup.length === 0 && <p className="mt-3 text-sm text-text-secondary">No lineup is published yet.</p>}
+      {detail.isError && (
+        <EmptyState
+          compact
+          title="Couldn't load the lineup"
+          description={loadErrorMessage(detail.error, COPY.festivalLoad.errorBody)}
+          cta={{ label: 'Try again', onClick: () => void detail.refetch() }}
+        />
+      )}
+      {detail.isLoading && (
+        <SkeletonGroup className="mt-3">
+          <Skeleton variant="card" />
+        </SkeletonGroup>
+      )}
+      <p className="sr-only" aria-live="polite">
+        {asked && source ? (results.length === 0 ? 'No sets match' : `${results.length} ${results.length === 1 ? 'set' : 'sets'}`) : ''}
+      </p>
+      {asked && source && results.length === 0 && (
+        <p className="mt-3 text-sm text-text-secondary wrap-anywhere">
+          No sets match &quot;{asked}&quot;. {CAUGHT_PAGE_COPY.alreadyIn}
+        </p>
+      )}
+      {truncated && <p className="mt-3 text-sm text-text-secondary">Showing the first {results.length}. Keep typing to narrow.</p>}
+      {results.length > 0 && source && (
+        <ul className="mt-2">
+          {results.map((set, i) => {
+            const stage = source.stages.find((s) => s.id === set.stageId);
+            const added = caughtSetFromLineup(set, stage?.name ?? null, source.b2b);
+            const name = added.artist || CAUGHT_COPY.unknownArtist;
+            return (
+              <li key={set.id}>
+                <SetRow
+                  words={setRowWords(set, { stageName: stage?.name, separator: source.b2b, day: startDayLabel(set, data.festival.days) })}
+                  stageColor={stage?.color}
+                  first={i === 0}
+                  onOpen={openRow(added.artist, isCurrent ? set : undefined, source.b2b)}
+                  end={
                     <Button
                       type="button"
-                      variant="secondary"
-                      size="sm"
+                      variant="quiet"
+                      icon={<Plus aria-hidden="true" />}
                       aria-label={`Add ${name}`}
                       onClick={() => {
-                        onAdd(set.id, true, '', label, () => toast(`Added ${name} to ${dayLabel(set)}`, 'success'));
+                        onAdd(set.id, true, '', added, () => toast(`Added ${name} to ${listDay(set)}`, 'success'));
                         setQuery('');
-                        inputRef.current?.focus();
+                        focusField();
                       }}
                     >
                       Add
                     </Button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
+                  }
+                />
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </section>
+    </div>
   );
 }

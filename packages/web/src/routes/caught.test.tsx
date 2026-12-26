@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, within, waitFor } from '@testing-library/react';
+import { useArtistSheetStore } from '@festie/shared/stores/artistSheetStore';
+import { useUIStore } from '@festie/shared/stores/uiStore';
 import { createTestQueryClient, renderWithQueryClient } from '../test-utils';
 import CaughtPage from './caught';
 
@@ -17,7 +19,15 @@ const mocks = vi.hoisted(() => ({
   archived: false as boolean | undefined,
 }));
 
-vi.mock('@tanstack/react-router', () => ({ useSearch: () => mocks.search, useNavigate: () => mocks.navigate }));
+vi.mock('@tanstack/react-router', () => ({
+  useSearch: () => mocks.search,
+  useNavigate: () => mocks.navigate,
+  Link: ({ to, children, ...rest }: { to: string; children: React.ReactNode }) => (
+    <a href={to} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 vi.mock('@festie/shared/services', () => {
   const load = async () => {
     if (mocks.fail === 'notFound') throw Object.assign(new Error('not found'), { status: 404 });
@@ -54,7 +64,7 @@ vi.mock('@festie/shared/stores', () => {
       { id: 'a', artist: 'Artist A', stageId: 'st1', dayIndex: 0, date: '2020-04-24', startTime: '18:00', endTime: '19:00' },
     ],
     days: [{ date: '2020-04-24', label: 'Friday' }],
-    stages: [{ id: 'st1', name: 'Main', festivalId: 'f1' }],
+    stages: [{ id: 'st1', name: 'Main', festivalId: 'f1', color: '#496ea2' }],
   };
   const hook = (sel: (s: typeof state) => unknown) => sel(state);
   return { useFestivalStore: hook, useAuthStore: hook };
@@ -150,7 +160,7 @@ describe('CaughtPage', () => {
     expect(await screen.findByText("The festival hasn't started")).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Saw it, Artist A' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a set I caught' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Choose a festival' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Browse the lineup' })).toBeInTheDocument();
   });
 
   it('says the festival is not found on a 404', async () => {
@@ -161,12 +171,12 @@ describe('CaughtPage', () => {
     expect(screen.getByRole('button', { name: 'Choose a festival' })).toBeInTheDocument();
   });
 
-  it('shows the rating scale only after Saw it, and prints the caption once for the page', async () => {
+  it('shows the rating scale only after Saw it, and prints no caption on any row', async () => {
     renderPage();
     await screen.findByRole('button', { name: 'Saw it, Artist A' });
     // Artist B is already marked seen, Artist A is not.
     expect(screen.getAllByText('rate-five')).toHaveLength(1);
-    expect(screen.getAllByText('Mark what you saw, then rate it.')).toHaveLength(1);
+    expect(screen.queryByText('Mark what you saw, then rate it.')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Saw it, Artist A' }));
     const scales = screen.getAllByText('rate-five');
     expect(scales).toHaveLength(2);
@@ -188,7 +198,7 @@ describe('CaughtPage', () => {
   it('adds a set from the lineup and removes it again', async () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a set I caught' }));
-    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Add a set I caught' }), { target: { value: 'zebra' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
     expect(mocks.markCaught).toHaveBeenLastCalledWith('x1', true, 'u1');
     const row = (await screen.findByText('Zebra Band')).closest('li')!;
@@ -201,7 +211,7 @@ describe('CaughtPage', () => {
   it('shows the empty state and still offers the add section', async () => {
     mocks.wrap = { festival, planned: [] };
     renderPage();
-    expect(await screen.findByText('Nothing to check off yet')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing to mark yet')).toBeInTheDocument();
     // This festival is over, so picking from the lineup is no longer a way in.
     expect(screen.getByText('Add a set you caught.')).toBeInTheDocument();
     const add = screen.getByRole('button', { name: 'Add a set I caught' });
@@ -227,8 +237,8 @@ describe('CaughtPage', () => {
     expect(screen.getByText('2 seen · 1 missed')).toBeInTheDocument();
     expect(screen.queryByText('Added')).toBeNull();
     expect(screen.queryByText('Mark what you saw, then rate it.')).toBeNull();
-    // Only the artist names are left to press.
-    for (const button of screen.getAllByRole('button')) expect(button).toHaveAccessibleName(/^Open Artist/);
+    // Only the rows, which open the set or the artist, and the day are left to press.
+    for (const button of screen.getAllByRole('button')) expect(button).toHaveAccessibleName(/^(Artist [ABCX], 6:00 PM to 7:00 PM, Main|Friday)$/);
   });
 
   it('asks for nothing when an archived festival has no picks or marks', async () => {
@@ -249,19 +259,66 @@ describe('CaughtPage', () => {
     expect(screen.queryByText('Artist A')).toBeNull();
   });
 
-  it('widens into day panes only when there are several days', async () => {
-    renderPage();
-    const day = (await screen.findByRole('heading', { level: 2, name: 'Friday' })).closest('section')!;
-    expect(day.parentElement).toHaveClass('page-panes');
-    expect(day.parentElement!.parentElement).toHaveClass('max-w-[560px]', 'lg:max-w-6xl');
-  });
-
-  it('keeps a one-day festival at the narrow width', async () => {
-    mocks.wrap = { festival, planned: [planned({})] };
+  it.each([
+    ['several days', [planned({}), planned({ setId: 'b', artist: 'Artist B', dayIndex: 1 })]],
+    ['one day', [planned({})]],
+  ])('keeps the one 640 wide column to read with %s', async (_case, sets) => {
+    mocks.wrap = { festival, planned: sets };
     renderPage();
     const day = (await screen.findByRole('heading', { level: 2, name: 'Friday' })).closest('section')!;
     expect(day.parentElement).not.toHaveClass('page-panes');
-    expect(day.parentElement!.parentElement).not.toHaveClass('lg:max-w-6xl');
+    expect(day.parentElement).toHaveClass('max-w-[640px]');
+    expect(day.parentElement!.className).not.toMatch(/lg:max-w/);
+  });
+
+  it('folds a day and opens it again, with its count beside the name', async () => {
+    renderPage();
+    const friday = await screen.findByRole('button', { name: 'Friday' });
+    expect(friday).toHaveAttribute('aria-expanded', 'true');
+    expect(friday).toHaveAccessibleDescription('1 set');
+    fireEvent.click(friday);
+    expect(friday).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Artist A')).toBeNull();
+    // The other day stays as it was.
+    expect(screen.getByText('Artist B')).toBeInTheDocument();
+    fireEvent.click(friday);
+    expect(screen.getByText('Artist A')).toBeInTheDocument();
+  });
+
+  it('starts with the days that have begun open and the ones to come folded', async () => {
+    const soon = { ...festival, days: [{ date: '2020-04-24', label: 'Friday' }, { date: '2999-04-27', label: 'Saturday' }] };
+    mocks.wrap = { festival: soon, planned: [planned({}), planned({ setId: 'b', artist: 'Artist B', dayIndex: 1 })] };
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Friday' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Saturday' }));
+    expect(screen.getByText('Not played yet')).toBeInTheDocument();
+  });
+
+  it('opens the set from the whole row, in the colour of its stage', async () => {
+    renderPage();
+    const row = await screen.findByRole('button', { name: 'Artist A, 6:00 PM to 7:00 PM, Main' });
+    expect(row.closest('li')!.querySelector('[style*="background-color"]')).toHaveStyle({ backgroundColor: '#496ea2' });
+    fireEvent.click(row);
+    expect(useUIStore.getState().detailSet?.id).toBe('a');
+    useUIStore.getState().setDetailSet(null);
+  });
+
+  it('has the way back to the picks above the title', async () => {
+    renderPage();
+    const back = await screen.findByRole('link', { name: 'Back to picks' });
+    expect(back).toHaveAttribute('href', '/picks');
+    expect(back.compareDocumentPosition(screen.getByRole('heading', { level: 1 })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('offers the lineup, not only Add, while the festival still runs', async () => {
+    const running = { ...festival, days: [{ date: '2020-04-24', label: 'Friday' }, { date: '2999-04-25', label: 'Saturday' }] };
+    mocks.wrap = { festival: running, planned: [] };
+    renderPage();
+    expect(await screen.findByText('After your first set ends, it shows up here.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse the lineup' }));
+    expect(mocks.navigate).toHaveBeenCalledWith({ to: '/' });
+    expect(screen.getByRole('button', { name: 'Add a set I caught' }).className).not.toContain('bg-accent-aqua');
   });
 
   it('keeps the add button a quiet chip when the list has rows', async () => {
@@ -294,7 +351,7 @@ describe('CaughtPage', () => {
     expect(toggle.compareDocumentPosition(firstDay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Add a set I caught' }), { target: { value: 'zebra' } });
     expect(screen.getByText('1 set')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Added Zebra Band to Friday', 'success'));
@@ -304,7 +361,7 @@ describe('CaughtPage', () => {
     mocks.wrap = { festival, planned: [], caughtExtra: [planned({ setId: 'y', artist: 'Yak Band', caught: true })] };
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Add a set I caught' }));
-    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'zebra' } });
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Add a set I caught' }), { target: { value: 'zebra' } });
     mocks.markCaught.mockRejectedValueOnce(new Error('refused'));
     fireEvent.click(screen.getByRole('button', { name: 'Add Zebra Band' }));
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
@@ -331,8 +388,8 @@ describe('CaughtPage', () => {
       days: [{ date: '2020-04-24', label: 'Friday', sets: [{ id: 'n1', artist: 'Night Band', stageId: 'st1', startTime: '00:30', endTime: '02:00' }] }],
     };
     fireEvent.click(add);
-    fireEvent.change(screen.getByLabelText('Search the lineup'), { target: { value: 'night' } });
-    expect(await screen.findByText('Main · Saturday · 12:30 AM')).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Add a set I caught' }), { target: { value: 'night' } });
+    expect(await screen.findByText('Sat 12:30–2 AM, Main')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add Night Band' }));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('Added Night Band to Friday', 'success'));
   });
@@ -386,16 +443,17 @@ describe('CaughtPage', () => {
   });
 
   it('shows a missing artist as plain text, not an artist button', async () => {
-    mocks.wrap = { festival, planned: [planned({ artist: null })] };
+    mocks.wrap = { festival, planned: [planned({ setId: 'elsewhere', artist: null })] };
     renderPage();
     expect(await screen.findByText('Unknown artist')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Open Unknown artist' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^(Open )?Unknown artist/ })).toBeNull();
   });
 
-  it('gives each B2B artist its own button', async () => {
-    mocks.wrap = { festival, planned: [planned({ artist: 'A b2b B' })] };
+  it('opens every artist of a B2B set from the row of a set that is not in the loaded lineup', async () => {
+    mocks.wrap = { festival, planned: [planned({ setId: 'elsewhere', artist: 'A b2b B' })] };
     renderPage();
-    expect(await screen.findByRole('button', { name: 'Open A' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Open B' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /^A b2b B, / }));
+    expect(useArtistSheetStore.getState()).toMatchObject({ isOpen: true, target: { title: 'A b2b B', artists: [{ name: 'A' }, { name: 'B' }] } });
+    useArtistSheetStore.getState().close();
   });
 });

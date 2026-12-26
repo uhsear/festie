@@ -81,6 +81,8 @@ export default function Input({
             isSearch && 'pl-11.5',
             // Keep typed text clear of the 44px button at the end.
             (isPassword || canClear) && 'pr-12',
+            // The browser draws its own clear sign in a search field, next to ours.
+            canClear && '[&::-webkit-search-cancel-button]:hidden',
             className,
           )}
           {...props}

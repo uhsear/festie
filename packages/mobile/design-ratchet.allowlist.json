@@ -469,18 +469,6 @@
       "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
     },
     {
-      "file": "app/rate.tsx",
-      "rule": "fill",
-      "max": 1,
-      "reason": "Offender today. Button, CountBadge or bg.chosen replaces the fill, then the entry is deleted."
-    },
-    {
-      "file": "app/rate.tsx",
-      "rule": "raw-press",
-      "max": 1,
-      "reason": "Offender today. Button, IconButton, ChoiceChip or Row replaces it, then the entry is deleted."
-    },
-    {
       "file": "app/set/[setId].tsx",
       "rule": "alert",
       "max": 1,

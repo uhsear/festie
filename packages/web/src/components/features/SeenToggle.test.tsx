@@ -3,13 +3,13 @@ import { render, screen } from '@testing-library/react';
 import SeenToggle from './SeenToggle';
 
 describe('SeenToggle', () => {
-  it('draws the focus ring in dark ink on the aqua selected segment and aqua on the idle one', () => {
+  it('marks only the chosen half with the chosen look, and draws the same focus ring outside both halves', () => {
     render(<SeenToggle name="Zebra" value onChange={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Saw it, Zebra', pressed: true }).className).toContain(
-      'focus-visible:outline-[var(--text-on-light-accent)]',
-    );
+    const chosen = screen.getByRole('button', { name: 'Saw it, Zebra', pressed: true });
     const idle = screen.getByRole('button', { name: 'Missed it, Zebra', pressed: false });
-    expect(idle.className).toContain('focus-visible:outline-accent-aqua');
-    expect(idle.className).not.toContain('focus-visible:outline-[var(--text-on-light-accent)]');
+    expect(chosen).toHaveClass('bg-bg-chosen', 'text-text-chosen');
+    expect(idle).not.toHaveClass('bg-bg-chosen');
+    // Aqua on the tint would be faint, so the ring stands off the half, on the ground of the page.
+    for (const half of [chosen, idle]) expect(half).toHaveClass('focus-visible:outline-accent-aqua', 'focus-visible:outline-offset-2');
   });
 });
