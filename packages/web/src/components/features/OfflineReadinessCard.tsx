@@ -223,8 +223,8 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           disabled={offlineMode}
           isLoading={isDownloading}
           loadingLabel={offlineActionLabel(summary, offlineMode)}
-          // At large text "Downloading…" is as wide as the card, so the side space stops growing and the spinner may stand above.
-          className="order-2 relative z-10 max-w-full flex-wrap gap-y-0 px-[min(0.75rem,12px)] max-[360px]:px-[min(0.75rem,12px)]"
+          // At large text "Downloading…" is as wide as the card, so the spinner may stand above it.
+          className="order-2 relative z-10 max-w-full flex-wrap gap-y-0"
         >
           {offlineActionLabel(summary, offlineMode)}
         </Button>
@@ -233,7 +233,7 @@ export default function OfflineReadinessCard({ festivalId, festivalName, classNa
           onClick={() => setExpanded((v) => !v)}
           aria-expanded={expanded}
           aria-label="Show offline download details"
-          className="order-1 inline-flex flex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+          className="order-1 -ml-2 inline-flexflex-shrink-0 items-center justify-center w-11 h-11 rounded-lg text-text-secondary after:content-[''] after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
         >
           <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} aria-hidden="true" />
         </button>

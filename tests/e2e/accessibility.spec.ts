@@ -521,8 +521,8 @@ test.describe('focus after a button that goes away or waits', () => {
       expect(sends).toBe(1);
       // A screen reader reads each change of the focused button, so its words must not count the seconds.
       const said = await button.evaluate(async (el) => {
-        const words = new Set([el.title]);
-        const watch = new MutationObserver(() => words.add(el.title));
+        const words = new Set([el.getAttribute('title')]);
+        const watch = new MutationObserver(() => words.add(el.getAttribute('title')));
         watch.observe(el, { attributeFilter: ['title'] });
         await new Promise((resolve) => setTimeout(resolve, 2500));
         return [...words];
