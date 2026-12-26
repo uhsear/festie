@@ -1,7 +1,13 @@
-import { Pencil, Trash2 } from 'lucide-react';
-import { formatAmount } from '@festie/shared/utils';
+import { useState } from 'react';
+import { Clock, Pencil, Trash2, Wallet } from 'lucide-react';
+import { useUIStore } from '@festie/shared/stores/uiStore';
+import { formatAmount, rowSyncState } from '@festie/shared/utils';
+import { GOES_OUT_LINE } from '@festie/shared/utils/moneyWords';
 import type { EXPENSE_CATEGORIES } from '@festie/shared/constants';
-import IconButton from '../ui/IconButton';
+import QuietFact from '../ui/QuietFact';
+import Row from '../ui/Row';
+import Sheet from '../ui/Sheet';
+import { Amount } from './MoneyRow';
 import SyncMarker from './SyncMarker';
 import { ExpenseIcon } from '../../lib/expenseIcon';
 
@@ -24,6 +30,8 @@ export interface ExpenseItemProps {
   shareLine?: string | null;
   /** "Added by Alex · Edited by Sam 2h ago". */
   trailLine?: string | null;
+  /** When it was added: "22h ago". */
+  addedLine?: string | null;
   /** Payee's answer on a payment row. */
   statusLine?: string | null;
   /** Not a payment and not a queued create. */
@@ -33,79 +41,89 @@ export interface ExpenseItemProps {
   canRemove: boolean;
   onRemove: (id: string) => void;
   isRemoving: boolean;
+  /** A create that the server has not answered: the row looks like the saved one but does not open yet. */
+  saving?: boolean;
 }
 
-export default function ExpenseItem({
-  id,
-  description,
-  amount,
-  paidByName,
-  paidByMe,
-  splitCount,
-  category,
-  planned,
-  optimistic,
-  currency = 'USD',
-  shareLine,
-  trailLine,
-  statusLine,
-  canEdit,
-  onEdit,
-  canRemove,
-  onRemove,
-  isRemoving,
-}: ExpenseItemProps) {
+/** The act of a row: the short word is seen, and a screen reader hears which expense. */
+const act = (word: string, spoken: string) => (
+  <>
+    <span aria-hidden="true">{word}</span>
+    <span className="sr-only">{spoken}</span>
+  </>
+);
+
+/**
+ * One expense. With something to do, a tap opens the sheet with the facts and the acts. Without, the row itself says
+ * everything.
+ */
+export default function ExpenseItem({ id, description, amount, category, optimistic, currency = 'USD', ...item }: ExpenseItemProps) {
+  const [open, setOpen] = useState(false);
+  const failedIds = useUIStore((s) => s.failedSync).map((f) => f.clientId);
+  const state = rowSyncState({ id, _optimistic: optimistic }, failedIds);
+  const { splitCount, shareLine, trailLine, statusLine, addedLine, canEdit, canRemove } = item;
+  const kind = item.planned ? 'Planned' : `${item.paidByMe ? 'You' : item.paidByName || 'Someone'} paid`;
+  const paid = splitCount > 0 ? `${kind}, split ${splitCount} ${splitCount === 1 ? 'way' : 'ways'}` : kind;
+  const hasActs = canEdit || canRemove;
+  const opens = hasActs && !item.saving;
+  const lines = hasActs ?[shareLine ? `${kind}. ${shareLine}` : kind] : [paid, shareLine, trailLine, statusLine];
+  const money = formatAmount(amount, currency);
+
   return (
-    <li data-flip className="p-3 rounded-xl bg-bg-card border border-glass-border flex flex-wrap items-start gap-x-3">
-      <span className="text-text-secondary leading-none mt-0.5">
-        <ExpenseIcon icon={category.icon} />
-      </span>
-      {/* The rem minimums send the buttons, then the amount, to their own row before the description gets too narrow. */}
-      <div className="flex-1 min-w-[min(12rem,calc(100%-3rem))] [overflow-wrap:anywhere]">
-        <div className="flex flex-wrap items-baseline gap-x-2">
-          <div className="min-w-[min(100%,6rem)] flex-1 font-semibold text-text-primary break-words">{description}</div>
-          <span className="ml-auto shrink-0 font-semibold tabular-nums text-text-primary">{formatAmount(amount, currency)}</span>
-        </div>
-        <div className="text-xs text-text-secondary">
-          {planned && (
-            <span className="mr-1 px-1.5 py-0.5 rounded-full type-micro bg-accent-aqua/15 text-accent-aqua border border-accent-aqua/40">
-              Planned
-            </span>
-          )}
-          {!planned && `${paidByMe ? 'You' : paidByName || 'Someone'} paid`}
-          {splitCount > 0 && `${planned ? '' : ' · '}split ${splitCount} ${splitCount === 1 ? 'way' : 'ways'}`}
-        </div>
-        {[shareLine, trailLine, statusLine].map(
-          (line) =>
-            line && (
-              <div key={line} className="text-xs text-text-secondary">
-                {line}
-              </div>
-            ),
-        )}
-        <SyncMarker item={{ id, _optimistic: optimistic }} />
-      </div>
-      {(canEdit || canRemove) && (
-        <div className="flex gap-1 ml-auto">
-          {canEdit && (
-            <IconButton
-              id={`edit-expense-${id}`}
-              label={`Edit expense: ${description}`}
-              icon={<Pencil className="w-4 h-4" />}
-              onClick={() => onEdit?.(id)}
-            />
-          )}
-          {canRemove && (
-            <IconButton
-              id={`remove-expense-${id}`}
-              label={`Remove expense: ${description}`}
-              variant="danger"
-              icon={<Trash2 className="w-4 h-4" />}
-              onClick={() => onRemove(id)}
-              disabled={isRemoving}
-            />
-          )}
-        </div>
+    <li id={`expense-${id}`} data-flip data-removable={opens && canRemove ? '' : undefined}>
+      <Row
+        lead={<ExpenseIcon icon={category.icon} />}
+        name={description}
+        second={
+          <>
+            {[...lines, state === 'pending' && GOES_OUT_LINE].map(
+              (line) =>
+                line && (
+                  <span key={line} className="block">
+                    {line}
+                  </span>
+                ),
+            )}
+            {state === 'failed' && <SyncMarker item={{ id, _optimistic: optimistic }} />}
+          </>
+        }
+        end={<Amount>{money}</Amount>}
+        waiting={state === 'pending'}
+        onPress={opens ? () => setOpen(true) : undefined}
+      />
+      {opens && (
+        <Sheet open={open} onOpenChange={setOpen} title={description} description={paid}>
+          <p className="type-display-lg tabular-nums text-text-primary [overflow-wrap:anywhere]">{money}</p>
+          <div className="grid justify-items-start gap-1.5">
+            {shareLine && <QuietFact sign={<Wallet />}>{shareLine}</QuietFact>}
+            {addedLine && <QuietFact sign={<Clock />}>{addedLine}</QuietFact>}
+            {trailLine && <QuietFact sign={<Pencil />}>{trailLine}</QuietFact>}
+          </div>
+          <div>
+            {canEdit && (
+              <Row
+                lead={<Pencil className="size-5" />}
+                name={act('Edit', `Edit expense: ${description}`)}
+                onPress={() => {
+                  setOpen(false);
+                  item.onEdit?.(id);
+                }}
+              />
+            )}
+            {canRemove && (
+              <Row
+                lead={<Trash2 className="size-5" />}
+                tone="danger"
+                name={act('Remove', `Remove expense: ${description}`)}
+                disabled={item.isRemoving}
+                onPress={() => {
+                  setOpen(false);
+                  item.onRemove(id);
+                }}
+              />
+            )}
+          </div>
+        </Sheet>
       )}
     </li>
   );

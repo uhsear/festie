@@ -96,6 +96,17 @@ describe('discordLink', () => {
     m.discordSignIn.mockResolvedValueOnce({ kind: 'error', error: 'IDENTITY_LINKED_ELSEWHERE' });
     expect(await discordLink()).toEqual({ error: DISCORD_MOBILE_COPY.errors.IDENTITY_LINKED_ELSEWHERE });
   });
+
+  it('never opens the browser when the person left while the ticket was on its way', async () => {
+    let answer: (ticket: string) => void = () => {};
+    m.createDiscordLinkTicket.mockReturnValue(new Promise<string>((r) => (answer = r)));
+    let left = false;
+    const link = discordLink(() => left);
+    left = true;
+    answer('tk');
+    expect(await link).toBeNull();
+    expect(m.discordSignIn).not.toHaveBeenCalled();
+  });
 });
 
 describe('discordReauth', () => {

@@ -129,7 +129,6 @@ describe('More tab index and settings pages', () => {
     ['components/CrewLockRow.tsx', 'row'], ['components/CrewStatus.tsx', 'statusRow'], ['components/CrewMeetingPoints.tsx', 'pointRow'],
     ['components/CrewPacking.tsx', 'itemRow'], ['components/CrewRides.tsx', 'itemRow'], ['components/CrewPollCard.tsx', 'pollCard'],
     ['components/CrewHomeBase.tsx', 'addRow'], ['components/CrewHomeBase.tsx', 'card'], ['components/CrewCheckIn.tsx', 'card'],
-    ['components/CrewExpenses.tsx', 'statBox'], ['components/CrewExpenses.tsx', 'ledger'], ['components/CrewExpenses.tsx', 'expenseRow'],
     ['components/CrewActivity.tsx', 'moreButton'], ['components/crew/CrewTopPicksCard.tsx', 'card'], ['app/crew-plan.tsx', 'card'],
     ['components/crew/styles.ts', 'overlapToggle'], ['components/crew/styles.ts', 'dangerButton'],
     ['components/FestivalReadyCard.tsx', 'card'], ['components/OfflineReadinessCard.tsx', 'card'], ['app/wrap.tsx', 'nextRow'],

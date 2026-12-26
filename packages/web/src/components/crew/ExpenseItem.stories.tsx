@@ -34,20 +34,30 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Default: Story = {};
+/** Nothing to do, for example in a finished festival: the row says everything. */
+export const Default: Story = {
+  args: { trailLine: 'Added by Sam' },
+};
 
-export const PaidByMeEditable: Story = {
-  args: { paidByMe: true, canEdit: true, canRemove: true, onEdit: fn(), shareLine: 'Your share $6.13' },
+/** A tap opens the sheet with the facts, Edit and Remove. */
+export const OpensItsSheet: Story = {
+  args: { paidByMe: true, canEdit: true, canRemove: true, onEdit: fn(), addedLine: '22h ago' },
+};
+
+export const LongName: Story = {
+  args: {
+    ...OpensItsSheet.args,
+    paidByMe: false,
+    paidByName: 'sam_the_very_long_name',
+    description: 'Groceries and a very long description of what we bought',
+    amount: '99999999.99',
+  },
 };
 
 export const Planned: Story = {
   args: { planned: true, shareLine: null },
 };
 
-export const Optimistic: Story = {
+export const NotSentYet: Story = {
   args: { optimistic: true, paidByMe: true },
-};
-
-export const Removing: Story = {
-  args: { paidByMe: true, canRemove: true, isRemoving: true },
 };
