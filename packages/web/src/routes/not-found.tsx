@@ -14,7 +14,8 @@ export default function NotFoundPage() {
         title={COPY.notFound.title}
         description={COPY.notFound.description}
         cta={{ label: COPY.notFound.cta, onClick: () => void navigate({ to: '/' }) }}
-        className="min-h-[320px] py-12"
+        // No side padding: at 200 % text it left no room for the longest word of the button.
+        className="min-h-[320px] px-0 py-12"
       />
     </div>
   );

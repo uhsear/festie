@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearch } from '@tanstack/react-router';
 import { useAuthStore } from '@festie/shared';
 import { verifyEmailFailure } from '@festie/shared/services/api';
-import { useAuthStore as useSession } from '@festie/shared/stores/authStore';
 import { AUTH_COPY } from '@festie/shared/constants';
 import BrandWordmark from '../components/brand/BrandWordmark';
 import GuestFooter from '../components/layout/GuestFooter';
@@ -27,8 +26,6 @@ function VerifyEmailPageInner() {
   const [outcome, setOutcome] = useState<Outcome>(null);
   const [error, setError] = useState('');
   const newsRef = useRef<HTMLParagraphElement & HTMLDivElement>(null);
-  // router.tsx draws the legal links under this page for a guest only.
-  const hasSession = useSession((s) => s.user != null);
 
   // Each state takes the place of the one before, with its button, so the focus moves to the words that are new
   // (the h1 already carries the state title). The first question has none: the page change announces it.
@@ -104,6 +101,7 @@ function VerifyEmailPageInner() {
 
   return (
     // shortcut: the frame of components/auth/MessagePage of the Discord pages, use that one when both are on main.
+    // 16px at the sides also at large text, where rem padding would cut a long word of the title.
     <div className="relative z-[1] flex w-[calc(100vw-32px)] max-w-[44rem] flex-1 flex-col">
       <Link
         to="/"
@@ -114,7 +112,7 @@ function VerifyEmailPageInner() {
         <BrandWordmark className="-ml-[4px]" />
       </Link>
       <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6">{page}</div>
-      {hasSession && <GuestFooter />}
+      <GuestFooter />
     </div>
   );
 }

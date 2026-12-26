@@ -114,6 +114,12 @@ describe('VerifyEmailPage', () => {
     expect(screen.getByText(/Confirmation links work once/)).toHaveAttribute('data-focus-sink');
   });
 
+  it.each([[null], [{ username: 'sam' }]])('ends with one row of legal links, for a guest and for a signed-in user (%o)', (user) => {
+    mockUser = user;
+    render(<VerifyEmailPage />);
+    expect(screen.getAllByRole('contentinfo', { name: 'Legal and help' })).toHaveLength(1);
+  });
+
   it('sends a guest on a dead link to sign in', () => {
     mockSearch = {};
     render(<VerifyEmailPage />);
