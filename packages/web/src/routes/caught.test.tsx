@@ -211,8 +211,12 @@ describe('CaughtPage', () => {
   it('gives the focus to the add button after the last set is removed', async () => {
     mocks.wrap = { festival, planned: [], caughtExtra: [planned({ setId: 'x', artist: 'Artist X', caught: true })] };
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove Artist X' }));
+    const remove = await screen.findByRole('button', { name: 'Remove Artist X' });
+    // On a busy device the next frame comes before the list is drawn again.
+    const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((run) => (run(0), 0));
+    fireEvent.click(remove);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Add a set I caught' })).toHaveFocus());
+    frame.mockRestore();
     expect(screen.queryByText('Artist X')).toBeNull();
   });
 

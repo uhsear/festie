@@ -161,11 +161,14 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   const checklist = useMemo(() => (data ? buildCaughtChecklist(data) : null), [data]);
 
   // Remove unmounts the focused button; land on the day, or on the title or the add button when the day is gone.
-  const focusAfterRemove = useCallback((dayKey: string) => {
-    requestAnimationFrame(() => {
-      [`caught-day-${dayKey}`, 'caught-heading', 'caught-add'].map((id) => document.getElementById(id)).find(Boolean)?.focus();
-    });
-  }, []);
+  // Only once the list is drawn again: a day that is about to go takes the focus with it.
+  const removedFrom = useRef<string | null>(null);
+  useEffect(() => {
+    const dayKey = removedFrom.current;
+    if (dayKey === null) return;
+    removedFrom.current = null;
+    [`caught-day-${dayKey}`, 'caught-heading', 'caught-add'].map((id) => document.getElementById(id)).find(Boolean)?.focus();
+  }, [checklist]);
 
   // A retry keeps isError true until it settles, so show the loading state while it runs.
   // With data in hand a failed refetch keeps the list and shows a stale banner instead (below).
@@ -282,8 +285,8 @@ function CaughtList({ festivalId }: { festivalId: string }) {
           variant="quiet"
           aria-label={`Remove ${name}`}
           onClick={() => {
+            removedFrom.current = dayKey;
             apply(row.setId, null, '', undefined, () => toast(`Removed ${name}`, 'success'));
-            focusAfterRemove(dayKey);
           }}
         >
           Remove
