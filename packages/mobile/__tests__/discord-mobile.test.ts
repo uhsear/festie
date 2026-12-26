@@ -63,6 +63,26 @@ describe('Discord on mobile', () => {
     expect(src).toContain('DISCORD_MOBILE_COPY.sharingHelp');
   });
 
+  it('"Try again" after a failed save sends the same answer, so a failed "off" never turns sharing on', () => {
+    const src = read('components/DiscordSharingRow.tsx');
+    expect(src).toContain('const change = async (next: boolean) => {');
+    expect(src).toMatch(/\} catch \(err\) \{\s*setFailed\(\{ reason: mapErrorToUserMessage\(err, DISCORD_MOBILE_COPY\.sharingFailed\), next \}\);\s*\} finally/);
+    expect(src).toContain('onPress={() => void change(failed.next)}');
+    // The switch and the retry are the only two ways to send an answer.
+    expect(src.match(/\bchange\([^)]*\)/g)).toEqual(['change(v)', 'change(failed.next)']);
+  });
+
+  it('the Discord screens show the name in the same place as the sign-in screens', () => {
+    const page = read('components/MessagePage.tsx');
+    const top = 'paddingTop: insets.top + t.spacing[6]';
+    expect(page).toContain('<BrandWordmark />');
+    expect(page).not.toContain('festieNameArt');
+    expect(page).toContain(top);
+    expect(read('app/(auth)/login.tsx')).toContain(top);
+    expect(page).toContain('paddingHorizontal: t.spacing[4]');
+    expect(read('hooks/useAuthStyles.ts')).toContain('paddingHorizontal: t.spacing[4]');
+  });
+
   it('the consent modal uses the approved copy and only Allow turns sharing on', () => {
     expect(DISCORD_MOBILE_COPY.consentTitle).toBe('Let people in party favors compare your picks?');
     expect(DISCORD_MOBILE_COPY.consentBody).toBe(

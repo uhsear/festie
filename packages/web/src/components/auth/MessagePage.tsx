@@ -29,9 +29,10 @@ export default function MessagePage({ title, line, picture, role, waiting, child
       <Link
         to="/"
         aria-label="Festie home"
-        className="inline-flex min-h-11 items-center self-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
+        // The place of the name in AuthBrand, so it stays still between sign-in and these pages.
+        className="-mt-2 flex min-h-11 w-fit min-w-11 items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-aqua"
       >
-        <BrandWordmark />
+        <BrandWordmark className="-ml-[4px]" />
       </Link>
       <div className="flex flex-1 flex-col items-center justify-center py-6">
         <div aria-live="polite" className="w-full">
