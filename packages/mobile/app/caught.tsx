@@ -34,6 +34,7 @@ import {
   lineupFromDays,
 } from '@festie/shared/utils';
 import type { ChecklistRow } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import type { FestivalDay, FestivalSet, Stage, WrapCaughtSet, WrapResponse } from '@festie/shared/types';
 import EmptyState from '../components/EmptyState';
 import { SCHEDULE_HREF } from '../lib/dayOfRoutes';
@@ -159,12 +160,13 @@ function CaughtBody() {
   }, []);
 
   const mark = useCallback(
-    (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet) => {
+    (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet, onSaved?: () => void) => {
       if (!userId) return;
       setData((w) => (w ? applyCaughtMark(w, setId, next, added) : w));
       // Add and Remove show a toast that announces itself, so they pass '' to avoid a double announcement.
       if (announce) AccessibilityInfo.announceForAccessibility(announce);
-      markCaught(setId, next, userId).catch((e) => {
+      // They show it from onSaved, so a refused mark says only that it was not saved.
+      markCaught(setId, next, userId).then(onSaved).catch((e) => {
         haptics.warning();
         showError(e);
         setReload((n) => n + 1);
@@ -229,8 +231,7 @@ function CaughtBody() {
               variant="ghost"
               accessibilityLabel={`Remove ${artist}`}
               onPress={() => {
-                mark(item.setId, null, '');
-                useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' });
+                mark(item.setId, null, '', undefined, () => useUIStore.getState().showToast(`Removed ${artist}`, { kind: 'success' }));
                 focusNode(dayHeaderRefs.current.get(dayKeyOf(item.dayIndex)) ?? subtitleRef.current);
               }}
             />
@@ -448,7 +449,7 @@ function AddPanel({
   festivalId: string;
   data: WrapResponse;
   onlyAction: boolean;
-  mark: (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet) => void;
+  mark: (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet, onSaved?: () => void) => void;
   focusNode: (node: HostInstance | null) => void;
 }) {
   const styles = useStyles();
@@ -583,9 +584,11 @@ function AddPanel({
           </Text>
           {results.map((set) => {
             const artist = artistDisplayName(set, b2bSeparator);
-            const dayLabel =
-              set.dayIndex == null ? COPY.tba.time : caughtDayLabel(lineupDays[set.dayIndex], set.dayIndex);
-            const meta = [stageName(set.stageId), dayLabel, set.startTime ? formatTime(set.startTime) : null]
+            const day = set.dayIndex == null ? undefined : lineupDays[set.dayIndex];
+            const labelOf = (d: typeof day) => (set.dayIndex == null ? COPY.tba.time : caughtDayLabel(d, set.dayIndex));
+            // The list groups by festival day; beside a start time it is the day the set starts on.
+            const dayLabel = labelOf(day);
+            const meta = [stageName(set.stageId), labelOf(day && dayOfStart(day, set.startTime)), set.startTime ? formatTime(set.startTime) : null]
               .filter(Boolean)
               .join(' · ');
             return (
@@ -604,8 +607,9 @@ function AddPanel({
                   size="sm"
                   accessibilityLabel={`Add ${artist}`}
                   onPress={() => {
-                    mark(set.id, true, '', caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator));
-                    useUIStore.getState().showToast(`Added ${artist} to ${dayLabel}`, { kind: 'success' });
+                    mark(set.id, true, '', caughtSetFromLineup(set, stageName(set.stageId), b2bSeparator), () =>
+                      useUIStore.getState().showToast(`Added ${artist} to ${dayLabel}`, { kind: 'success' }),
+                    );
                     setQuery('');
                     focusNode(inputRef.current);
                   }}

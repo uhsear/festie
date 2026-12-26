@@ -24,6 +24,7 @@ import {
   isWrapUpcoming,
   lineupFromDays,
 } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { Music } from 'lucide-react';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -109,12 +110,13 @@ function CaughtList({ festivalId }: { festivalId: string }) {
   );
 
   const apply = useCallback(
-    (setId: string, next: boolean | null, message: string, added?: ReturnType<typeof caughtSetFromLineup>) => {
+    (setId: string, next: boolean | null, message: string, added?: ReturnType<typeof caughtSetFromLineup>, onSaved?: () => void) => {
       if (!userId) return;
       qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyCaughtMark(w, setId, next, added));
       // Add and Remove show a toast with its own live region, so they pass '' to avoid a double announcement.
       if (message) setAnnouncement(message);
-      markCaught(setId, next, userId).catch((e) => {
+      // They show it from onSaved, so a refused mark says only that it was not saved.
+      markCaught(setId, next, userId).then(onSaved).catch((e) => {
         void qc.invalidateQueries({ queryKey: ['wrap', festivalId] });
         toastError(e, "Couldn't save that. Try again.");
       });
@@ -255,8 +257,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                             size="sm"
                             aria-label={`Remove ${name}`}
                             onClick={() => {
-                              apply(row.setId, null, '');
-                              toast(`Removed ${name}`, 'success');
+                              apply(row.setId, null, '', undefined, () => toast(`Removed ${name}`, 'success'));
                               focusAfterRemove(dayKey);
                             }}
                           >
@@ -332,6 +333,7 @@ function AddSet({
     next: boolean | null,
     message: string,
     added: ReturnType<typeof caughtSetFromLineup>,
+    onSaved: () => void,
   ) => void;
 }) {
   const currentFestival = useFestivalStore((s) => s.currentFestival);
@@ -380,8 +382,12 @@ function AddSet({
   }, [source, data, query]);
 
   const stageName = (set: FestivalSet) => source?.stages.find((s) => s.id === set.stageId)?.name ?? null;
-  const dayLabel = (set: FestivalSet) =>
-    set.dayIndex == null ? COPY.tba.time : caughtDayLabel(data.festival.days[set.dayIndex], set.dayIndex);
+  // The list groups by festival day; beside a start time it is the day the set starts on.
+  const dayLabel = (set: FestivalSet, startTime?: string) => {
+    if (set.dayIndex == null) return COPY.tba.time;
+    const day = data.festival.days[set.dayIndex];
+    return caughtDayLabel(day && dayOfStart(day, startTime), set.dayIndex);
+  };
 
   return (
     <section className="mt-4">
@@ -448,7 +454,7 @@ function AddSet({
               {results.map((set) => {
                 const label = caughtSetFromLineup(set, stageName(set), source?.b2b);
                 const name = label.artist || CAUGHT_COPY.unknownArtist;
-                const meta = [label.stageName, dayLabel(set), set.startTime ? formatTime(set.startTime) : null]
+                const meta = [label.stageName, dayLabel(set, set.startTime), set.startTime ? formatTime(set.startTime) : null]
                   .filter(Boolean)
                   .join(' · ');
                 return (
@@ -465,8 +471,7 @@ function AddSet({
                       size="sm"
                       aria-label={`Add ${name}`}
                       onClick={() => {
-                        onAdd(set.id, true, '', label);
-                        toast(`Added ${name} to ${dayLabel(set)}`, 'success');
+                        onAdd(set.id, true, '', label, () => toast(`Added ${name} to ${dayLabel(set)}`, 'success'));
                         setQuery('');
                         inputRef.current?.focus();
                       }}

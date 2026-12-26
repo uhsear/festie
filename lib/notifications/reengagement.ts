@@ -230,7 +230,7 @@ export function createReengagementTriggers({
   //
   // Fires from the hourly leader-only sweep (lib/background-tasks.ts). On the morning
   // after a festival day, pushes each person who picked sets on that day and has
-  // not rated all of them. Deduped per user on eventKey `rate:<festivalId>:<day>`,
+  // not rated all of them; a set marked as missed does not count. Deduped per user on eventKey `rate:<festivalId>:<day>`,
   // so the hourly sweep sends once per day. Push only, gated by the wrapReady pref.
   async function sendRatePrompt(festivalId: string, nowMs = Date.now()) {
     if (!festivalId) return { sent: 0, reason: 'no_festival' };
@@ -252,6 +252,7 @@ export function createReengagementTriggers({
         JOIN festival_sets s ON s.id = pp.set_id AND s.festival_id = $1 AND s.day_index = $2
         WHERE p.festival_id = $1 AND p.deleted_at IS NULL AND p.user_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM set_ratings r WHERE r.user_id = p.user_id AND r.set_id = s.id)
+          AND NOT EXISTS (SELECT 1 FROM set_caught c WHERE c.user_id = p.user_id AND c.set_id = s.id AND c.caught = false)
         GROUP BY p.user_id
         `,
         [festivalId, dayIndex],

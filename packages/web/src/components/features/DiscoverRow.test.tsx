@@ -62,6 +62,12 @@ describe('DiscoverRow', () => {
     expect(setDetailSet).toHaveBeenCalledWith(expect.objectContaining({ id: 'd' }));
   });
 
+  it('names the day a set after midnight starts on', () => {
+    fest.sets = (fest.sets as { id: string }[]).map((s) => (s.id === 'd' ? { ...s, startTime: '00:30' } : s));
+    render(<DiscoverRow />);
+    expect(screen.getByText('Sat · 12:30 AM')).toBeInTheDocument();
+  });
+
   it.each([
     ['a guest', () => (auth.user = null)],
     ['no profile', () => (fest.currentProfile = null)],

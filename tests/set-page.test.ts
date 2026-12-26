@@ -126,10 +126,10 @@ describe('GET /set/:id', () => {
     }
   });
 
-  it('keeps the festival day of a set after midnight, and leaves out what is not known', async () => {
+  it('names the day a set after midnight starts on, and leaves out what is not known', async () => {
     const { app } = setApp();
     const line = async (id: string) => tag((await request(app).get(`/set/${id}`)).text, 'og:description')!.split('. ')[0];
-    assert.equal(await line('set-late'), 'Sat 12:30 AM · Circuit Grounds');
+    assert.equal(await line('set-late'), 'Sun 12:30 AM · Circuit Grounds');
     assert.equal(await line('set-tba'), 'Sat · Circuit Grounds');
     assert.equal(await line('set-nostage'), 'Sat 8:00 PM');
   });

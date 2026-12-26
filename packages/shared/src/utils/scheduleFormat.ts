@@ -6,6 +6,7 @@ import type { SetStatusResult } from './setStatus';
 import { primarySpotifyArtist } from './links';
 import { SET_SHEET_COPY } from '../constants/setSheetCopy';
 import { compareNames } from './collate';
+import { dayOfStart } from './calendarDays';
 
 /**
  * Schedule-display helpers shared by both the mobile festival surfaces
@@ -155,11 +156,11 @@ export function spokenSetTimeRange(set: Pick<FestivalSet, 'startTime' | 'endTime
   return start && set.endTime ? `${start} to ${formatTime(set.endTime)}` : start;
 }
 
-/** 'Saturday, Nov 7 · 3–3:55 PM · In 2h' */
+/** 'Saturday, Nov 7 · 3–3:55 PM · In 2h', with the date the set starts on, also after midnight. */
 export function formatSetWhen(set: FestivalSet, days: FestivalDay[], status: SetStatusResult | null): string {
   const parts: string[] = [];
   const day = typeof set.dayIndex === 'number' ? days[set.dayIndex] : undefined;
-  if (day) parts.push(dayHeading(day));
+  if (day) parts.push(dayHeading(dayOfStart(day, set.startTime)));
   parts.push(formatSetTimeRange(set) || 'Time TBA');
   if (status?.status === 'live') parts.push('Live now');
   else if (status?.status === 'soon' || status?.status === 'upcoming') parts.push(status.label);

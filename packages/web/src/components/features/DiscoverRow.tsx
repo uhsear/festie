@@ -12,6 +12,7 @@ import {
   resolveFestivalTimeZone,
   topPickedGenres,
 } from '@festie/shared/utils';
+import { dayOfStart } from '@festie/shared/utils/calendarDays';
 import { useListQuery } from '../../hooks/useListQuery';
 import { useNow } from '../../hooks/useSetStatus';
 import ArtistName, { RowOpenButton } from './ArtistName';
@@ -53,7 +54,8 @@ export default function DiscoverRow() {
       <p className="mb-2 text-xs text-text-muted">{DISCOVER_COPY.row.sub(genres)}</p>
       <ul className="flex snap-x gap-3 overflow-x-auto pb-2">
         {found.map((s) => {
-          const day = days[s.dayIndex ?? -1];
+          const listed = days[s.dayIndex ?? -1];
+          const day = listed && dayOfStart(listed, s.startTime);
           const when = [day ? day.label || day.date : '', s.startTime ? formatTime(s.startTime) : '']
             .filter(Boolean)
             .join(' · ');

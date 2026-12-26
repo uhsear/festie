@@ -77,7 +77,7 @@ export function createDateInLocalFrame(dateStr: string, hours: number, minutes: 
 }
 
 /** Shift a `YYYY-MM-DD` day-key by `n` calendar days (TZ-agnostic, via UTC math). */
-function addDaysToDateKey(dayKey: string, n: number): string {
+export function addDaysToDateKey(dayKey: string, n: number): string {
   const [y, m, d] = dayKey.split('-').map((x) => parseInt(x, 10));
   const dt = new Date(Date.UTC(y!, m! - 1, d!));
   dt.setUTCDate(dt.getUTCDate() + n);
