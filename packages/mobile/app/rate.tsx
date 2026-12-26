@@ -18,6 +18,7 @@ import DisplayWords from '../components/DisplayWords';
 import { Skeleton } from '../components/Skeleton';
 import RatingButtons from '../components/RatingButtons';
 import StageName from '../components/StageName';
+import { movedByFinger, rowsJustMoved } from '../components/day/PickMark';
 import ProgressLine from '../components/day/ProgressLine';
 import { makeStyles, typeScaleCap, typeStyle, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -143,6 +144,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   useEffect(() => {
     if (shown.current === steps) return;
     shown.current = steps;
+    movedByFinger();
     // The scroll offset of the last set would hide this set's name at large text sizes.
     if (!step.five) scrollRef.current?.scrollTo({ y: 0, animated: false });
     const node = findNodeHandle(step.five ? questionRef.current : artistRef.current);
@@ -324,7 +326,8 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
   const wide = width >= WIDE_W;
   const half = [styles.half, { minWidth: 124 * Math.min(fontScale, MAX_FONT_SCALE) }];
   const answers = (
-    <View style={styles.answers}>
+    // The second half of a double tap was aimed at the step before, so it presses nothing here.
+    <View style={styles.answers} onStartShouldSetResponderCapture={rowsJustMoved}>
       <Button
         label={RATE_PAGE_COPY.missed}
         variant="quiet"
@@ -388,7 +391,7 @@ function RateFlow({ festivalId }: { festivalId: string | undefined }) {
           <DisplayWords text={question} fontSize={styles.question.fontSize} />
         </Text>
         {five ? (
-          <View style={styles.rating} onTouchStart={cancelPendingAdvance}>
+          <View style={styles.rating} onTouchStart={cancelPendingAdvance} onStartShouldSetResponderCapture={rowsJustMoved}>
             <RatingButtons
               key={set.setId}
               setId={set.setId}

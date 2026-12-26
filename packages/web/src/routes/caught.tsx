@@ -35,7 +35,7 @@ import {
 } from '@festie/shared/utils/caughtRows';
 import { setRowWords } from '@festie/shared/utils/dayRows';
 import { Plus } from 'lucide-react';
-import SetRow from '../components/day/SetRow';
+import PlainRow from '../components/day/PlainRow';
 import BackLink from '../components/ui/BackLink';
 import Button from '../components/ui/Button';
 import EmptyState from '../components/ui/EmptyState';
@@ -334,7 +334,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                   const added = row.added && !archived;
                   return (
                     <li key={row.setId}>
-                      <SetRow
+                      <PlainRow
                         words={words}
                         stageColor={row.stageId ? colors.get(row.stageId) : null}
                         onOpen={openRow(row.artist, lineup.get(row.setId), b2bSeparator)}
@@ -343,7 +343,7 @@ function CaughtList({ festivalId }: { festivalId: string }) {
                         childrenSpoken={added ? CAUGHT_PAGE_COPY.added : undefined}
                       >
                         {added && CAUGHT_PAGE_COPY.added}
-                      </SetRow>
+                      </PlainRow>
                       {!archived && row.started && (row.caught === true || row.added) && (
                         <RowRating
                           setId={row.setId}
@@ -537,7 +537,7 @@ function AddPanel({
             const name = added.artist || CAUGHT_COPY.unknownArtist;
             return (
               <li key={set.id}>
-                <SetRow
+                <PlainRow
                   words={setRowWords(set, { stageName: stage?.name, separator: source.b2b, day: startDayLabel(set, data.festival.days) })}
                   stageColor={stage?.color}
                   first={i === 0}

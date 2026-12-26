@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, View, Text } from 'react-native';
 import Button from './Button';
 import TextField from './TextField';
@@ -59,6 +59,8 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
   const haptics = useHaptics();
   const [current, setCurrent] = useState<number | null>(initial?.rating ?? null);
   const [busy, setBusy] = useState(false);
+  // The choice to save, null to remove the rating, undefined when nothing is being saved.
+  const wanted = useRef<number | null>(undefined);
   // Set when an optimistic write rolls back, so the failure is VISIBLE (not just
   // a haptic, which is silent for users with haptics disabled). A rejected write
   // would otherwise fill-then-quietly-vanish with no explanation.
@@ -112,29 +114,37 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
 
   const handlePress = useCallback(
     async (n: number) => {
-      if (busy) return;
       // Selection haptic on tap — parity with the priority picker and the
       // segmented control so equivalent "I chose this" controls all confirm (F18).
       haptics.select();
-      setBusy(true);
       setSaveError(null);
-      const prev = current;
+      // One save at a time, and the last choice wins: it goes out after the one that is running.
+      if (wanted.current !== undefined) {
+        wanted.current = n;
+        setCurrent(n);
+        return;
+      }
+      setBusy(true);
+      let prev = current;
       const removing = current === n;
+      wanted.current = removing ? null : n;
       // Optimistic local update.
       const prevNote = note;
-      setCurrent(removing ? null : n);
+      setCurrent(wanted.current);
       if (removing) {
         setNote('');
         setEditing(false);
       }
       try {
-        if (removing) {
-          await clearSetRating(setId, festivalId);
-          onCleared?.();
-        } else {
-          await rateSet(setId, n, undefined, festivalId);
-          onRated?.(n);
+        let saved: number | null | undefined;
+        while (saved !== wanted.current) {
+          saved = wanted.current;
+          if (saved == null) await clearSetRating(setId, festivalId);
+          else await rateSet(setId, saved, undefined, festivalId);
+          prev = saved ?? null;
         }
+        if (saved == null) onCleared?.();
+        else onRated?.(saved);
       } catch (e) {
         // Roll back on failure + a warning buzz AND an explicit message;
         // mapErrorToUserMessage distinguishes offline from server/other failures.
@@ -143,10 +153,11 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
         setNote(prevNote);
         setSaveError(mapErrorToUserMessage(e, "Couldn't save — try again."));
       } finally {
+        wanted.current = undefined;
         setBusy(false);
       }
     },
-    [busy, current, note, setId, festivalId, haptics, onRated, onCleared],
+    [current, note, setId, festivalId, haptics, onRated, onCleared],
   );
 
   const saveMemory = useCallback(async () => {
@@ -197,11 +208,11 @@ export default function RatingButtons({ setId, festivalId, onRated, onCleared, s
               key={r.n}
               style={[styles.step, filled && styles.stepBefore, active && styles.stepActive]}
               onPress={() => handlePress(r.n)}
-              disabled={busy || !loaded}
+              disabled={!loaded}
               accessibilityRole="radio"
               // radio/checkbox roles announce on/off via `checked` (TalkBack
               // ignores `selected` for radios); keep `selected` for iOS parity (F44).
-              accessibilityState={{ checked: active, selected: active, disabled: busy || !loaded }}
+              accessibilityState={{ checked: active, selected: active, disabled: !loaded, busy }}
               accessibilityLabel={`${r.label} (${r.n} of 5)`}
             >
               <Sign

@@ -219,6 +219,7 @@ describe('CrewPlanView', () => {
 
   it('keeps the Back to crew link a 44px touch target', () => {
     render(<CrewPlanView />);
+    expect(screen.getByRole('link', { name: 'Back to crew' })).toHaveAttribute('href', '/crew');
     expect(screen.getByRole('link', { name: 'Back to crew' })).toHaveClass('min-h-11', 'min-w-11');
   });
 

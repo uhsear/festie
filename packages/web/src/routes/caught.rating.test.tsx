@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   clearSetRating: vi.fn(),
   markCaught: vi.fn(async () => ({})),
   toastError: vi.fn(),
+  /** Holds the next list back until it resolves. */
+  listWaits: undefined as Promise<void> | undefined,
 }));
 
 vi.mock('@tanstack/react-router', () => ({
@@ -25,6 +27,7 @@ vi.mock('@festie/shared/services', () => ({
   clearSetRating: mocks.clearSetRating,
   fetchFestivalRatings: async () => [...mocks.ratings],
   fetchWrap: async () => {
+    await mocks.listWaits;
     const row = { stageId: 'st1', stageName: 'Main', dayIndex: 0, startTime: '18:00', endTime: '19:00', note: null };
     return {
       festival: { id: 'f1', name: 'Past Fest', timeZone: 'UTC', days: [{ date: '2020-04-24', label: 'Friday' }] },
@@ -51,6 +54,7 @@ describe('CaughtPage, the rating of a row', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.ratings = [{ setId: 'b', rating: 4, note: null }];
+    mocks.listWaits = undefined;
     mocks.rateSet.mockImplementation(async (setId: string, rating: number) => {
       mocks.ratings = [...mocks.ratings.filter((r) => r.setId !== setId), { setId, rating, note: null }];
     });
@@ -86,6 +90,24 @@ describe('CaughtPage, the rating of a row', () => {
     await waitFor(() => expect(mocks.clearSetRating).toHaveBeenCalledWith('b'));
     expect(await screen.findByRole('button', { name: 'Good (4 of 5)', pressed: false })).toBeInTheDocument();
     expect(screen.queryByRole('button', pill('Artist B', 'Good'))).toBeNull();
+  });
+
+  it.each([
+    ['a new choice', 'Nope (1 of 5)', 1],
+    ['a rating taken away', 'Good (4 of 5)', null],
+  ])('keeps %s when a list that was asked for before arrives after it', async (_case, step, rating) => {
+    const client = createTestQueryClient();
+    renderWithQueryClient(<CaughtPage />, client);
+    fireEvent.click(await screen.findByRole('button', pill('Artist B', 'Good')));
+    await screen.findByRole('button', { name: 'Good (4 of 5)', pressed: true });
+    let arrive = () => {};
+    mocks.listWaits = new Promise((done) => (arrive = done));
+    void client.invalidateQueries({ queryKey: ['wrap', 'f1'] });
+    fireEvent.click(screen.getByRole('button', { name: step }));
+    await waitFor(() => expect(mocks.rateSet.mock.calls.length + mocks.clearSetRating.mock.calls.length).toBe(1));
+    arrive();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(client.getQueryData(['wrap', 'f1'])).toMatchObject({ planned: [{ setId: 'a' }, { setId: 'b', rating }] });
   });
 
   it('keeps the old rating when the new one is not saved', async () => {

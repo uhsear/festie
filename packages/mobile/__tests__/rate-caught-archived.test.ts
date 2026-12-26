@@ -81,7 +81,14 @@ describe('a rating the server refuses, on the phone', () => {
     const press = src.slice(src.indexOf('const handlePress'), src.indexOf('const saveMemory'));
     expect(press).toMatch(/catch \(e\) \{[^]*setCurrent\(prev\);[^]*setSaveError\(mapErrorToUserMessage\(/);
     // The list and the count learn of a rating only once it is saved.
-    expect(press).toMatch(/await rateSet\([^;]*;\s*onRated\?\.\(n\);/);
+    expect(press).toMatch(/while \(saved !== wanted\.current\) \{[^}]*await rateSet\([^}]*\}\s*if \(saved == null\) onCleared\?\.\(\);\s*else onRated\?\.\(saved\);/);
+  });
+
+  it('drops a list that was asked for before the last mark or rating', () => {
+    const src = read('app/caught.tsx');
+    expect(src).toMatch(/const before = changes\.current;\s*fetchWrap\(/);
+    expect(src).toContain('if (changes.current === before) setData(res);');
+    expect(src.match(/changes\.current \+= 1;\s*setData\(/g)).toHaveLength(2);
   });
 });
 

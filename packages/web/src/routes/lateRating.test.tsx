@@ -8,6 +8,7 @@ import RatePage from './rate';
 const server = vi.hoisted(() => ({
   answers: [] as { save: () => void; refuse: () => void }[],
   ratingsFail: false,
+  reduceMotion: true,
   ratings: [] as { setId: string; rating: number }[],
   markCaught: vi.fn(async () => ({})),
   navigate: vi.fn(),
@@ -18,7 +19,7 @@ vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => server.navigate,
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => <a href={to}>{children}</a>,
 }));
-vi.mock('motion/react', () => ({ useReducedMotion: () => true }));
+vi.mock('motion/react', () => ({ useReducedMotion: () => server.reduceMotion }));
 vi.mock('@festie/shared/services', () => {
   const answer = () =>
     new Promise((resolve, reject) => server.answers.push({ save: () => resolve({}), refuse: () => reject(new Error('refused')) }));
@@ -75,6 +76,7 @@ beforeEach(() => {
   server.answers = [];
   server.ratings = [];
   server.ratingsFail = false;
+  server.reduceMotion = true;
   server.markCaught.mockClear();
   server.navigate.mockReset();
   server.navigate.mockImplementation(({ to, state }: { to: string; state?: (s: object) => object }) => {
@@ -143,6 +145,17 @@ describe('a rating on Rate your night that is saved late', () => {
     await answerNow();
     expect(server.markCaught).toHaveBeenLastCalledWith('a', false, 'u1');
     expect(screen.getByText('2 of 3')).toBeInTheDocument();
+  });
+
+  it('stays on the set when a second tap takes the rating away before the page moved on', async () => {
+    server.reduceMotion = false;
+    await rateTheFirstSet();
+    await answerNow();
+    press(/^Fire/);
+    await waitFor(() => expect(server.answers).toHaveLength(2));
+    await act(() => new Promise<void>((r) => setTimeout(r, 400)));
+    expect(screen.getByText('1 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Fire/, pressed: false })).toBeInTheDocument();
   });
 
   it('prints no hint under the five steps', async () => {

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   search: { festival: 'f1' } as { festival?: string },
   loadState: 'ready',
   markCaught: vi.fn(async () => ({})),
+  toastError: vi.fn(),
   archived: false as boolean | undefined,
   navigate: vi.fn(),
 }));
@@ -45,7 +46,7 @@ vi.mock('@festie/shared/services', () => ({
   isApiClientError: (e: unknown) => !!e && typeof e === 'object' && 'status' in e,
   markCaught: mocks.markCaught,
 }));
-vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: vi.fn() }) }));
+vi.mock('../lib/toastContext', () => ({ useToast: () => ({ toastError: mocks.toastError }) }));
 vi.mock('@festie/shared/stores', () => ({
   useFestivalStore: (sel: (s: unknown) => unknown) =>
     sel({ currentFestival: mocks.current, festivals: [], isLoading: false, error: mocks.loadState === 'error' ? 'boom' : null }),
@@ -318,6 +319,51 @@ describe('RatePage', () => {
     await travel('back');
     expect(screen.getByText('1 of 2')).toBeInTheDocument();
     expect(window.history.state).toBeNull();
+  });
+
+  describe('a second press right after a step appears', () => {
+    const tap = (el: HTMLElement) => fireEvent.click(el, { detail: 1 });
+    const read = () => new Promise((r) => setTimeout(r, 420));
+
+    it('rates nothing after a double tap on Saw it, and rates once the person could read the steps', async () => {
+      renderPage();
+      tap(await screen.findByRole('button', { name: 'Saw it' }));
+      tap(screen.getByText('rate-five'));
+      expect(mocks.markCaught).toHaveBeenCalledTimes(1);
+      expect(screen.getByText('How was it?')).toBeInTheDocument();
+      await read();
+      tap(screen.getByText('rate-five'));
+      expect(await screen.findByText('Artist B')).toBeInTheDocument();
+    });
+
+    it('marks one set after a double tap on Missed it, and Skip still counts at once', async () => {
+      renderPage();
+      tap(await screen.findByRole('button', { name: 'Missed it' }));
+      tap(screen.getByRole('button', { name: 'Missed it' }));
+      expect(mocks.markCaught).toHaveBeenCalledExactlyOnceWith('a', false, 'u1');
+      expect(screen.getByText('Artist B')).toBeInTheDocument();
+      tap(screen.getByRole('button', { name: 'Skip' }));
+      expect(screen.getByRole('heading', { level: 1, name: "That's everything for now" })).toBeInTheDocument();
+    });
+
+    it('never holds up a key or a screen reader, but takes no repeat of a held Enter', async () => {
+      renderPage();
+      fireEvent.click(await screen.findByRole('button', { name: 'Saw it' }), { detail: 0 });
+      const five = screen.getByText('rate-five');
+      expect(fireEvent.keyDown(five, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(five, { key: 'Enter' })).toBe(true);
+      fireEvent.click(five, { detail: 0 });
+      expect(await screen.findByText('Artist B')).toBeInTheDocument();
+    });
+  });
+
+  it('says so when a mark is refused', async () => {
+    const refused = new Error('refused');
+    mocks.toastError.mockClear();
+    mocks.markCaught.mockRejectedValueOnce(refused);
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Missed it' }));
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(refused, "Couldn't save that. Try again."));
   });
 
   it('Skip does not save anything', async () => {

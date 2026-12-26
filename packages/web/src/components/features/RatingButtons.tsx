@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Button from '../ui/Button';
 import Input from '../ui/Input';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -44,6 +44,10 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
   const qc = useQueryClient();
   const { select } = useHaptics();
   const [busy, setBusy] = useState(false);
+  /** The choice to save, null to remove the rating, undefined when no step is being saved. */
+  const wanted = useRef<number | null>(undefined);
+  /** A choice made while another one is being saved. The steps show it at once. */
+  const [queued, setQueued] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
 
@@ -55,7 +59,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
   });
 
   const currentRating = ratings.find((r) => r.setId === setId);
-  const current = currentRating?.rating ?? listed;
+  const current = queued ?? currentRating?.rating ?? listed;
   const savedNote = currentRating?.note?.trim() || '';
 
   // The list of what you caught reads its ratings from the wrap data. A refused save puts back the rating that stood there.
@@ -65,6 +69,12 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
   };
   const putInWrap = (rating: number | null) =>
     qc.setQueryData<WrapResponse>(['wrap', festivalId], (w) => w && applyRating(w, setId, rating));
+  // An answer that is on its way holds the old rating. The first load of the wrap goes on, because nothing would start it again.
+  const stopLoading = () =>
+    Promise.all([
+      qc.cancelQueries({ queryKey: ['ratings', festivalId] }),
+      qc.cancelQueries({ queryKey: ['wrap', festivalId], predicate: (q) => q.state.data !== undefined }),
+    ]);
 
   // The api layer queues these offline (/ratings/:setId is offline-eligible). The
   // deterministic clientId collapses repeated toggles of one set into one replayed call.
@@ -74,7 +84,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
       rateSet(setId, rating, note),
     onMutate: async ({ rating, note }) => {
       // Optimistic: update the ratings query cache so the UI responds instantly.
-      await qc.cancelQueries({ queryKey: ['ratings', festivalId] });
+      await stopLoading();
       const prev = qc.getQueryData<Rating[]>(['ratings', festivalId]) || [];
       const kept = prev.find((r) => r.setId === setId)?.note ?? null;
       const next = [...prev.filter((r) => r.setId !== setId), { setId, rating, note: note ?? kept }];
@@ -96,7 +106,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
   const remove = useMutation({
     mutationFn: () => clearSetRating(setId),
     onMutate: async () => {
-      await qc.cancelQueries({ queryKey: ['ratings', festivalId] });
+      await stopLoading();
       const prev = qc.getQueryData<Rating[]>(['ratings', festivalId]) || [];
       qc.setQueryData(
         ['ratings', festivalId],
@@ -117,19 +127,29 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
   });
 
   const handleClick = async (n: number) => {
+    // One save at a time, and the last choice wins: it goes out after the one that is running.
+    if (wanted.current !== undefined) {
+      select();
+      wanted.current = n;
+      setQueued(n);
+      return;
+    }
     if (busy) return;
+    select();
+    wanted.current = current === n ? null : n;
     setBusy(true);
     try {
-      select();
-      if (current === n) {
-        await remove.mutateAsync();
-      } else {
-        await rate.mutateAsync({ rating: n });
-        onRated?.(n);
+      let saved: number | null | undefined;
+      while (saved !== wanted.current) {
+        saved = wanted.current;
+        await (saved == null ? remove.mutateAsync() : rate.mutateAsync({ rating: saved }));
       }
+      if (saved != null) onRated?.(saved);
     } catch {
       // onError already toasted and rolled back.
     } finally {
+      wanted.current = undefined;
+      setQueued(null);
       setBusy(false);
     }
   };
@@ -153,6 +173,7 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
       <div
         className="mx-auto flex w-full max-w-[360px] flex-wrap gap-[8px]"
         role="group"
+        aria-busy={busy || undefined}
         aria-label={name ? `Rate ${name}` : 'Rate this set'}
       >
         {RATINGS.map((r) => {
@@ -164,7 +185,6 @@ export default function RatingButtons({ setId, festivalId, onRated, showMemory =
               type="button"
               aria-pressed={active}
               aria-label={`${r.label} (${r.n} of 5)`}
-              aria-disabled={busy || undefined}
               data-step-state={active ? 'active' : filled ? 'filled' : 'empty'}
               onClick={() => handleClick(r.n)}
               className={cn(

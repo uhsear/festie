@@ -18,6 +18,8 @@ const SIZES = [
   { name: '320 at 200 % zoom', width: 160, height: 284, text: 100 },
   { name: '390', width: 390, height: 844, text: 100 },
   { name: '390 at 200 % text', width: 390, height: 844, text: 200 },
+  { name: '768', width: 768, height: 1024, text: 100 },
+  { name: '768 at 200 % text', width: 768, height: 1024, text: 200 },
   { name: '1280', width: 1280, height: 800, text: 100 },
   { name: '1280 at 200 % text', width: 1280, height: 800, text: 200 },
 ] as const;
@@ -71,6 +73,16 @@ async function reachable(page: Page, control: Locator) {
   await control.click({ trial: true, timeout: 3000 });
 }
 
+/** Every rating and mark that the page sends. */
+function savesOf(page: Page) {
+  const saves: string[] = [];
+  page.on('request', (r) => {
+    const set = /\/ratings\/(set-.*)/.exec(r.url());
+    if (set && r.method() !== 'GET') saves.push(`${set[1]} ${r.postData()}`);
+  });
+  return saves;
+}
+
 const covers = async (a: Locator, b: Locator) => {
   const [p, q] = [(await a.boundingBox())!, (await b.boundingBox())!];
   return p.y < q.y + q.height - 1 && q.y < p.y + p.height - 1;
@@ -91,10 +103,10 @@ for (const theme of ['stage', 'daylight'] as const) {
         await fitsTheWidth(page);
         await page.screenshot({ path: picture('rate-1') });
         const dock = page.getByRole('group', { name: 'Did you see it?' });
+        // Before any scroll: nothing over the question, and at normal text the question and both answers whole.
+        expect(await covers(question, dock)).toBe(false);
         if (size.text === 100 && size.width >= 320) {
-          // Before any scroll: the question whole, and nothing over it.
           for (const part of [question, missed, saw]) await expect(part).toBeInViewport({ ratio: 1 });
-          expect(await covers(question, dock)).toBe(false);
         }
         await question.scrollIntoViewIfNeeded();
         expect(await covers(question, dock)).toBe(false);
@@ -164,6 +176,54 @@ test.describe('a phone held sideways', () => {
     }
   });
 });
+
+for (const [width, height] of [[320, 568], [568, 320], [1280, 800]] as const) {
+  for (const by of ['mouse', 'touch'] as const) {
+    test.describe(`a double tap by ${by}, ${width} by ${height}`, () => {
+      test.use({ viewport: { width, height }, hasTouch: by === 'touch' });
+
+      for (const [answer, saved, question] of [
+        ['Saw it', 'set-d/caught {"caught":true}', 'How was it?'],
+        ['Missed it', 'set-d/caught {"caught":false}', 'Did you see it?'],
+      ] as const) {
+        test(`${answer} answers one question only`, async ({ app, page }) => {
+          await open(page, app, '/rate', 'stage');
+          const saves = savesOf(page);
+          const button = page.getByRole('button', { name: answer });
+          await button.scrollIntoViewIfNeeded();
+          const box = (await button.boundingBox())!;
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          for (let i = 0; i < 2; i++) {
+            await (by === 'touch' ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+            await page.waitForTimeout(120);
+          }
+          await page.waitForTimeout(900);
+          expect(saves).toEqual([saved]);
+          await expect(page.getByText(question, { exact: true })).toBeVisible();
+          await expect(page.getByRole('heading', { name: answer === 'Saw it' ? 'Delta' : 'Alpha' })).toBeVisible();
+        });
+      }
+    });
+  }
+}
+
+for (const [width, height] of [[320, 568], [390, 844]] as const) {
+  test(`a long artist name stays centred and the answers stay off the question, ${width} by ${height}`, async ({ app, page }) => {
+    await page.setViewportSize({ width, height });
+    await page.route('**/ratings/wrap/**', async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      await route.fulfill({ response, body: body.replaceAll('"Delta"', '"The Extraordinary Midnight Orchestra of Delta and Friends"') });
+    });
+    await open(page, app, '/rate', 'stage');
+    const name = page.getByRole('heading', { name: /Extraordinary/ });
+    await expect(name).toBeVisible();
+    await expect(name.getByRole('button')).toHaveCSS('text-align', 'center');
+    expect(await covers(page.getByText('Did you see it?', { exact: true }), page.getByRole('group', { name: 'Did you see it?' }))).toBe(false);
+    await page.screenshot({ path: `output/caught-rate/${test.info().project.name}-long-name-${width}.png` });
+    await reachable(page, page.getByRole('button', { name: 'Saw it' }));
+  });
+}
 
 test.describe('390 by 844', () => {
   test.use({ viewport: { width: 390, height: 844 } });

@@ -110,6 +110,8 @@ function CaughtBody() {
   // Section header nodes by day, so Remove can land screen reader focus on the day instead of the list top.
   const dayHeaderRefs = useRef(new Map<string, HostInstance>());
   const [data, setData] = useState<WrapResponse | null>(null);
+  /** How many marks and ratings changed here. */
+  const changes = useRef(0);
   const [error, setError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string>(COPY.festivalLoad.errorBody);
   const [notFound, setNotFound] = useState(false);
@@ -124,10 +126,12 @@ function CaughtBody() {
     useCallback(() => {
       if (!festivalId) return;
       let cancelled = false;
+      const before = changes.current;
       fetchWrap(festivalId)
         .then((res) => {
           if (cancelled) return;
-          setData(res);
+          // A list that was asked for before the last change holds the old mark or rating.
+          if (changes.current === before) setData(res);
           setError(false);
           setRetrying(false);
         })
@@ -158,6 +162,7 @@ function CaughtBody() {
   const mark = useCallback(
     (setId: string, next: boolean | null, announce: string, added?: WrapCaughtSet, onSaved?: () => void) => {
       if (!userId) return;
+      changes.current += 1;
       setData((w) => (w ? applyCaughtMark(w, setId, next, added) : w));
       setMarked(setId);
       // Add and Remove show a toast that announces itself, so they pass '' to avoid a double announcement.
@@ -171,7 +176,10 @@ function CaughtBody() {
     },
     [userId, haptics, showError],
   );
-  const putRating = useCallback((setId: string, rating: number | null) => setData((w) => (w ? applyRating(w, setId, rating) : w)), []);
+  const putRating = useCallback((setId: string, rating: number | null) => {
+    changes.current += 1;
+    setData((w) => (w ? applyRating(w, setId, rating) : w));
+  }, []);
 
   // Remove or Add unmounts the focused control; move screen reader focus to a stable node.
   const focusNode = useCallback((node: HostInstance | null) => {

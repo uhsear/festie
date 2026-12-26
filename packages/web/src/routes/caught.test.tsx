@@ -208,6 +208,14 @@ describe('CaughtPage', () => {
     await waitFor(() => expect(screen.queryByText('Added')).toBeNull());
   });
 
+  it('gives the focus to the add button after the last set is removed', async () => {
+    mocks.wrap = { festival, planned: [], caughtExtra: [planned({ setId: 'x', artist: 'Artist X', caught: true })] };
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove Artist X' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add a set I caught' })).toHaveFocus());
+    expect(screen.queryByText('Artist X')).toBeNull();
+  });
+
   it('shows the empty state and still offers the add section', async () => {
     mocks.wrap = { festival, planned: [] };
     renderPage();

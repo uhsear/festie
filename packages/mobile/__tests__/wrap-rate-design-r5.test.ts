@@ -14,7 +14,7 @@ describe('wrap and rate design sweep round 5 source guards', () => {
     expect(rate).toContain('scrollTo({ y: 0, animated: false })');
     // Saw it saves the mark at once and asks how it was, for the same set.
     expect(rate).toMatch(/on=\{seen\[set\.setId\] === true\}[^]*?mark\(set\.setId, true\);[^]*?setSteps\(\(all\) => \[\.\.\.all, \{ at: index, five: true \}\]\);/);
-    expect(rate).toMatch(/\{five \? \(\s*<View [^>]*onTouchStart=\{cancelPendingAdvance\}>\s*<RatingButtons/);
+    expect(rate).toMatch(/\{five \? \(\s*<View [^>]*onTouchStart=\{cancelPendingAdvance\} onStartShouldSetResponderCapture=\{rowsJustMoved\}>\s*<RatingButtons/);
     expect(rate).toMatch(/<RatingButtons\s[^>]*initial=/);
     expect(rate).toContain("announceForAccessibility('Saved, next set')");
     expect(rate).toContain('{`${index + 1} of ${data.sets.length}`}');

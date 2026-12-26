@@ -36,6 +36,16 @@ describe('Input', () => {
     });
   });
 
+  it('hides the clear sign of the browser only while its own clear button is there', () => {
+    const HIDDEN = '[&::-webkit-search-cancel-button]:hidden';
+    const { rerender } = render(<Input aria-label="Find" type="search" variant="search" value="kilo" onChange={vi.fn()} onClear={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox')).toHaveClass(HIDDEN);
+    rerender(<Input aria-label="Find" type="search" variant="search" value="kilo" onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
+    expect(screen.getByRole('searchbox')).not.toHaveClass(HIDDEN);
+  });
+
   describe('error state', () => {
     it('displays error message', () => {
       render(<Input label="Email" error="Invalid email" />);
