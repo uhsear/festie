@@ -312,7 +312,8 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
       try {
         const existingFestival = await getFestivalById((req.validatedParams as Params).id);
         if (!existingFestival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
-        const body = memberBody(req, req.validatedBody as z.infer<typeof schemas.festivalUpdate>, existingFestival);
+        const sent = req.validatedBody as z.infer<typeof schemas.festivalUpdate>;
+        const body = memberBody(req, sent, existingFestival);
         if (isMemberReq(req)) {
           // Two editors at once: a member's save always names the version it was made from (plan-v3 5.9).
           if (body.expectedUpdatedAt === undefined) {
@@ -325,7 +326,17 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         absolutizeTilesUrl(body.mapConfig, config.PUBLIC_ORIGIN);
         // The body is partial, so check the festival that results from the save.
         // A stored lineup is not re-checked: only a body that carries one can fail on duplicates.
-        const issues = validateFestivalIssues(config, { ...existingFestival, lineup: undefined, ...body });
+        // A problem names the set id the form sent, because the form does not know the id memberBody just made.
+        const daysAsSent = body.days?.map((day, d) => ({
+          ...day,
+          sets: day.sets?.map((set, s) => ({ ...set, id: sent.days?.[d]?.sets?.[s]?.id || set.id })),
+        }));
+        const issues = validateFestivalIssues(config, {
+          ...existingFestival,
+          lineup: undefined,
+          ...body,
+          ...(daysAsSent ? { days: daysAsSent } : {}),
+        });
         if (issues.length > 0) return sendIssues(res, issues);
 
         // The token is checked inside the save, under the festival row lock, against the last form edit.
@@ -447,6 +458,7 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
         const refsSeen: { value: RefsResult | null } = { value: null };
         const refsNeeded = daysSent || body.lineup !== undefined;
         const artistViewer = refsNeeded ? await memberViewer(req) : undefined;
+        let movedCrewIds: string[] = [];
         const festival = await stores.festivals.update(
           (req.validatedParams as Params).id as string,
           {
@@ -480,10 +492,15 @@ export default function createFestivalsRoutes(deps: RouteDeps) {
                   return { days: refsSeen.value.days, lineup: refsSeen.value.lineup };
                 }
               : undefined,
+            onCrewDaysMoved: (crewIds: string[]) => {
+              movedCrewIds = crewIds;
+            },
           },
         );
         if (!festival) return sendError(res, 404, 'Festival not found', ErrorCodes.NOT_FOUND);
         invalidateFestivalCache();
+        // After the cache drop, so an app that reads the crew again gets the new order of days too.
+        for (const id of movedCrewIds) emitter.toCrew(id, 'crew:updated', { id });
 
         invalidateFestivalListCache();
         // A person who picked a changed set gets that alert only, so marks are counted once.

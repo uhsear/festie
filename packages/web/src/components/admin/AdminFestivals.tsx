@@ -27,7 +27,7 @@ import {
   type ManageOrganization,
 } from '@festie/shared/services/organizer';
 import { MANAGE_EDIT_COPY } from '@festie/shared/constants/manageEditCopy';
-import { describeVersionDifferences, matchDayIds, mergeFestivalEdits, versionDifferenceKey, withLineupIds } from '@festie/shared/utils/festivalAdmin';
+import { describeDeletedFestivals, describeVersionDifferences, matchDayIds, mergeFestivalEdits, versionDifferenceKey, withLineupIds } from '@festie/shared/utils/festivalAdmin';
 import { getLineupInterest, getSetEngagement, type LineupInterestCounts, type SetEngagementMap } from '@festie/shared/services';
 import {
   updateAdminFestival,
@@ -199,6 +199,12 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
     refetchOnMount: 'always',
     ...ADMIN_QUERY_OPTIONS,
   });
+  const notFound = detail.error instanceof ApiClientError && detail.error.status === 404;
+  const deletedNotice = organizer ? describeDeletedFestivals((manageQuery.data ?? []).filter((f) => f.id === festivalId)) : null;
+  // The list can be older than the deletion, and only the list says that the festival was deleted.
+  useEffect(() => {
+    if (organizer && notFound) void queryClient.invalidateQueries({ queryKey: adminKeys.manageFestivals });
+  }, [organizer, notFound, queryClient]);
 
   // Organizer mode: the organization of the open festival (or of a new one) decides what the form allows.
   const eligibleOrgs = organizations.filter((o) => o.role === 'owner' && o.status !== 'suspended');
@@ -897,7 +903,7 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
 
   // The new-festival form, or one festival with its Details, Map and Import lineup views.
   if (openView) {
-    const missing = orgMissing || (detail.error instanceof ApiClientError && detail.error.status === 404);
+    const missing = orgMissing || notFound;
     // A failed refresh after a map save or an import must not close that view: it can hold newer unsaved work.
     const loadFailed = detail.isError && (editing || !detail.data);
     return (
@@ -930,7 +936,11 @@ export default function AdminFestivals({ mode = 'admin', organizations = NO_ORGA
               <EmptyState
                 headingLevel={3}
                 {...(organizer
-                  ? { illustration: 'notFound' as const, title: "You can't open this festival", description: 'You may have been removed from its team.' }
+                  ? {
+                      illustration: 'notFound' as const,
+                      title: deletedNotice?.title ?? "You can't open this festival",
+                      description: deletedNotice?.message ?? 'You may have been removed from its team.',
+                    }
                   : { icon: <SearchX className="w-9 h-9" aria-hidden="true" />, title: "This festival doesn't exist or was deleted." })}
                 cta={{ label: organizer ? 'Back to my festivals' : 'Back to festivals', onClick: () => go({ tab: 'festivals' }) }}
               />

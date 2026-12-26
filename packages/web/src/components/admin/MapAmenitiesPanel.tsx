@@ -1,9 +1,10 @@
 import type { AmenityType, FestivalMapConfig } from '@festie/shared/types';
-import { AMENITY_PALETTE, amenityGlyph, humanizeAmenityType, type ArmedTarget } from '@festie/shared/utils';
+import { AMENITY_PALETTE, amenityGlyph, humanizeAmenityType, type ArmedTarget, type FarPoint, type Vertex } from '@festie/shared/utils';
 import { useUIStore } from '@festie/shared/stores/uiStore';
 import { cn } from '../../lib/utils';
 import AmenityIcon from '../crew/crew-map/AmenityIcon';
 import Button from '../ui/Button';
+import FarPointNote from './FarPointNote';
 import MapCoordinateField from './MapCoordinateField';
 import MapNameInput from './MapNameInput';
 import { COMPACT_INPUT_CLASS, PANEL_CLASS } from './adminStyles';
@@ -19,6 +20,9 @@ interface MapAmenitiesPanelProps {
   onArmMove: (id: string) => void;
   onRemove: (id: string) => void;
   onApplyCoordinate: (coord: { latitude: number; longitude: number }) => void;
+  /** The amenities that lie far from the site, by id. */
+  far: Record<string, FarPoint>;
+  onSwap: (id: string, coord: Vertex) => void;
 }
 
 export default function MapAmenitiesPanel({
@@ -32,6 +36,8 @@ export default function MapAmenitiesPanel({
   onArmMove,
   onRemove,
   onApplyCoordinate,
+  far,
+  onSwap,
 }: MapAmenitiesPanelProps) {
   const theme = useUIStore((s) => s.theme);
   return (
@@ -100,6 +106,7 @@ export default function MapAmenitiesPanel({
                 onCommit={(v) => onRename(f.properties.id, v)}
               />
               <Button
+                id={`amenity-move-${f.properties.id}`}
                 variant="secondary"
                 size="sm"
                 aria-pressed={moving}
@@ -116,7 +123,18 @@ export default function MapAmenitiesPanel({
                 Remove
               </button>
             </div>
-            {moving && <MapCoordinateField label={`Move ${name} by coordinates`} onApply={onApplyCoordinate} />}
+            <FarPointNote
+              far={far[f.properties.id]}
+              onSwap={(coord) => onSwap(f.properties.id, coord)}
+              focusId={`amenity-${moving ? 'coordinates' : 'move'}-${f.properties.id}`}
+            />
+            {moving && (
+              <MapCoordinateField
+                id={`amenity-coordinates-${f.properties.id}`}
+                label={`Move ${name} by coordinates`}
+                onApply={onApplyCoordinate}
+              />
+            )}
             </div>
           );
         })}

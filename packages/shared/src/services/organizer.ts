@@ -5,7 +5,7 @@ import { FESTIVAL_STATE_WORDS, ORGANIZER_COPY } from '../constants/organizerCopy
 import { festivalStatus, type FestivalStatus } from '../utils/festivalTime';
 import { buildFestivalPageUrl } from '../utils/links';
 import { formatFestivalDate, formatFestivalDateRange, formatTime, localShortDate } from '../utils/format';
-import type { ChecklistItem } from '../utils/festivalAdmin';
+import { describeDeletedFestivals, type ChecklistItem } from '../utils/festivalAdmin';
 import type { AdminArtist, AdminArtistRow, ArtistChanges, ArtistMatchResult } from './adminArtists';
 import type { ArtistSuggestionChanges } from './adminArtistSuggestions';
 
@@ -48,6 +48,16 @@ const festivalPath = (id: string) => `/manage/festivals/${encodeURIComponent(id)
 export const fetchManageMe = () => api.get<ManageMe>('/manage/me');
 
 export const fetchManageFestivals = () => api.get<ManageFestival[]>('/manage/festivals');
+
+/** After the server refused a festival: the words for a deleted one, or null when it was not deleted or nobody may know. */
+export async function fetchDeletedNotice(festivalId: string) {
+  try {
+    return describeDeletedFestivals((await fetchManageFestivals()).filter((f) => f.id === festivalId));
+  } catch (error) {
+    console.warn('Could not check if the festival was deleted', error);
+    return null;
+  }
+}
 
 export const createManageFestival = (body: unknown) =>
   api.post<{ id?: string; venueGuessed?: boolean }>('/manage/festivals', body);
