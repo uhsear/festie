@@ -108,8 +108,8 @@ export default function WayBar({ target, place, fix, nowMs, geoState, peer, deta
       ) : (
         <Navigation className="w-7 h-7 shrink-0 text-text-muted opacity-50" aria-hidden="true" />
       )}
-      {/* basis-40 keeps the text column wide; the nudge and close buttons wrap to a second row on a phone. */}
-      <div className="min-w-[min(9rem,100%)] flex-1 basis-40">
+      {/* The basis keeps the text wide: beside a nudge button the buttons wrap to a second row on a phone, "close" alone does not. */}
+      <div className="min-w-[min(9rem,100%)] flex-1 basis-36">
         {/* The distance changes every fix, so it is not a live region. The map's announcer names the target once. */}
         {way ? (
           // The name truncates; "SOS" and the distance never do. With large text the distance goes to a second line.
@@ -137,16 +137,16 @@ export default function WayBar({ target, place, fix, nowMs, geoState, peer, deta
       {notes.map((note) => <p key={note as string} className="basis-full text-xs text-text-primary">{note}</p>)}
       {detail && <p className="basis-full text-xs text-text-secondary">{detail}</p>}
       {sos && (sos.message || sos.userId !== selfId) && (
-        <div className="flex basis-full items-center gap-3">
-          {/* A long message scrolls here, so the bar never grows over the marker. */}
-          <p className="max-h-12 min-w-0 flex-1 overflow-y-auto break-words text-xs text-text-primary">{sos.message}</p>
+        <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-3">
+          {/* A long message scrolls here, so the bar never grows over the marker. With large text the link goes below it. */}
+          <p className="max-h-12 min-w-0 flex-1 basis-32 overflow-y-auto break-words text-xs text-text-primary">{sos.message}</p>
           {sos.userId !== selfId && (
             <a
               href={`https://maps.google.com/?q=${target.coord.latitude},${target.coord.longitude}`}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Get directions (opens in a new tab)"
-              className="inline-flex min-h-11 shrink-0 items-center text-sm font-semibold text-accent-aqua"
+              className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-aqua"
             >
               Get directions
             </a>
