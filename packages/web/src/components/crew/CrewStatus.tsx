@@ -285,7 +285,8 @@ export default function CrewStatus({ crewId, currentUserId, meetingPoints }: Pro
               <X className="w-5 h-5" />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Status presets">
+          {/* Two columns at most (40%), one when large text needs the room. */}
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(7.5rem,40%)),1fr))] gap-2" role="group" aria-label="Status presets">
             {CREW_STATUS_PRESETS.filter((p) => p.key !== 'at-stage' || stageName).map((p, i) => {
               const { Icon } = STATUS_META[p.key];
               return (

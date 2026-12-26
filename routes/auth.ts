@@ -296,7 +296,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
       return await finishSignIn(req, res, user, deps);
     } catch (error: any) {
       log.error('login failed', { error: error.message });
-      return sendError(res, 500, 'Login failed', ErrorCodes.INTERNAL_ERROR);
+      return sendError(res, 500, 'Sign-in failed. Try again.', ErrorCodes.INTERNAL_ERROR);
     }
   });
 
@@ -361,7 +361,7 @@ export default function createAuthRoutes(deps: RouteDeps): Router {
       return sendSuccess(res, { success: true });
     } catch (error: any) {
       log.error('logout failed', { error: error.message });
-      return sendError(res, 500, 'Logout failed', ErrorCodes.INTERNAL_ERROR);
+      return sendError(res, 500, 'Sign-out failed. Try again.', ErrorCodes.INTERNAL_ERROR);
     }
   });
 

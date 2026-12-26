@@ -65,6 +65,11 @@ describe('DetailCrewSection', () => {
     { profileId: 'p2', name: 'Ana', priority: 'maybe' },
   ];
 
+  it('hides the letters of a face from screen readers, which read the name beside it', () => {
+    render(<DetailCrewSection title="Who" others={others} total={2} />);
+    for (const letter of screen.getAllByText('A')) expect(letter).toHaveAttribute('aria-hidden', 'true');
+  });
+
   it('shows no picks button without the props', () => {
     render(<DetailCrewSection title="Who" others={others}total={0} />);
     expect(screen.queryByRole('button', { name: /See picks/ })).not.toBeInTheDocument();

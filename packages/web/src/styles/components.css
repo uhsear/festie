@@ -45,8 +45,7 @@
   }
 }
 @media (max-width: 319px) {
-  .crew-category-grid,
-  .crew-type-grid {
+  .crew-category-grid {
     grid-template-columns: repeat(2, 1fr) !important;
   }
 }
@@ -738,6 +737,11 @@ button[aria-label='Back to app'] {
   background: color-mix(in srgb, var(--color-accent-aqua) 15%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-accent-aqua) 40%, transparent);
   pointer-events: none;
+}
+
+/* The letters of a face and the "+2" beside faces. They are decoration, so they are no text on the page. */
+[data-letters]::before {
+  content: attr(data-letters);
 }
 
 /* Spotify attribution: the white logo on the dark theme, the black one on daylight. */
