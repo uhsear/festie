@@ -131,8 +131,10 @@ export default function MapZonesPanel({
         Draw a zone
       </button>
     )}
-    {drawing && <FarPointNote far={far.draft} onSwap={(coord) => onSwapVertex(far.draft!.index, coord)} />}
-    {drawing && <MapCoordinateField label="Add point by coordinates" onApply={onApplyCoordinate} />}
+    {drawing && (
+      <FarPointNote far={far.draft} onSwap={(coord) => onSwapVertex(far.draft!.index, coord)} focusId="zone-point-coordinates" />
+    )}
+    {drawing && <MapCoordinateField id="zone-point-coordinates" label="Add point by coordinates" onApply={onApplyCoordinate} />}
 
     {/* Placed zones list */}
     {placedZones.length > 0 && (

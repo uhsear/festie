@@ -129,6 +129,39 @@ describe('FestivalMapEditor', () => {
       expect(savedPayload().stages[0]).toMatchObject({ latitude: 28.5375, longitude: -81.378 });
     });
 
+    it('moves the focus to the coordinates of the point after Swap, because the button goes away', async () => {
+      await renderEditor();
+      const swap = (name: string) => {
+        const button = screen.getByRole('button', { name });
+        button.focus();
+        fireEvent.click(button);
+        expect(screen.queryByRole('button', { name })).toBeNull();
+      };
+      typeInto('Main coordinates', '-81.3780, 28.5375', 'Use these coordinates for Main');
+      swap('Swap to 28.53750, -81.37800');
+      expect(screen.getByLabelText('Main coordinates')).toHaveFocus();
+
+      typeInto('Venue coordinates', '-81.3792, 28.5383', 'Use');
+      swap('Swap to 28.53830, -81.37920');
+      expect(screen.getByLabelText('Venue coordinates')).toHaveFocus();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Draw a zone' }));
+      typeInto('Add point by coordinates', '-81.31, 28.51', 'Add point by coordinates: use these coordinates');
+      swap('Swap to 28.51000, -81.31000');
+      expect(screen.getByLabelText('Add point by coordinates')).toHaveFocus();
+      fireEvent.click(screen.getAllByRole('button', { name: 'Cancel' })[0]!);
+
+      // An amenity shows its coordinates field only while it is being moved. Else the focus goes to Move, which opens it.
+      fireEvent.click(screen.getByRole('button', { name: 'Move Water' }));
+      typeInto('Move Water by coordinates', '-81.3, 28.5', 'Move Water by coordinates: use these coordinates');
+      fireEvent.click(screen.getByRole('button', { name: 'Move Water' }));
+      swap('Swap to 28.50000, -81.30000');
+      expect(screen.getByLabelText('Move Water by coordinates')).toHaveFocus();
+      typeInto('Move Water by coordinates', '-81.3, 28.5', 'Move Water by coordinates: use these coordinates');
+      swap('Swap to 28.50000, -81.30000');
+      expect(screen.getByRole('button', { name: 'Move Water' })).toHaveFocus();
+    });
+
     it('warns about a stored point too, and still lets the person save', async () => {
       get.mockResolvedValue(
         festival({ latitude: 28.5383, longitude: -81.3792, stages: [{ id: 'st1', name: 'Main', color: '#fff', latitude: 48.85, longitude: 2.35 }] }),

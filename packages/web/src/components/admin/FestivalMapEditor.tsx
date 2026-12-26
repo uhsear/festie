@@ -560,7 +560,7 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
             {venueError}
           </p>
         )}
-        <FarPointNote far={far.venue} onSwap={(coord) => placePoint({ kind: 'venue' }, coord)} />
+        <FarPointNote far={far.venue} onSwap={(coord) => placePoint({ kind: 'venue' }, coord)} focusId="venue-coordinates" />
       </div>
 
       {/* Stage locations */}
@@ -650,7 +650,11 @@ export default function FestivalMapEditor({ festivalId, onSaved, onClose, onEdit
                     {stageErrors[stage.id]}
                   </p>
                 )}
-                <FarPointNote far={far.byId[stage.id]} onSwap={(coord) => placePoint({ kind: 'stage', stageId: stage.id }, coord)} />
+                <FarPointNote
+                  far={far.byId[stage.id]}
+                  onSwap={(coord) => placePoint({ kind: 'stage', stageId: stage.id }, coord)}
+                  focusId={`stage-coordinates-${stage.id}`}
+                />
                 </div>
               );
             })}

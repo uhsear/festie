@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { withTransaction, withTransactionRetry } from '../connection';
-import { dayPositions, inDateOrder } from '../../festival-days';
+import { dayPositions } from '../../festival-days';
 import { planMoveMarks, type StoredSet } from '../../set-moves';
 import { cleanLineupLinks } from '../../lineup';
 import { FESTIVAL_SELECT } from '../utils';
@@ -936,22 +936,6 @@ export default function createFestivalsStore(pool: Pool, utils: Partial<Festival
         );
         return result.rows[0] || null;
       });
-    },
-
-    /** Puts the days of a festival saved before saves kept date order in date order. Whatever points to a day follows it. */
-    async sortDays(festivalId: string) {
-      return festivals.update(
-        festivalId,
-        {},
-        {
-          touchEdited: false,
-          beforeChildren: async (client) => {
-            const days: DayInput[] = (await festivals.getById(festivalId, client))?.days ?? [];
-            const sorted = inDateOrder(days);
-            return sorted === days ? undefined : { days: sorted };
-          },
-        },
-      );
     },
 
     /** True when the festival exists and is not soft-deleted. */

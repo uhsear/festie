@@ -118,7 +118,7 @@ describe('festival days in date order', { skip }, () => {
     }
   });
 
-  test('a festival saved out of order before this change is put in order, with its answers and its moved mark', async () => {
+  test('a festival stored out of order stays as it is until a save puts it in order, with its answers and its moved mark', async () => {
     const [fixture] = h.createFestivalFixture();
     const old = { ...fixture, days: [...fixture.days, THU] };
     const { server, admin } = await boot([old]);
@@ -132,9 +132,13 @@ describe('festival days in date order', { skip }, () => {
     );
     await o.sql(server, `UPDATE festival_sets SET moved_at = NOW(), moved_from = '{"dayIndex":0,"stageId":"main","start":"09:00","end":"10:00"}' WHERE id = 'set-d'`);
     await o.sql(server, "INSERT INTO crew_member_days (crew_id, user_id, day_index, answer) VALUES ($1, $2, 0, 'going'), ($1, $2, 1, 'no')", [crew.id, bob.user.id]);
-    // Any write drops the festival cache; the next read loads the festival again.
-    await admin.put('/api/v1/admin/festivals/fest-1', { mapConfig: null }).expect(200);
+    // A write without days drops the festival cache. Neither it nor the next load changes the stored order.
+    await admin.put(ADMIN_FEST, { mapConfig: null }).expect(200);
+    const stored = await savedDays(admin);
+    assert.deepEqual(labels(stored), ['Friday', 'Saturday', 'Thursday']);
+    assert.deepEqual(await byDay(), { Friday: 'going', Saturday: 'no' });
 
+    await admin.put(ADMIN_FEST, { days: stored }).expect(200);
     const festival = (await o.as(server, bob.token).get('/api/v1/festivals/fest-1').expect(200)).body.data;
     assert.deepEqual(labels(festival.days), ['Thursday', 'Friday', 'Saturday']);
     assert.deepEqual(await byDay(), { Friday: 'going', Saturday: 'no' });
@@ -155,5 +159,64 @@ describe('festival days in date order', { skip }, () => {
     const undone = await admin.post(`${ADMIN_FEST}/imports/${imported.body.data.result.importId}/undo`, {}).expect(200);
     assert.deepEqual(undone.body.data.kept, []);
     assert.deepEqual(labels(await savedDays(admin)), ['Thursday', 'Friday', 'Saturday']);
+  });
+
+  test('a set on a day without a row is not deleted by a save that reorders the days', async () => {
+    const { server, admin } = await boot();
+    const { bob } = await crewWithAnswers(server);
+    await o.sql(server, "UPDATE festival_sets SET day_index = 9 WHERE id = 'set-d'");
+    await o.sql(
+      server,
+      "INSERT INTO festival_profile_picks (profile_id, set_id, priority) SELECT id, 'set-d', 'must' FROM festival_profiles WHERE user_id = $1",
+      [bob.user.id],
+    );
+    // A write without days drops the festival cache, so the save below starts from the days as they are stored now.
+    await admin.put(ADMIN_FEST, { mapConfig: null }).expect(200);
+    const state = async () =>
+      (
+        await o.sql(
+          server,
+          `SELECT s.id, s.day_index, (SELECT COUNT(*)::int FROM festival_profile_picks p WHERE p.set_id = s.id) AS picks,
+             (SELECT array_agg(label ORDER BY day_index) FROM festival_days WHERE festival_id = 'fest-1') AS days
+           FROM festival_sets s WHERE s.festival_id = 'fest-1' ORDER BY s.id`,
+        )
+      ).rows;
+    const before = await state();
+    assert.deepEqual(before.filter((s: any) => s.id === 'set-d').map((s: any) => [s.day_index, s.picks]), [[9, 1]]);
+
+    // The form never showed the set, so the save is refused instead of dropping it.
+    const refused = await admin.put(ADMIN_FEST, { days: [...(await savedDays(admin)), THU] }).expect(409);
+    assert.equal(refused.body.error.code, 'FESTIVAL_CHANGED');
+    assert.deepEqual(await state(), before);
+  });
+
+  test('an answer and an import record that name a day without a row cost no set when a save reorders the days', async () => {
+    const { server, admin } = await boot();
+    const { answer, byDay, crew, bob } = await crewWithAnswers(server);
+    await answer(FRI_SAT);
+    const imported = await admin
+      .post(`${ADMIN_FEST}/import-lineup`, {
+        rows: [{ row: 2, artist: 'Sunday Act', stage: 'Main Stage', day: 'Sunday', date: '2026-06-07', startTime: '20:00', endTime: '21:00' }],
+        createMissing: true,
+        skipSpotify: true,
+      })
+      .expect(200);
+    await o.sql(server, "INSERT INTO crew_member_days (crew_id, user_id, day_index, answer) VALUES ($1, $2, 9, 'going')", [crew.id, bob.user.id]);
+    await o.sql(
+      server,
+      "UPDATE lineup_imports SET created_day_indexes = '{9}', updated_sets = (SELECT jsonb_agg(i || '{\"dayIndex\":9}') FROM jsonb_array_elements(updated_sets) i)",
+    );
+    const setIds = async () => (await o.sql(server, "SELECT id FROM festival_sets WHERE festival_id = 'fest-1' ORDER BY id")).rows.map((r: any) => r.id);
+    const before = await setIds();
+
+    await admin.put(ADMIN_FEST, { days: [...(await savedDays(admin)), THU] }).expect(200);
+    assert.deepEqual(await setIds(), [...before, 'set-thu'].sort());
+    assert.deepEqual(await byDay(), { Friday: 'going', Saturday: 'no' });
+
+    // The record does not know the set's day, so the undo keeps the set and its day.
+    const undone = await admin.post(`${ADMIN_FEST}/imports/${imported.body.data.result.importId}/undo`, {}).expect(200);
+    assert.deepEqual(undone.body.data.kept.map((k: any) => [k.artist, k.reason]), [['Sunday Act', 'edited']]);
+    assert.deepEqual(await setIds(), [...before, 'set-thu'].sort());
+    assert.deepEqual(labels(await savedDays(admin)), ['Thursday', 'Friday', 'Saturday', 'Sunday']);
   });
 });

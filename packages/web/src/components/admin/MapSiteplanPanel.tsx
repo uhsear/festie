@@ -97,6 +97,7 @@ export default function MapSiteplanPanel({
           {draftCorners.length}/{SITEPLAN_CORNER_COUNT} corners
         </span>
         <button
+          id="siteplan-undo-corner"
           type="button"
           onClick={onUndoCorner}
           disabled={draftCorners.length === 0}
@@ -131,9 +132,15 @@ export default function MapSiteplanPanel({
       </button>
     )}
 
-    {placing && <FarPointNote far={farCorner} onSwap={(coord) => onSwapCorner(farCorner!.index, coord)} />}
+    {placing && (
+      <FarPointNote
+        far={farCorner}
+        onSwap={(coord) => onSwapCorner(farCorner!.index, coord)}
+        focusId={draftCorners.length < SITEPLAN_CORNER_COUNT ? 'siteplan-corner-coordinates' : 'siteplan-undo-corner'}
+      />
+    )}
     {placing && draftCorners.length < SITEPLAN_CORNER_COUNT && (
-      <MapCoordinateField label="Add corner by coordinates" onApply={onApplyCoordinate} />
+      <MapCoordinateField id="siteplan-corner-coordinates" label="Add corner by coordinates" onApply={onApplyCoordinate} />
     )}
 
     {/* Opacity slider — only meaningful once an overlay is committed. */}

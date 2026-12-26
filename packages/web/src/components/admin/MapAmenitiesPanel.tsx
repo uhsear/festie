@@ -106,6 +106,7 @@ export default function MapAmenitiesPanel({
                 onCommit={(v) => onRename(f.properties.id, v)}
               />
               <Button
+                id={`amenity-move-${f.properties.id}`}
                 variant="secondary"
                 size="sm"
                 aria-pressed={moving}
@@ -122,8 +123,18 @@ export default function MapAmenitiesPanel({
                 Remove
               </button>
             </div>
-            <FarPointNote far={far[f.properties.id]} onSwap={(coord) => onSwap(f.properties.id, coord)} />
-            {moving && <MapCoordinateField label={`Move ${name} by coordinates`} onApply={onApplyCoordinate} />}
+            <FarPointNote
+              far={far[f.properties.id]}
+              onSwap={(coord) => onSwap(f.properties.id, coord)}
+              focusId={`amenity-${moving ? 'coordinates' : 'move'}-${f.properties.id}`}
+            />
+            {moving && (
+              <MapCoordinateField
+                id={`amenity-coordinates-${f.properties.id}`}
+                label={`Move ${name} by coordinates`}
+                onApply={onApplyCoordinate}
+              />
+            )}
             </div>
           );
         })}

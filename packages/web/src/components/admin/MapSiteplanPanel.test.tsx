@@ -35,6 +35,14 @@ describe('MapSiteplanPanel', () => {
     const { onSwapCorner } = setup({ placing: true, farCorner: { index: 2, text: 'This point is far.', swap } });
     await userEvent.click(screen.getByRole('button', { name: 'Swap to 28.50000, -81.30000' }));
     expect(onSwapCorner).toHaveBeenCalledWith(2, swap);
+    expect(screen.getByLabelText('Add corner by coordinates')).toHaveFocus();
+  });
+
+  it('moves the focus to Undo corner after the swap when all four corners are placed', async () => {
+    const swap = { latitude: 28.5, longitude: -81.3 };
+    setup({ placing: true, draftCorners: [swap, swap, swap, swap], farCorner: { index: 3, text: 'This point is far.', swap } });
+    await userEvent.click(screen.getByRole('button', { name: 'Swap to 28.50000, -81.30000' }));
+    expect(screen.getByRole('button', { name: 'Undo corner' })).toHaveFocus();
   });
 
   it('warns about a non-https link and blocks setting corners', () => {
