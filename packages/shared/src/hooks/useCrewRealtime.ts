@@ -264,6 +264,8 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       handleExpensesChanged(data);
     };
 
+    const handleMemberReturned = (data: { crewId: string }) => handleExpensesChanged(data);
+
     const handleActivityLogged = (data: CrewActivityPayload) => {
       const crewId = routeCrewScoped(data, getActiveCrewId());
       if (!crewId) return;
@@ -359,6 +361,8 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
     socket.on('crew:ride-created', handleRidesChanged);
     socket.on('crew:ride-updated', handleRidesChanged);
     socket.on('crew:ride-deleted', handleRidesChanged);
+    // The open balance of someone who comes back counts again.
+    socket.on('crew:member-joined', handleMemberReturned);
     socket.on('crew:member-left', handleMemberRemoved);
     socket.on('crew:member-kicked', handleMemberRemoved);
     socket.on('crew:activity', handleActivityLogged);
@@ -442,6 +446,7 @@ export function useCrewRealtime({ socket, getActiveCrewId, sink, joinRoom = true
       socket.off('crew:ride-created', handleRidesChanged);
       socket.off('crew:ride-updated', handleRidesChanged);
       socket.off('crew:ride-deleted', handleRidesChanged);
+      socket.off('crew:member-joined', handleMemberReturned);
       socket.off('crew:member-left', handleMemberRemoved);
       socket.off('crew:member-kicked', handleMemberRemoved);
       socket.off('crew:activity', handleActivityLogged);

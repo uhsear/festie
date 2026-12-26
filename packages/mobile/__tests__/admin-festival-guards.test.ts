@@ -15,12 +15,21 @@ describe('admin festival screens', () => {
     '%s holds header back, swipe and hardware back while edits are unsaved',
     (file) => {
       const src = read(file);
-      expect(src).toContain("navigation.addListener('beforeRemove'");
-      expect(src).toContain('e.preventDefault()');
+      // unsaved-guard-router.test.tsx runs the hook on the real router. The router has no beforeRemove event.
+      expect(src).toMatch(/useLeaveGuard\((touched && formShown|dirty && mapShown)\)/);
+      expect(src).not.toContain('beforeRemove');
+      expect(src).toContain('visible={leaveGuard.asking}');
+      expect(src).toContain('onCancel={leaveGuard.stay}');
       expect(src).toMatch(/gestureEnabled: !(touched|dirty)/);
-      expect(src).toContain('allowLeave.current = true');
+      expect(src).toMatch(/leaveGuard\.allowLeave\(\);\s+(router|goBack)/);
     },
   );
+
+  // Each part names a state that returns before the question is drawn. Held there, Back would do nothing.
+  it('holds nothing in a state that shows no form', () => {
+    expect(read('app/admin/festival-edit.tsx')).toContain('const formShown = allowed && !(manage && forbidden) && !loading && !loadError;');
+    expect(read('app/admin/festival-map.tsx')).toContain('const mapShown = allowed && !loading && !forbidden && !(loadError && !detail);');
+  });
 
   it('festival-edit shows errors in the scrolled banner slot, confirms removals and pins Save', () => {
     const src = read('app/admin/festival-edit.tsx');
@@ -51,7 +60,9 @@ describe('lineup import and map editor review fixes', () => {
     expect(src).not.toContain('err instanceof Error ? err.message');
     expect(src).toContain('mapErrorToUserMessage');
     expect(src).not.toContain('const columnLetter');
-    expect(src).toContain("addListener('beforeRemove'");
+    expect(src).toContain('useLeaveGuard(hasWork && allowed && !noAccess)');
+    expect(src).toContain('visible={leaveGuard.asking}');
+    expect(src).toContain('onConfirm={() => leaveGuard.discard(goBack)}');
     expect(src).toContain('hardwareBackPress');
     expect(src).toContain('new TextEncoder().encode(text).length');
     expect(src).toContain('announceForAccessibility');

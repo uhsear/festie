@@ -49,6 +49,7 @@ const ACTIVITY_ICON: Record<string, IconName> = {
   expense_settled: 'checkmark-done',
   'packing-created': 'bag-outline',
   'ride-created': 'car-outline',
+  'ride-removed': 'car-outline',
   'photo-album-updated': 'images-outline',
   'poll-created': 'bar-chart',
   'poll-voted': 'checkmark-circle-outline',

@@ -346,7 +346,8 @@ function show(out: Out, target: Heading | null, t: number) {
 function takeAttitude(out: Out, now: Attitude) {
   'worklet';
   const t = Date.now();
-  const s = stepFacing(out.core.value.s, attitudeFacing(now), t);
+  const before = out.core.value.s;
+  const s = stepFacing(before, attitudeFacing(now, before.usable), t);
   out.core.value = { ...out.core.value, s };
   const target = readHeading(s, t);
   out.heading.value = target;

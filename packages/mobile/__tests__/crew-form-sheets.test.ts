@@ -140,6 +140,7 @@ vi.mock('../components/CrewStatus', () => ({ default: 'CrewStatus' }));
 vi.mock('../components/CrewSyncMarker', () => ({ default: 'CrewSyncMarker' }));
 vi.mock('../components/LiveText', () => ({ default: 'LiveText' }));
 vi.mock('../components/LowPowerControls', () => ({ LowPowerIndicator: 'LowPowerIndicator' }));
+vi.mock('../components/PressableScale', () => ({ default: 'PressableScale' }));
 vi.mock('../components/RowActions', () => ({ default: 'RowActions' }));
 vi.mock('../components/SectionLabel', () => ({ default: 'SectionLabel' }));
 vi.mock('../components/SheetShell', () => ({ default: 'SheetShell' }));
@@ -194,11 +195,12 @@ beforeEach(() => {
   for (const key of Object.keys(h.state)) delete h.state[key];
   Object.assign(h.state, {
     crewMembers: [],
-    sectionStatus: { polls: 'loaded', packing: 'loaded', rides: 'loaded' },
+    sectionStatus: { polls: 'loaded', packing: 'loaded', rides: 'loaded', expenses: 'loaded' },
     expenses: [],
     unsentPayments: [],
     expenseBalances: [],
     settlements: [],
+    leftBalances: [],
     remindedOn: {},
     expenseCurrency: 'USD',
     polls: [],
@@ -481,6 +483,18 @@ const buttons = (sheet: Props) => {
   return { footer: labels(sheet.footer), fields: labels(sheet.children) };
 };
 
+describe('money of a person who left', () => {
+  it('says why it still counts, also when nobody owes anything', () => {
+    h.state.expenses = [{ id: 'e1', description: 'Ice', amount: 3, category: 'other', paid_by: 'u1', split_with: ['u1'] }];
+    h.state.leftBalances = [{ userId: 'ben', username: 'Ben', balance: -1 }];
+    h.state.expenseCurrency = 'EUR';
+    const all = elements(CrewExpenses({ crewId: 'c1', currentUserId: 'u1', members: [] }));
+    expect(all.map(({ props }) => props.children)).toContain(
+      'Ben left and still owed €1.00. The people who shared those costs now share it.',
+    );
+  });
+});
+
 describe('expense form', () => {
   const people = (...ids: string[]) => ids.map((userId) => ({ userId, name: userId }) as CrewMember);
   const money = (members = people('u1', 'u2')) =>
@@ -578,6 +592,63 @@ describe('expense form', () => {
     fail(new Error('boom'));
     await settled();
     expect(typed(form)).toEqual([true, 'Edit expense', 'Taxi', '35']);
+  });
+
+  it('keeps a typed and a failed expense while the crew currency is unknown', async () => {
+    const plan = (known: boolean) => {
+      h.state.sectionStatus = { expenses: known ? 'loaded' : 'error' };
+    };
+    const shown = (form: ReturnType<typeof money>) => [!!form.find('noun', 'the crew currency'), !!form.find('accessibilityLabel', 'Expense amount')];
+    let fail!: (e: Error) => void;
+    h.state.addExpense = () => new Promise((_, reject) => { fail = reject; });
+    plan(true);
+    const form = money();
+    add(form, 'Dinner', '12');
+    plan(false);
+    expect(shown(form)).toEqual([true, false]);
+    plan(true);
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+    form.press('Add expense');
+    plan(false);
+    fail(new Error('boom'));
+    await settled();
+    expect(shown(form)).toEqual([true, false]);
+    plan(true);
+    expect(typed(form)).toEqual([true, 'New expense', 'Dinner', '12']);
+  });
+
+  it('keeps the error in its place with a busy button while the plan loads again', () => {
+    const form = money();
+    const block = (status: string) => {
+      h.state.sectionStatus = { expenses: status };
+      // A real render runs again after a state change during it.
+      form.find('noun', '');
+      const part = form.find('noun', 'the crew currency');
+      return part && [part.status, part.busy];
+    };
+    expect(block('loading')).toBeUndefined();
+    expect(['error', 'loading', 'error', 'loading'].map(block)).toEqual([['error', false], ['error', true], ['error', false], ['error', true]]);
+    expect(block('loaded')).toBeUndefined();
+    // The next load after a good one is a first load again.
+    expect(block('loading')).toBeUndefined();
+  });
+
+  it('never blocks the next crew with the failure of the one before', () => {
+    let crewId = 'c1';
+    h.state.expenses = [];
+    const form = driver(() => CrewExpenses({ crewId, members: people('u1', 'u2'), currentUserId: 'u1' }));
+    const shown = () => {
+      // A real render runs again after a state change during it.
+      form.find('noun', '');
+      const part = form.find('noun', 'expenses');
+      return part && [part.status, part.busy];
+    };
+    h.state.sectionStatus = { expenses: 'error' };
+    expect(shown()).toEqual(['error', false]);
+    h.state.sectionStatus = { expenses: 'loading' };
+    expect(shown()).toEqual(['error', true]);
+    crewId = 'c2';
+    expect(shown()).toEqual(['loading', false]);
   });
 
   it('splits a draft among the crew again when someone in it left', () => {

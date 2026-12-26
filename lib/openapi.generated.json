@@ -2488,6 +2488,29 @@
           },
           "currency": {
             "type": "string"
+          },
+          "left": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "userId": {
+                  "type": "string"
+                },
+                "username": {
+                  "type": "string"
+                },
+                "balance": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "userId",
+                "username",
+                "balance"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

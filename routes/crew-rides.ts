@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { crewMembership } from '../lib/app-context/session';
 import { logCrewActivity } from '../lib/db/stores/activity';
+import { crewNameOf } from '../lib/helpers/crew-name';
 import { isCreatorOrOwner } from '../lib/helpers/creator-or-owner';
 import { MAX_CREW_LIST_ITEMS } from '../lib/helpers/crew-list-cap';
 import { randomUUID } from 'crypto';
@@ -10,6 +11,10 @@ import type { RouteDeps } from '../lib/types';
 import type { Params } from '../lib/types/app-context';
 import type { rideCreateSchema, rideUpdateSchema } from '../lib/schemas/crew-activity';
 import type { crewIdItemIdParams, crewIdParams } from '../lib/schemas/params';
+
+/** What the activity list calls a ride. */
+const rideLabel = (offer: { driver?: string | null; depart_from?: string | null }) =>
+  (offer.driver || offer.depart_from || 'Ride').slice(0, 100);
 
 /**
  * Crew carpool / ride board (M2 logistics) — a shared "who's driving" board.
@@ -30,6 +35,7 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
     validate,
     validateParams,
     emitter,
+    crewNotify,
   } = deps;
   const crewMember = crewMembership(deps);
 
@@ -96,7 +102,7 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
           crewId,
           userId,
           type: 'ride-created',
-          detail: (offer.driver || offer.depart_from || 'Ride').slice(0, 100),
+          detail: rideLabel(offer),
         });
         return sendSuccess(res, { offer });
       } catch (err) {
@@ -176,8 +182,26 @@ export default function createCrewRidesRoutes(deps: RouteDeps) {
           return sendError(res, 403, 'Only creator or owner can remove offer', ErrorCodes.FORBIDDEN);
         }
 
-        await stores.crewRides.delete(itemId);
+        // Two people can remove the ride at the same moment: only one of them tells the riders.
+        const passengers: string[] | null = await stores.crewRides.delete(itemId);
+        if (!passengers) {
+          return sendError(res, 404, 'Ride offer not found', ErrorCodes.NOT_FOUND);
+        }
         emitter.toCrew(crewId, 'crew:ride-deleted', { crewId, itemId });
+        // `driver` is usually the driver's own name. A line of someone else would keep it after a block or a purge.
+        const detail = rideLabel(userId === existing.created_by ? existing : { depart_from: existing.depart_from });
+        await logCrewActivity(deps, { crewId, userId, type: 'ride-removed', detail });
+        // Only the riders lose something: neither the driver nor whoever removed the ride gets a message.
+        const riders = passengers.filter((id) => id !== userId && id !== existing.created_by);
+        if (riders.length > 0) {
+          const from = existing.depart_from ? ` (from ${existing.depart_from})` : '';
+          void crewNotify?.toUsers({
+            crewId,
+            userIds: riders,
+            actorId: userId,
+            text: `${crewNameOf(req.user)} removed the ride you had a seat in${from}.`,
+          });
+        }
         return sendSuccess(res, { deleted: true });
       } catch (err) {
         log.error('delete ride offer error', { error: (err as Error).message });

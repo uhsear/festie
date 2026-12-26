@@ -43,18 +43,24 @@ describe('expense form', () => {
     expect(src).toContain("nameOf(m.userId) ?? 'Crewmate'");
   });
 
-  it('keeps the micro role for badges only', () => {
-    for (const style of ['ledgerLabel', 'statLabel', 'statSub']) {
-      expect(src).toMatch(new RegExp(`${style}: \\{\\s+\\.\\.\\.typeStyle\\('caption'\\)`));
+  it('keeps the micro role for badges only, and names its three groups with the section label', () => {
+    for (const file of ['CrewExpenses', 'crew/MoneyRow', 'crew/MoneyLead', 'crew/ExpenseRow']) {
+      expect(read(`components/${file}.tsx`), file).not.toContain("typeStyle('micro'");
     }
-    expect(src.match(/<Text style=\{styles\.ledgerLabel\} accessibilityRole="header">/g)).toHaveLength(3);
+    const labels = [...src.matchAll(/<SectionLabel[^>]*>([^<]+)<\/SectionLabel>/g)].map((m) => m[1]);
+    expect(labels).toEqual(['Settle up', 'To confirm', 'Paid already']);
+    expect(read('components/SectionLabel.tsx')).toContain('<Text accessibilityRole="header"');
   });
 
-  it('leads the Money tab with a primary Add expense button, like web', () => {
-    const add = src.search(/<Button\s+icon="add"\s+label="Add expense"/);
-    expect(add).toBeGreaterThan(-1);
-    expect(add).toBeLessThan(src.indexOf('Amounts in {currency}'));
-    expect(add).toBeLessThan(src.indexOf('Total spent</Text>'));
+  it('leads the Money tab with a primary Add expense button, like web, or keeps a quiet one beside the list', () => {
+    const tag = /<Button\s+icon="add"\s+label="Add expense"[^/]*/g;
+    const [quiet, main, ...more] = [...src.matchAll(tag)].map((m) => m[0]);
+    expect(more).toEqual([]);
+    expect(quiet).toContain('variant="quiet"');
+    expect(main).toMatch(/size="lg"\s+fullWidth/);
+    expect(main).not.toContain('variant=');
+    expect(src).toMatch(/const head = leadAdds \? \(\s*heading\s*\) : \(/);
+    expect(src.indexOf('<MoneyLead')).toBeLessThan(src.indexOf('Amounts in {currency}'));
   });
 });
 
@@ -84,12 +90,13 @@ describe('section title and add button', () => {
     }
   });
 
-  it('puts Remind beside the sentence and keeps the name in the spoken label', () => {
+  it('puts Remind under the sentence and keeps the name in the spoken label', () => {
     const src = read('components/CrewExpenses.tsx');
-    expect(src).toMatch(/style=\{styles\.receiptRow\}/);
-    expect(src).toMatch(/receiptRow: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/);
-    expect(src).toContain("? 'Reminded today' : 'Remind'}{' '}");
-    expect(src).toContain('`Remind ${s.fromName} to pay you`');
+    const receipts = src.slice(src.indexOf('{myReceipts.map('), src.indexOf('const everyonesBalance'));
+    expect(receipts).toMatch(/<MoneyRow[\s\S]*>\s*\{readOnly \? null : \(\s*<Button[\s\S]*<\/MoneyRow>/);
+    expect(read('components/crew/MoneyRow.tsx')).toMatch(/buttons: \{\s*flexDirection: 'row',\s*flexWrap: 'wrap',/);
+    expect(receipts).toContain("label={remindedUserIds.has(s.fromUserId) ? 'Reminded today' : 'Remind'}");
+    expect(receipts).toContain('`Remind ${s.fromName} to pay you`');
   });
 });
 

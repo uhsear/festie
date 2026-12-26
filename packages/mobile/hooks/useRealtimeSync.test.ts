@@ -24,6 +24,7 @@ const h = vi.hoisted(() => {
     live,
     effects: [] as (() => void | (() => void))[],
     deps: [] as unknown[][],
+    appState: 'active',
     appStateHandlers: [] as ((s: string) => void)[],
     appStateRemove: vi.fn(),
     createSocket: vi.fn(),
@@ -55,7 +56,9 @@ vi.mock('react', () => ({
 vi.mock('react-native', () => ({
   Alert: { alert: h.alert },
   AppState: {
-    currentState: 'active',
+    get currentState() {
+      return h.appState;
+    },
     addEventListener: (_: string, fn: (s: string) => void) => {
       h.appStateHandlers.push(fn);
       return { remove: h.appStateRemove };
@@ -123,6 +126,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.clearAllMocks();
   h.appStateHandlers.length = 0;
+  h.appState = 'active';
   h.auth.userToken = 'tok';
   h.festival.currentFestivalId = 'f1';
   h.crew.activeCrew = { id: 'c1' };
@@ -242,6 +246,20 @@ describe('useRealtimeSync: AppState lifecycle', () => {
     expect(socket.connect).not.toHaveBeenCalled();
   });
 
+  // The hook lives for the whole run, and nothing follows the app state while no socket exists.
+  it('stops the socket and sharing on the first move to the background after a sign-in later in the run', () => {
+    h.appState = 'inactive';
+    const render: () => void = useRealtimeSync;
+    h.effects.length = 0;
+    render();
+    h.appState = 'active';
+    h.effects[0]!();
+    h.live.sharingCrewId = 'c1';
+    h.appStateHandlers[0]!('background');
+    expect(h.live.stopSharing).toHaveBeenCalledTimes(1);
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
+  });
+
   it('ignores an active event when the app was already active', () => {
     mount();
     h.appStateHandlers[0]!('active');
@@ -280,6 +298,19 @@ describe('useRealtimeSync: one socket per festival', () => {
     }
     expect(h.createSocket).toHaveBeenCalledTimes(1);
     expect(socket.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('replaces the socket of the last account when another one signs in, and closes it at a sign-out', () => {
+    const rerender = mountTracked();
+    h.auth.userToken = 'tok2';
+    rerender();
+    expect(h.createSocket.mock.calls.map(([token]) => token)).toEqual(['tok', 'tok2']);
+    expect(socket.disconnect).toHaveBeenCalledTimes(1);
+    h.auth.userToken = null;
+    rerender();
+    expect(h.createSocket).toHaveBeenCalledTimes(2);
+    expect(socket.disconnect).toHaveBeenCalledTimes(2);
+    expect(h.setLiveSocket).toHaveBeenLastCalledWith(null);
   });
 
   it('replaces the socket when the festival changes', () => {

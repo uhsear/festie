@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { View, Text, type TextInputInstance, Pressable, Alert, Linking, AccessibilityInfo } from 'react-native';
+import { View, Text, type TextInputInstance, Linking, AccessibilityInfo } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { duration as motionDuration } from '@festie/shared/tokens';
-import { Ionicons } from '@expo/vector-icons';
 import { useCrewStore, useFestivalStore, useUIStore } from '@festie/shared/stores';
 import { useCrewDaysIndex, useFestivalReadOnly } from '@festie/shared/hooks';
 import type { CrewExpense, CrewMember, CrewSettlement, CreateCrewExpenseRequest } from '@festie/shared/types';
 import { mapErrorToUserMessage } from '@festie/shared/services';
 import {
-  formatBalance,
+  activityTimeLabel,
   formatAmount,
   formatCents,
   toCents,
@@ -28,13 +27,13 @@ import {
   checkSplit,
   memberSummary,
   expenseShareLine,
+  leftBalanceNote,
   mergeExpenseEdit,
   settlementSentence,
   balanceSentence,
   paymentsToConfirm,
   paymentStatusLine,
   expenseTrailLine,
-  isSettlement,
   isPending,
   payOptionsFor,
   createSettleUpFlow,
@@ -59,29 +58,37 @@ import {
   payerSummary,
   splitSummary,
   nonZeroBalances as selectNonZeroBalances,
-  myBalance as selectMyBalance,
   myPayments as selectMyPayments,
   myReceipts as selectMyReceipts,
 } from '@festie/shared/utils';
+import { CREW_LEAD_COPY } from '@festie/shared/constants/crewLeadCopy';
+import { moneyLead } from '@festie/shared/utils/crewLead';
 import { remindedUserIdsToday } from '@festie/shared/utils/crewManage';
 import { crewFormCopy } from '@festie/shared/utils/crewFormCopy';
 import { createFormTurn } from '@festie/shared/utils/formTurn';
 import { useKeptState } from '@festie/shared/hooks/useKeptState';
-import { EXPENSE_CATEGORIES, CREW_CURRENCIES, expenseCategoryFor } from '@festie/shared/constants';
-import { makeStyles, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
+import { EXPENSE_CATEGORIES, expenseCategoryFor } from '@festie/shared/constants';
+import { makeStyles, typeScaleCap, typeStyle, useLargeText, useTokens, MAX_FONT_SCALE } from '../hooks/useTokens';
 import { useHaptics } from '../hooks/useHaptics';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { usePaneWidth } from '../lib/columns';
-import { EXPENSE_IONICON } from '../lib/expenseIcon';
+import { ask } from '../lib/ask';
+import { EXPENSE_SIGN } from '../lib/expenseIcon';
+import { hasMoneyPlan } from '../lib/moneyPlan';
 import AppPressable from './AppPressable';
 import Button from './Button';
 import CrewSectionPlaceholder from './CrewSectionPlaceholder';
 import CrewSyncMarker from './CrewSyncMarker';
-import RowActions from './RowActions';
 import { isInFlight, rowKey } from '@festie/shared/utils/inFlightRows';
+import SectionLabel from './SectionLabel';
+import SegmentedControl from './SegmentedControl';
+import Sign from './Sign';
 import TextField from './TextField';
 import CrewColumns from './crew/CrewColumns';
 import CrewFormSheet from './crew/CrewFormSheet';
+import CurrencyRow from './crew/CurrencyRow';
+import ExpenseRow from './crew/ExpenseRow';
+import MoneyLead, { type PayLink } from './crew/MoneyLead';
+import MoneyRow from './crew/MoneyRow';
 import { useStyles as useCrewStyles } from './crew/styles';
 import { crewFormStyles } from './crew/formStyles';
 
@@ -89,21 +96,34 @@ interface CrewExpensesProps {
   crewId: string;
   members: CrewMember[];
   currentUserId: string;
-  /** The section title. It stands here so the add button can share its row. */
+  /** The label over the expenses. It stands here so the add button can share its row. */
   heading?: ReactNode;
+  /** Try again: the crew screen reloads all its sections and clears its own error with them. Without it only this one loads. */
+  onReload?: () => void;
 }
 
+const EXPENSE_VIEWS = (['actual', 'planned', 'all'] as const).map((value) => ({ value, label: EXPENSE_VIEW_LABELS[value] }));
+const SETTLE_VIEWS = [
+  { value: 'fewest', label: 'Fewest payments' },
+  { value: 'everyone', label: 'Everyone', a11yLabel: "Everyone's balance" },
+] as const;
+
+/** Why there is no pay button for this person. */
+const noPayLinkLine = (s: CrewSettlement, currency: string) =>
+  Object.values(s.payeeHandles).some(Boolean)
+    ? `${s.toName}'s payment apps don't support ${currency}. Pay them directly, then confirm here.`
+    : CREW_LEAD_COPY.money.noPayName;
+
 /**
- * Crew expenses — track shared costs, view per-person balances, settle debts.
+ * The Money tab: what you owe or are owed and the next step, who owes whom, then the shared costs.
  * Mirrors the web ExpensesTab against the same endpoints, via the shared
  * crewStore actions (addExpense / removeExpense / settleExpense). The screen
  * owns the initial load.
  */
-export default function CrewExpenses({ crewId, members, currentUserId, heading }: CrewExpensesProps) {
+export default function CrewExpenses({ crewId, members, currentUserId, heading, onReload }: CrewExpensesProps) {
   const t = useTokens();
   const styles = useStyles();
   const crewStyles = useCrewStyles();
-  const paneWidth = usePaneWidth();
   const haptics = useHaptics();
   const reduceMotion = useReduceMotion();
 
@@ -117,6 +137,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
   const loadExpenses = useCrewStore((s) => s.loadExpenses);
   const balances = useCrewStore((s) => s.expenseBalances);
   const settlements = useCrewStore((s) => s.settlements);
+  const leftBalances = useCrewStore((s) => s.leftBalances);
   const addExpense = useCrewStore((s) => s.addExpense);
   const removeExpense = useCrewStore((s) => s.removeExpense);
   const settleExpense = useCrewStore((s) => s.settleExpense);
@@ -127,6 +148,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
   const setExpenseCurrency = useCrewStore((s) => s.setExpenseCurrency);
   const currency = useCrewStore((s) => s.expenseCurrency);
   const isOwner = useCrewStore((s) => s.activeCrew?.owner === currentUserId);
+  const crewName = useCrewStore((s) => s.activeCrew?.name) || 'Your crew';
 
   const readOnly = useFestivalReadOnly();
   const memberIds = members.map((m) => m.userId);
@@ -160,10 +182,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
   const [splitOpened, setSplitOpened] = useKeptState(`${form}:splitOpened`, () => false);
   const daysIndex = useCrewDaysIndex();
   const dayCount = useFestivalStore((s) => s.days.length);
-  const [currencyOpen, setCurrencyOpen] = useState(false);
   const [busy, setBusy] = useKeptState(`${form}:busy`, () => false);
   const amountRef = useRef<TextInputInstance>(null);
-  // At large text the amount and buttons drop to their own line so the description keeps its width.
+  // At large text the settle switch takes its own row, so no word of it breaks.
   const largeText = useLargeText();
   const [settling, setSettling] = useState(false);
   const settlingRef = useRef(false);
@@ -175,8 +196,14 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
   // 'planned' = the budget/forecast view; 'all' = both.
   const [view, setView] = useState<'all' | 'actual' | 'planned'>('actual');
   // Settle-up view. 'fewest' = the netted greedy min-cash-flow plan (fewest
-  // transfers, never a stranger-to-pay); 'everyone' = every member's net balance.
-  const [settleView, setSettleView] = useState<'fewest' | 'everyone'>('fewest');
+  // transfers, never a stranger-to-pay); 'everyone' = every member's net balance. Null until the user picks one.
+  const [pickedSettleView, setSettleView] = useState<'fewest' | 'everyone' | null>(null);
+  const known = hasMoneyPlan(status, balances);
+  // The crew whose plan failed. The error stays on screen while the next loads run, so it does not flicker.
+  const [failedCrew, setFailedCrew] = useState('');
+  const failedNow = known ? '' : status === 'error' ? crewId : failedCrew;
+  if (failedNow !== failedCrew) setFailedCrew(failedNow);
+  const blocked = failedNow === crewId;
 
   const reset = () => {
     setDescription('');
@@ -243,7 +270,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     setShowForm(true);
   };
 
-  const myBalance = selectMyBalance(balances, currentUserId);
   // Actual spend feeds the ledger; planned is the forecast/budget total. Keep
   // them separate so a budget row never inflates "total spent".
   const actualExpenses = selectActualExpenses(expenses);
@@ -255,18 +281,24 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
   const shownView = hasPlanned ? view : 'actual';
   const visibleExpenses = selectVisibleExpenses(expenses, shownView);
   const payments = settlementPayments(expenses);
+  const memberOf = (userId: string) => members.find((x) => x.userId === userId);
   const nameOf = (userId: string) => {
-    const m = members.find((x) => x.userId === userId);
+    const m = memberOf(userId);
     return m ? m.name || m.username || undefined : undefined;
   };
   const formerSplit = editing ? formerSplitMembers(memberIds, editing) : [];
   const splitNameOf = (userId: string) => nameOf(userId) ?? formerSplit.find((m) => m.userId === userId)?.name;
-  const nonZeroBalances = selectNonZeroBalances(balances);
+  const unsettled = selectNonZeroBalances(balances).length > 0;
   // My net position from the netted plan, one actionable line per crew member:
   //   myPayments — "You owe {toName} ${amt}" (settle-able by me)
-  //   myReceipts — "{fromName} owes you ${amt}" (they settle; read-only here)
+  //   myReceipts — "{fromName} owes you ${amt}" (they settle; I can send a reminder)
   const myPayments = selectMyPayments(settlements, currentUserId);
   const myReceipts = selectMyReceipts(settlements, currentUserId);
+  const lead = moneyLead({ plan: { balances, settlements, currency }, payments, selfUserId: currentUserId, readOnly });
+  // When the lead is your one payment, the list opens on the balances, so nothing stands twice.
+  const settleView = pickedSettleView ?? (lead.kind === 'owe' && lead.person ? 'everyone' : 'fewest');
+  // The person whose pay buttons stand in the lead, so their row has none.
+  const leadPayeeId = lead.main && lead.kind === 'owe' ? lead.person?.userId : undefined;
 
   const amt = Number(amount);
   const totalCents = toCents(amount);
@@ -365,7 +397,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     if (isInFlight(expense)) return;
     // R20 destructive-confirmation haptic: warn before the irreversible prompt.
     haptics.warning();
-    Alert.alert(
+    ask(
       'Remove expense',
       removeExpenseConfirmMessage(expense.description, formatAmount(expense.amount, currency)),
       [
@@ -384,7 +416,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
 
   const handleUndoPayment = (payment: CrewExpense) => {
     haptics.warning();
-    Alert.alert(
+    ask(
       'Undo this payment?',
       undoPaymentConfirmMessage(describePayment(payment, currentUserId, nameOf, currency)),
       [
@@ -407,15 +439,15 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     );
   };
 
-  // Settle-up is pay first, record second: the payee's links show above this
+  // Settle-up is pay first, record second: the payee's links show before this
   // button, and the settlement (the exact netted plan amount) is recorded only
   // after the user confirms they paid.
   const handleConfirmPaid = (s: CrewSettlement) => {
-    // The ref (not state) blocks a second Alert: state is stale inside the Alert callback.
+    // The ref (not state) blocks a second question: state is stale inside its callback.
     if (s.amount <= 0 || settlingRef.current) return;
     settlingRef.current = true;
     const unlock = () => { settlingRef.current = false; };
-    Alert.alert('Record payment', confirmPaidMessage(s, formatAmount(s.amount, currency)), [
+    ask('Record payment', confirmPaidMessage(s, formatAmount(s.amount, currency)), [
       { text: 'Cancel', style: 'cancel', onPress: unlock },
       {
         text: 'Yes, I paid',
@@ -463,7 +495,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
         });
         if (!queued) haptics.success();
       })
-      .catch((err) => Alert.alert('Reminder not sent', mapErrorToUserMessage(err, 'Try again.')))
+      .catch((err) => ask('Reminder not sent', mapErrorToUserMessage(err, 'Try again.')))
       .finally(() => {
         remindingRef.current = false;
         setReminding(false);
@@ -472,8 +504,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
 
   // Open a payment app deep link (falls back to the https URL if the app isn't
   // installed / the scheme can't be opened).
-  const openPayLink = async (links: { app: string; web: string } | null) => {
-    if (!links) return;
+  const openPayLink = async (links: PayLink) => {
     try {
       const supported = await Linking.canOpenURL(links.app);
       await Linking.openURL(supported ? links.app : links.web);
@@ -482,18 +513,38 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
     }
   };
 
-  // The primary action leads the tab, as on web.
-  const head = (
+  const reload = onReload ?? (() => void loadExpenses(crewId).catch(() => {}));
+
+  // The list can come without the plan. Until a plan is read no amount and no form shows, as on the web.
+  if (!known) {
+    // With no rows either, the whole load failed. Unsent payments are on this device, so they do not count.
+    const currencyFailed = blocked && loadedExpenses.length > 0;
+    const unsent = unsentPayments.filter((p) => p.crew_id === crewId).length;
+    return (
+      <View style={styles.container}>
+        {heading}
+        <CrewSectionPlaceholder
+          status={blocked ? 'error' : status}
+          busy={blocked && status !== 'error'}
+          noun={currencyFailed ? 'the crew currency' : 'expenses'}
+          message={currencyFailed ? 'Amounts stay hidden until we know which currency this crew uses.' : undefined}
+          help={unsent > 0 ? `${unsent} ${unsent === 1 ? 'payment is' : 'payments are'} not sent yet.` : undefined}
+          onRetry={reload}
+        />
+      </View>
+    );
+  }
+
+  const leadAdds = lead.main === 'add-expense';
+
+  // The button to add stands here unless it leads the page.
+  const head = leadAdds ? (
+    heading
+  ) : (
     <View style={crewStyles.sectionHead}>
       {heading}
       {readOnly || showForm ? null : (
-        <Button
-          icon="add"
-          label="Add expense"
-          size="sm"
-          onPress={openCreate}
-          accessibilityLabel="Add expense"
-        />
+        <Button icon="add" label="Add expense" variant="quiet" size="sm" onPress={openCreate} accessibilityLabel="Add expense" />
       )}
     </View>
   );
@@ -509,323 +560,198 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
 
   const filterRow = hasPlanned ? (
     <View style={styles.filterRow}>
-      {(['actual', 'planned', 'all'] as const).map((v) => {
-        const active = shownView === v;
-        return (
-          <AppPressable
-            key={v}
-            style={[styles.filterTab, active && styles.filterTabActive]}
-            onPress={() => {
-              if (!active) haptics.select();
-              setView(v);
-            }}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityState={{ selected: active }}
-            accessibilityLabel={`${EXPENSE_VIEW_LABELS[v]}, show ${EXPENSE_VIEW_LABELS[v].toLowerCase()} expenses`}
-          >
-            <Text
-              style={[styles.filterTabText, active && styles.filterTabTextActive]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.85}
-            >
-              {EXPENSE_VIEW_LABELS[v]}
-            </Text>
-          </AppPressable>
-        );
-      })}
+      <SegmentedControl options={EXPENSE_VIEWS} value={shownView} onChange={setView} accessibilityLabel="Filter expenses" showHeading={false} wrap />
     </View>
   ) : null;
 
-  const hasSummary =
-    readOnly ||
-    expenses.length > 0 ||
-    settlements.length > 0 ||
-    nonZeroBalances.length > 0 ||
-    (isOwner && currency !== 'USD');
-  const summary = hasSummary ? (
-    <>
-      {readOnly ? (
-        <Text style={styles.splitHint}>{crewFormCopy.readOnly}</Text>
-      ) : null}
+  const settleSwitch = (
+    <View style={styles.ledgerHeader}>
+      <SectionLabel style={styles.labelFlush}>Settle up</SectionLabel>
+      <View style={[styles.settleToggle, largeText && styles.settleToggleLarge]}>
+        <SegmentedControl options={SETTLE_VIEWS} value={settleView} onChange={setSettleView} accessibilityLabel="Settle-up view" showHeading={false} wrap />
+      </View>
+    </View>
+  );
 
-      {isOwner && !readOnly && currency !== 'USD' ? (
-        <View style={styles.ledger}>
-          <AppPressable
-            style={styles.currencyRow}
-            onPress={() => setCurrencyOpen((o) => !o)}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityState={{ expanded: currencyOpen }}
-            accessibilityLabel={`Currency, ${currency}`}
+  const fewestPayments =
+    myPayments.length === 0 && myReceipts.length === 0 ? (
+      <Text style={styles.quiet}>You're all settled up.</Text>
+    ) : (
+      <>
+        {/* You owe {name}. Step 1: the payee's pay links. Step 2, "I've paid", records the settlement after a confirm. */}
+        {myPayments.map((s, i) => {
+          const options = payOptionsFor(s, currency);
+          const waiting = isPaymentWaiting(expenses, currentUserId, s.toUserId);
+          const buttons = !readOnly && s.toUserId !== leadPayeeId;
+          return (
+            <MoneyRow
+              key={`pay-${s.toUserId}`}
+              sentence={settlementSentence(s, currentUserId, currency)}
+              amount={formatCents(s.amountCents, currency)}
+              member={memberOf(s.toUserId)}
+              name={s.toName}
+              divider={i > 0}
+              second={
+                <>
+                  {buttons && !waiting && options.length === 0 ? <Text style={styles.quiet}>{noPayLinkLine(s, currency)}</Text> : null}
+                  {waiting && !readOnly ? <Text style={styles.splitHint}>{paymentWaitingNote(s.toName)}</Text> : null}
+                </>
+              }
+            >
+              {buttons ? (
+                <>
+                  {/* No link while a payment waits: the money already went. */}
+                  {waiting
+                    ? null
+                    : options.map((o, at) => (
+                        <Button
+                          key={o.label}
+                          variant={at === 0 ? 'secondary' : 'quiet'}
+                          label={`Pay with ${o.label}`}
+                          accessibilityLabel={`Pay with ${o.label}: ${s.toName}`}
+                          onPress={() => void openPayLink(o.link)}
+                        />
+                      ))}
+                  <Button
+                    variant={options.length > 0 ? 'quiet' : 'secondary'}
+                    label="I've paid"
+                    onPress={() => handleConfirmPaid(s)}
+                    disabled={settling || waiting}
+                    accessibilityState={{ disabled: settling || waiting, busy: settling }}
+                    accessibilityLabel={`I've paid ${s.toName}. Record the payment`}
+                  />
+                </>
+              ) : null}
+            </MoneyRow>
+          );
+        })}
+        {/* {name} owes you: the other person settles, and you can remind them. */}
+        {myReceipts.map((s, i) => (
+          <MoneyRow
+            key={`get-${s.fromUserId}`}
+            sentence={settlementSentence(s, currentUserId, currency)}
+            amount={formatCents(s.amountCents, currency)}
+            member={memberOf(s.fromUserId)}
+            name={s.fromName}
+            divider={myPayments.length + i > 0}
           >
-            <Text style={styles.ledgerLabel}>Currency</Text>
-            <Text style={styles.ledgerName}>{currency}</Text>
-            <Ionicons
-              name={currencyOpen ? 'chevron-up' : 'chevron-down'}
-              size={t.iconSize.xs}
-              color={t.colors.text.secondary}
-            />
-          </AppPressable>
-          {currencyOpen ? (
-            <>
-              <View style={styles.chipGrid}>
-                {CREW_CURRENCIES.map((c) => {
-                  const active = currency === c;
-                  return (
-                    <AppPressable
-                      key={c}
-                      style={[styles.chip, active && styles.chipActive]}
-                      onPress={() => {
-                        if (!active) setExpenseCurrency(crewId, c).catch(() => {});
-                        setCurrencyOpen(false);
-                      }}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`Use ${c}`}
-                    >
-                      <Text style={[styles.chipText, active && styles.chipTextActive]}>{c}</Text>
-                    </AppPressable>
-                  );
-                })}
-              </View>
-              <Text style={styles.splitHint}>Changing the currency does not convert amounts.</Text>
-            </>
-          ) : null}
-        </View>
-      ) : expenses.length > 0 ? (
-        <Text style={styles.splitHint}>Amounts in {currency}</Text>
-      ) : null}
+            {readOnly ? null : (
+              <Button
+                variant="quiet"
+                icon={(size, color) => <Sign name="bell" size={size} color={color} />}
+                label={remindedUserIds.has(s.fromUserId) ? 'Reminded today' : 'Remind'}
+                onPress={() => handleRemind(s)}
+                disabled={reminding || remindedUserIds.has(s.fromUserId)}
+                accessibilityState={{ disabled: reminding || remindedUserIds.has(s.fromUserId), busy: reminding }}
+                accessibilityLabel={
+                  remindedUserIds.has(s.fromUserId)
+                    ? `Reminded today: ${s.fromName}`
+                    : `Remind ${s.fromName} to pay you`
+                }
+              />
+            )}
+          </MoneyRow>
+        ))}
+      </>
+    );
 
-      {expenses.length > 0 ? (
-        <View style={styles.statsGrid}>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>Total spent</Text>
-            <Text style={[styles.statValue, styles.tabularNums]}>{formatAmount(totalSpent, currency)}</Text>
-          </View>
-          <View style={styles.statBox}>
-            <Text style={styles.statLabel}>Your balance</Text>
-            <Text
-              style={[
-                styles.statValue,
-                styles.tabularNums,
-                myBalance > 0.01 && styles.balancePositive,
-                myBalance < -0.01 && styles.balanceNegative,
-              ]}
-            >
-              {formatBalance(myBalance, currency)}
-            </Text>
-            {/* Directional plain-language gloss so the signed number is never
-                ambiguous: positive = others owe you, negative = you owe. */}
-            <Text
-              style={[
-                styles.statSub,
-                myBalance > 0.01 && styles.balancePositive,
-                myBalance < -0.01 && styles.balanceNegative,
-              ]}
-              numberOfLines={1}
-            >
-              {myBalance > 0.01 ? "you're owed" : myBalance < -0.01 ? 'you owe' : 'settled up'}
-            </Text>
-          </View>
-        </View>
-      ) : null}
+  // The settled ones stand in the list too, so nobody has to ask who is missing.
+  const everyonesBalance = unsettled ? (
+    balances.map((b, i) => (
+      <MoneyRow
+        key={b.userId}
+        sentence={balanceSentence(b, currentUserId, currency)}
+        amount={formatAmount(Math.abs(b.balance), currency)}
+        member={memberOf(b.userId)}
+        name={b.username}
+        divider={i > 0}
+      />
+    ))
+  ) : (
+    <Text style={styles.quiet}>Everyone's balance is zero.</Text>
+  );
 
-      {totalPlanned > 0 ? (
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Planned (budget)</Text>
-          <Text style={[styles.statValue, styles.plannedTotal, styles.tabularNums]}>
-            {formatAmount(totalPlanned, currency)}
-          </Text>
-        </View>
-      ) : null}
+  const summary = (
+    <>
+      <MoneyLead
+        lead={lead}
+        members={members}
+        currentUserId={currentUserId}
+        currency={currency}
+        settling={settling}
+        noLink={lead.settlements[0] && noPayLinkLine(lead.settlements[0], currency)}
+        lockedNote={readOnly ? crewFormCopy.readOnly : undefined}
+        onPay={handleConfirmPaid}
+        onOpenLink={(link) => void openPayLink(link)}
+        add={
+          <Button
+            icon="add"
+            label="Add expense"
+            size="lg"
+            fullWidth
+            onPress={openCreate}
+            // While the form is open, its own button has this name.
+            accessibilityLabel={showForm ? undefined : 'Add expense'}
+          />
+        }
+      />
 
-      {paneWidth === null ? filterRow : null}
-
-      {/* Payments to confirm — the payee answers "Got it" / "Not received". */}
+      {/* Payments that somebody says they sent you: you answer whether the money came. */}
       {!readOnly && toConfirm.length > 0 ? (
-        <View style={styles.ledger}>
-          <Text style={styles.ledgerLabel} accessibilityRole="header">Payments to confirm</Text>
-          {toConfirm.map((p) => (
-            <View key={p.id} style={styles.settleGroup}>
-              <Text style={[styles.ledgerName, styles.tabularNums]}>
-                {nameOf(p.paid_by) || p.paid_by_name || 'A crewmate'} marked {formatAmount(p.amount, currency)} paid to you.
-              </Text>
-              <View style={styles.payLinkRow}>
-                <AppPressable
-                  style={styles.settleButton}
+        <View>
+          <SectionLabel>To confirm</SectionLabel>
+          {toConfirm.map((p, i) => {
+            const payer = nameOf(p.paid_by) || p.paid_by_name || 'A crewmate';
+            const sum = formatAmount(p.amount, currency);
+            return (
+              <MoneyRow
+                key={p.id}
+                sentence={`${payer} says they paid you ${sum}`}
+                amount={sum}
+                member={memberOf(p.paid_by)}
+                name={payer}
+                divider={i > 0}
+              >
+                <Button
+                  variant="secondary"
+                  label="I got paid"
+                  accessibilityLabel={`I got paid: ${payer} paid you`}
                   onPress={() => handleConfirmReceived(p, true)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Got it. Confirm ${nameOf(p.paid_by) || p.paid_by_name || 'your crewmate'} paid you`}
-                >
-                  <Text style={styles.settleButtonText}>Got it </Text>
-                </AppPressable>
-                <AppPressable
-                  style={styles.payLink}
+                />
+                <Button
+                  variant="quiet"
+                  label="Not received"
+                  accessibilityLabel={`Not received from ${payer}`}
                   onPress={() => handleConfirmReceived(p, false)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Not received from ${nameOf(p.paid_by) || p.paid_by_name || 'your crewmate'}`}
-                >
-                  <Text style={styles.payLinkText}>Not received</Text>
-                </AppPressable>
-              </View>
-            </View>
-          ))}
+                />
+              </MoneyRow>
+            );
+          })}
         </View>
       ) : null}
 
-      {/* Settle up — one card, toggle between the netted Fewest payments plan
-          (never a stranger-to-pay) and Everyone's balance. Fewest payments
-          surfaces one actionable net line per crew member: "You owe {name}"
-          (settle-able) / "{name} owes you" (read-only, with a reminder). */}
-      {settlements.length > 0 || nonZeroBalances.length > 0 ? (
-        <View style={styles.ledger}>
-          <View style={styles.ledgerHeader}>
-            <Text style={styles.ledgerLabel} accessibilityRole="header">Settle up</Text>
-            <View style={[styles.settleToggle, largeText && styles.settleToggleLarge]}>
-              {(['fewest', 'everyone'] as const).map((v) => {
-                const active = settleView === v;
-                return (
-                  <AppPressable
-                    key={v}
-                    style={[styles.settleToggleTab, active && styles.settleToggleTabActive]}
-                    onPress={() => {
-                      if (!active) haptics.select();
-                      setSettleView(v);
-                    }}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={v === 'fewest' ? 'Fewest payments, show fewest payments' : "Everyone's balance, show everyone's balance"}
-                  >
-                    <Text style={[styles.settleToggleText, active && styles.settleToggleTextActive]}>
-                      {v === 'fewest' ? 'Fewest payments' : "Everyone's balance"}
-                    </Text>
-                  </AppPressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {settleView === 'fewest' ? (
-            myPayments.length === 0 && myReceipts.length === 0 ? (
-              <Text style={styles.ledgerName}>You're all settled up.</Text>
-            ) : (
-              <>
-                {/* You owe {name} — settle-able net transfers. */}
-                {myPayments.map((s) => {
-                  const options = payOptionsFor(s, currency);
-                  const waiting = isPaymentWaiting(expenses, currentUserId, s.toUserId);
-                  return (
-                    <View key={`pay-${s.toUserId}`} style={styles.settleGroup}>
-                      <Text style={[styles.ledgerName, styles.tabularNums]}>
-                        {settlementSentence(s, currentUserId, currency)}
-                      </Text>
-                      {options.length > 0 ? (
-                        <View style={styles.payLinkRow}>
-                          {options.map((o) => (
-                            <AppPressable
-                              key={o.label}
-                              style={styles.payLink}
-                              onPress={() => void openPayLink(o.link)}
-                              activeOpacity={0.8}
-                              accessibilityRole="button"
-                              accessibilityLabel={`Pay ${s.toName} with ${o.label}`}
-                            >
-                              <Text style={styles.payLinkText}>{o.label}</Text>
-                            </AppPressable>
-                          ))}
-                        </View>
-                      ) : (
-                        <Text style={styles.ledgerName}>
-                          {Object.values(s.payeeHandles).some(Boolean)
-                            ? `${s.toName}'s payment apps don't support ${currency}. Pay them directly, then confirm here.`
-                            : `${s.toName} hasn't added a payment handle. Pay them directly, then confirm here.`}
-                        </Text>
-                      )}
-                      {readOnly ? null : (
-                      <AppPressable
-                        style={[styles.settleButton, (settling || waiting) && { opacity: 0.5 }]}
-                        onPress={() => handleConfirmPaid(s)}
-                        disabled={settling || waiting}
-                        activeOpacity={0.8}
-                        accessibilityRole="button"
-                        accessibilityState={{ disabled: settling || waiting, busy: settling }}
-                        accessibilityLabel={`I've paid ${s.toName}. Record the payment`}
-                      >
-                        <Ionicons name="cash-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                        <Text style={styles.settleButtonText}>I've paid {s.toName} </Text>
-                      </AppPressable>
-                      )}
-                      {waiting && !readOnly ? <Text style={styles.splitHint}>{paymentWaitingNote(s.toName)}</Text> : null}
-                    </View>
-                  );
-                })}
-                {/* {name} owes you — read-only; the other person settles. */}
-                {myReceipts.map((s) => (
-                  <View key={`get-${s.fromUserId}`} style={styles.receiptRow}>
-                    <Text style={[styles.ledgerName, styles.receiptText, styles.tabularNums]}>
-                      {settlementSentence(s, currentUserId, currency)}
-                    </Text>
-                    {readOnly ? null : (
-                    <AppPressable
-                      style={[styles.settleButton, styles.receiptButton, (reminding || remindedUserIds.has(s.fromUserId)) && { opacity: 0.5 }]}
-                      onPress={() => handleRemind(s)}
-                      disabled={reminding || remindedUserIds.has(s.fromUserId)}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityState={{ disabled: reminding || remindedUserIds.has(s.fromUserId), busy: reminding }}
-                      accessibilityLabel={
-                        remindedUserIds.has(s.fromUserId)
-                          ? `Reminded today: ${s.fromName}`
-                          : `Remind ${s.fromName} to pay you`
-                      }
-                    >
-                      <Ionicons name="notifications-outline" size={t.iconSize.compact} color={t.colors.accent.aqua} />
-                      <Text style={styles.settleButtonText}>
-                        {remindedUserIds.has(s.fromUserId) ? 'Reminded today' : 'Remind'}{' '}
-                      </Text>
-                    </AppPressable>
-                    )}
-                  </View>
-                ))}
-              </>
-            )
-          ) : nonZeroBalances.length > 0 ? (
-            nonZeroBalances.map((b) => (
-              <View key={b.userId} style={styles.ledgerRow}>
-                <Text
-                  style={[
-                    styles.ledgerName,
-                    b.balance > 0 ? styles.balancePositive : styles.balanceNegative,
-                    styles.tabularNums,
-                  ]}
-                >
-                  {balanceSentence(b, currentUserId, currency)}
-                </Text>
-              </View>
-            ))
-          ) : (
-            <Text style={styles.ledgerName}>Everyone's balance is zero.</Text>
-          )}
+      {settlements.length > 0 || unsettled ? (
+        <View>
+          {settleSwitch}
+          {settleView === 'fewest' ? fewestPayments : everyonesBalance}
         </View>
       ) : null}
+
+      {leftBalances.map((b) => (
+        <Text key={b.userId} style={styles.splitHint}>{leftBalanceNote(b, currency)}</Text>
+      ))}
     </>
-  ) : null;
+  );
 
   const list = (
     <>
-      {/* Beside the summary, the filter stands over the rows it filters. */}
-      {paneWidth === null ? null : filterRow}
+      {head}
+      {filterRow}
       {expenses.length === 0 && status !== 'loaded' ? (
         <CrewSectionPlaceholder
           status={status}
           noun="expenses"
-          onRetry={() => void loadExpenses(crewId).catch(() => {})}
+          onRetry={reload}
         />
       ) : expenses.length === 0 ? (
         <>
@@ -835,117 +761,74 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
       ) : visibleExpenses.length === 0 ? (
         <Text style={styles.empty}>Nothing spent yet.</Text>
       ) : (
-        visibleExpenses.map((e) => {
-          const cat = expenseCategoryFor(e.category);
-          // A queued create has no server id yet, so it cannot be removed.
-          const queued = isPending(e);
-          const canEdit = !readOnly && !isSettlement(e) && !queued;
-          const canRemove =
-            !readOnly &&
-            !queued &&
-            (isSettlement(e)
-              ? e.paid_by === currentUserId
-              : e.paid_by === currentUserId || e.created_by === currentUserId || isOwner);
-          const shareLine = expenseShareLine(e, currentUserId, memberIds, currency);
-          const trailLine = expenseTrailLine(e, members);
-          const statusLine = paymentStatusLine(e, members, currentUserId);
-          // R20 swipe-to-delete fallback: react-native-gesture-handler is absent
-          // from the mobile deps, so the whole row is long-pressable (= delete
-          // affordance) rather than a Gesture.Pan swipe. The "..." menu is the
-          // always-visible way to remove a row; rows have no tap action, so
-          // onLongPress can't collide with a row tap. Pressed coral dim is the
-          // feedback (no transform/spring — reduce-motion-safe by construction).
-          const RowContainer = canRemove ? Pressable : View;
-          const rowProps = canRemove
-            ? {
-                onLongPress: () => handleRemove(e),
-                delayLongPress: 350,
-                accessibilityHint: 'Long press to remove this expense',
-                style: ({ pressed }: { pressed: boolean }) => [styles.expenseRow, largeText && styles.expenseRowWrapped, pressed && styles.expenseRowPressed],
-              }
-            : { style: [styles.expenseRow, largeText && styles.expenseRowWrapped] };
-          return (
-            <Animated.View key={rowKey(e)} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>
-              <RowContainer {...rowProps}>
-                <Ionicons name={EXPENSE_IONICON[cat.icon]} size={t.iconSize.md} color={t.colors.text.secondary} />
-                <View style={styles.expenseInfo}>
-                  <View style={styles.expenseTitleRow}>
-                    <Text style={styles.expenseDesc} numberOfLines={2}>
-                      {e.description}
-                    </Text>
-                    {e.planned ? (
-                      <View style={styles.plannedBadge}>
-                        <Text style={styles.plannedBadgeText}>Planned</Text>
-                      </View>
-                    ) : null}
-                  </View>
-                  <Text style={styles.expenseMeta} numberOfLines={2}>
-                    {e.planned ? 'planned' : `${e.paid_by === currentUserId ? 'You' : nameOf(e.paid_by) || e.paid_by_name || 'Someone'} paid`} · split{' '}
-                    {e.split_with.length} {e.split_with.length === 1 ? 'way' : 'ways'}
-                  </Text>
-                  {shareLine ? <Text style={styles.expenseMeta}>{shareLine}</Text> : null}
-                  {trailLine ? <Text style={styles.expenseMeta}>{trailLine}</Text> : null}
-                  {statusLine ? <Text style={styles.expenseMeta}>{statusLine}</Text> : null}
-                  <CrewSyncMarker item={e} />
-                </View>
-                <View style={[styles.expenseTail, largeText && styles.expenseTailWrapped]}>
-                <Text style={[styles.expenseAmount, styles.tabularNums]}>{formatAmount(e.amount, currency)}</Text>
-                {canRemove ? (
-                  <RowActions
-                    name={e.description}
-                    actions={[
-                      ...(canEdit ? [{ key: 'edit', label: 'Edit' }] : []),
-                      { key: 'remove', label: 'Remove', destructive: true },
-                    ]}
-                    onSelect={(key) => (key === 'edit' ? startEdit(e) : handleRemove(e))}
-                    disabled={isInFlight(e)}
-                  />
-                ) : canEdit ? (
-                  <AppPressable
-                    onPress={() => startEdit(e)}
-                    disabled={isInFlight(e)}
-                    style={styles.iconButton}
-                    activeOpacity={0.7}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Edit expense ${e.description}`}
-                  >
-                    <Ionicons name="pencil-outline" size={t.iconSize.action} color={t.colors.text.secondary} />
-                  </AppPressable>
-                ) : null}
-                </View>
-              </RowContainer>
-            </Animated.View>
-          );
-        })
+        <View>
+          {visibleExpenses.map((e, i) => {
+            // A queued create has no server id yet, so it cannot be changed.
+            const mayChange = !readOnly && !isPending(e);
+            const payer = e.paid_by === currentUserId ? 'You' : nameOf(e.paid_by) || e.paid_by_name || 'Someone';
+            return (
+              <Animated.View key={rowKey(e)} entering={reduceMotion ? undefined : FadeIn.duration(motionDuration.med)}>
+                <ExpenseRow
+                  item={e}
+                  name={e.description}
+                  icon={expenseCategoryFor(e.category).icon}
+                  amount={formatAmount(e.amount, currency)}
+                  kind={e.planned ? 'Planned' : `${payer} paid`}
+                  splitCount={e.split_with.length}
+                  shareLine={expenseShareLine(e, currentUserId, memberIds, currency)}
+                  trailLine={expenseTrailLine(e, members)}
+                  addedLine={activityTimeLabel(Date.parse(e.created_at))}
+                  canEdit={mayChange}
+                  canRemove={mayChange && (e.paid_by === currentUserId || e.created_by === currentUserId || isOwner)}
+                  saving={isInFlight(e)}
+                  divider={i > 0}
+                  onSelect={(act) => (act === 'edit' ? startEdit(e) : handleRemove(e))}
+                />
+              </Animated.View>
+            );
+          })}
+        </View>
       )}
 
+      {totalSpent > 0 ? (
+        <Text style={[styles.quiet, styles.tabularNums]}>
+          {CREW_LEAD_COPY.money.spent(crewName, formatAmount(totalSpent, currency))}
+        </Text>
+      ) : null}
+      {hasPlanned && shownView !== 'actual' ? (
+        <Text style={[styles.quiet, styles.tabularNums]}>{formatAmount(totalPlanned, currency)} planned.</Text>
+      ) : null}
+      {isOwner && !readOnly && currency !== 'USD' ? (
+        <CurrencyRow currency={currency} onChange={(code) => void setExpenseCurrency(crewId, code).catch(() => {})} />
+      ) : expenses.length > 0 ? (
+        <Text style={styles.splitHint}>Amounts in {currency}</Text>
+      ) : null}
+
       {shownView !== 'planned' && payments.length > 0 ? (
-        <View style={styles.ledger}>
-          <Text style={styles.ledgerLabel} accessibilityRole="header">Payments</Text>
-          <Text style={styles.splitHint}>Settle-up payments. Not counted in Total spent.</Text>
+        <View>
+          <SectionLabel>Paid already</SectionLabel>
           {payments.map((p) => (
-            <View key={p.id} style={styles.ledgerRow}>
-              <View style={styles.paymentInfo}>
-                <Text style={[styles.ledgerName, styles.tabularNums]}>
-                  {describePayment(p, currentUserId, nameOf, currency)}
-                </Text>
-                {paymentStatusLine(p, members, currentUserId) ? (
-                  <Text style={styles.splitHint}>{paymentStatusLine(p, members, currentUserId)}</Text>
-                ) : null}
-                <CrewSyncMarker item={p} />
-              </View>
+            <MoneyRow
+              key={p.id}
+              sentence={describePayment(p, currentUserId, nameOf, currency)}
+              amount={formatAmount(p.amount, currency)}
+              member={memberOf(p.paid_by)}
+              name={nameOf(p.paid_by) || p.paid_by_name || 'A crewmate'}
+              payment={p}
+              second={paymentStatusLine(p, members, currentUserId)}
+              refused={<CrewSyncMarker item={p} />}
+              divider={p !== payments[0]}
+            >
               {!readOnly && p.paid_by === currentUserId && !isPending(p) ? (
-                <AppPressable
-                  onPress={() => handleUndoPayment(p)}
+                <Button
+                  variant="quiet"
+                  label="Undo payment"
                   style={styles.undoButton}
-                  activeOpacity={0.7}
-                  accessibilityRole="button"
+                  onPress={() => handleUndoPayment(p)}
                   accessibilityLabel={`Undo payment: ${describePayment(p, currentUserId, nameOf, currency)}`}
-                >
-                  <Text style={styles.undoText}>Undo payment</Text>
-                </AppPressable>
+                />
               ) : null}
-            </View>
+            </MoneyRow>
           ))}
         </View>
       ) : null}
@@ -954,7 +837,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
 
   return (
     <View style={styles.container}>
-      {head}
+      <CrewColumns left={summary} right={list} />
       {readOnly ? null : (
         <CrewFormSheet
           visible={showForm}
@@ -964,6 +847,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
             <>
               <Button
                 label={editing ? 'Save changes' : 'Add'}
+                size="lg"
                 loading={busy}
                 loadingLabel={editing ? 'Saving…' : 'Adding…'}
                 disabled={!canAdd}
@@ -978,62 +862,44 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
             </>
           }
         >
-          <Text style={styles.fieldLabel}>Description</Text>
-          <TextField
-            style={styles.fieldFlush}
-            placeholder="e.g. Dinner at the food truck"
-            value={description}
-            onChangeText={setDescription}
-            maxLength={200}
-            returnKeyType="next"
-            blurOnSubmit={false}
-            onSubmitEditing={() => amountRef.current?.focus()}
-            accessibilityLabel="Expense description"
-          />
-          <Text style={styles.fieldLabel}>Amount ({currency})</Text>
-          <TextField
-            inputRef={amountRef}
-            style={styles.fieldFlush}
-            placeholder="e.g. 0.00"
-            value={amount}
-            onChangeText={handleAmountChange}
-            keyboardType="decimal-pad"
-            returnKeyType="done"
-            accessibilityLabel="Expense amount"
-          />
-          {amountError ? (
-            <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
-              {amountError}
-            </Text>
-          ) : null}
-          <Text style={styles.fieldLabel} accessibilityRole="header">Category</Text>
-          <View style={styles.chipGrid}>
-            {EXPENSE_CATEGORIES.map((c) => {
-              const active = category === c.id;
-              return (
-                <AppPressable
-                  key={c.id}
-                  style={[styles.chip, active && styles.chipActive]}
-                  onPress={() => setCategory(c.id)}
-                  activeOpacity={0.8}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: active }}
-                  accessibilityLabel={`Category ${c.label}`}
-                >
-                  <Ionicons
-                    name={EXPENSE_IONICON[c.icon]}
-                    size={t.iconSize.xs}
-                    color={active ? t.colors.accent.aqua : t.colors.text.secondary}
-                  />
-                  <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
-                </AppPressable>
-              );
-            })}
+          <View style={styles.field}>
+            <Text style={styles.fieldLabel}>Amount ({currency})</Text>
+            <TextField
+              inputRef={amountRef}
+              style={[styles.fieldFlush, styles.amountInput]}
+              placeholder="0.00"
+              value={amount}
+              onChangeText={handleAmountChange}
+              keyboardType="decimal-pad"
+              returnKeyType="done"
+              maxFontSizeMultiplier={typeScaleCap('display-lg')}
+              accessibilityLabel="Expense amount"
+            />
+            {amountError ? (
+              <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {amountError}
+              </Text>
+            ) : null}
+          </View>
+          <View style={styles.field}>
+            <Text style={styles.fieldLabel}>Description</Text>
+            <TextField
+              style={styles.fieldFlush}
+              placeholder="Dinner at the food truck"
+              value={description}
+              onChangeText={setDescription}
+              maxLength={200}
+              // The amount stands first. Next goes back to it while it is still empty.
+              returnKeyType={amount ? 'done' : 'next'}
+              blurOnSubmit={!!amount}
+              onSubmitEditing={amount ? undefined : () => amountRef.current?.focus()}
+              accessibilityLabel="Expense description"
+            />
           </View>
           {solo ? null : (
             <>
               <AppPressable
-                style={[styles.currencyRow, styles.formRow]}
+                style={styles.formRow}
                 onPress={() => setPayerOpened(!payerOpen)}
                 disabled={payerLocked}
                 activeOpacity={0.8}
@@ -1041,13 +907,9 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                 accessibilityState={payerLocked ? { disabled: true } : { expanded: payerOpen }}
                 accessibilityLabel={payerText}
               >
-                <Text style={styles.ledgerName}>{payerText}</Text>
+                <Text style={styles.formRowText}>{payerText}</Text>
                 {payerLocked ? null : (
-                  <Ionicons
-                    name={payerOpen ? 'chevron-up' : 'chevron-down'}
-                    size={t.iconSize.xs}
-                    color={t.colors.text.secondary}
-                  />
+                  <Sign name={payerOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.md} color={t.colors.text.secondary} />
                 )}
               </AppPressable>
               {payerOpen ? (
@@ -1089,20 +951,46 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                   Only the payer, the person who added this, or the crew owner can change who paid.
                 </Text>
               ) : null}
+            </>
+          )}
+          <View style={styles.field}>
+            <Text style={styles.fieldLabel} accessibilityRole="header">Kind</Text>
+            <View style={styles.chipGrid}>
+              {EXPENSE_CATEGORIES.map((c) => {
+                const active = category === c.id;
+                return (
+                  <AppPressable
+                    key={c.id}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setCategory(c.id)}
+                    activeOpacity={0.8}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={`Category ${c.label}`}
+                  >
+                    <Sign
+                      name={EXPENSE_SIGN[c.icon]}
+                      size={t.iconSize.sm}
+                      color={active ? t.colors.text.chosen : t.colors.text.primary}
+                    />
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{c.label} </Text>
+                  </AppPressable>
+                );
+              })}
+            </View>
+          </View>
+          {solo ? null : (
+            <>
               <AppPressable
-                style={[styles.currencyRow, styles.formRow]}
+                style={styles.formRow}
                 onPress={() => setSplitOpened(!splitOpen)}
                 activeOpacity={0.8}
                 accessibilityRole="button"
                 accessibilityState={{ expanded: splitOpen }}
                 accessibilityLabel={splitText}
               >
-                <Text style={styles.ledgerName}>{splitText}</Text>
-                <Ionicons
-                  name={splitOpen ? 'chevron-up' : 'chevron-down'}
-                  size={t.iconSize.xs}
-                  color={t.colors.text.secondary}
-                />
+                <Text style={styles.formRowText}>{splitText}</Text>
+                <Sign name={splitOpen ? 'chevron-up' : 'chevron-down'} size={t.iconSize.md} color={t.colors.text.secondary} />
               </AppPressable>
               {splitOpen ? (
                 <>
@@ -1119,6 +1007,7 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                           accessibilityState={{ checked: active }}
                           accessibilityLabel={`Split with ${m.userId === currentUserId ? 'you' : (splitNameOf(m.userId) ?? 'crewmate')}`}
                         >
+                          {active ? <Sign name="check" size={t.iconSize.sm} color={t.colors.text.chosen} /> : null}
                           <Text style={[styles.chipText, active && styles.chipTextActive]}>
                             {m.userId === currentUserId ? 'You' : (splitNameOf(m.userId) ?? 'Crewmate')}
                           </Text>
@@ -1169,16 +1058,6 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                           {shareProblem}
                         </Text>
                       ) : null}
-                      {canSplitByDays(split, totalCents, daysIndex, dayCount) ? (
-                        <AppPressable
-                          style={styles.textButton}
-                          onPress={() => changeSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
-                          activeOpacity={0.8}
-                          accessibilityRole="button"
-                        >
-                          <Text style={styles.textButtonText}>By days attending</Text>
-                        </AppPressable>
-                      ) : null}
                       {removedNames.length > 0 ? (
                         <Text style={styles.splitHint} accessibilityLiveRegion="polite">
                           {memberSummary(removedNames)} not there any day, so not in this split.
@@ -1186,14 +1065,20 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
                       ) : null}
                     </>
                   ) : null}
-                  <AppPressable
-                    style={styles.textButton}
-                    onPress={() => changeSplit((s) => (s.uneven ? splitEvenly(s) : startUneven(s, totalCents)))}
-                    activeOpacity={0.8}
-                    accessibilityRole="button"
-                  >
-                    <Text style={styles.textButtonText}>{uneven ? 'Split evenly' : 'Split unevenly'}</Text>
-                  </AppPressable>
+                  <View style={styles.chipGrid}>
+                    {uneven && canSplitByDays(split, totalCents, daysIndex, dayCount) ? (
+                      <Button
+                        variant="quiet"
+                        label="By days attending"
+                        onPress={() => changeSplit((s) => splitByDays(s, totalCents, daysIndex, dayCount))}
+                      />
+                    ) : null}
+                    <Button
+                      variant="quiet"
+                      label={uneven ? 'Split evenly' : 'Split unevenly'}
+                      onPress={() => changeSplit((s) => (s.uneven ? splitEvenly(s) : startUneven(s, totalCents)))}
+                    />
+                  </View>
                 </>
               ) : null}
               {!uneven && splitWith.length > 0 && amt > 0 ? (
@@ -1210,14 +1095,12 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
             activeOpacity={0.8}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: planned }}
-            // Without a label the checkbox glyph would be part of the spoken name.
+            // Without a label the box would be part of the spoken name.
             accessibilityLabel={`Planned expense. ${crewFormCopy.expense.plannedHint}`}
           >
-            <Ionicons
-              name={planned ? 'checkbox' : 'square-outline'}
-              size={t.iconSize.md}
-              color={planned ? t.colors.accent.aqua : t.colors.text.secondary}
-            />
+            <View style={[styles.box, planned && styles.boxOn]}>
+              {planned ? <Sign name="check" size={t.iconSize.sm} color={t.colors.text.onLightAccent} /> : null}
+            </View>
             <View style={styles.plannedToggleBody}>
               <Text style={styles.plannedToggleText}>Planned expense</Text>
               <Text style={styles.splitHint}>{crewFormCopy.expense.plannedHint}</Text>
@@ -1225,120 +1108,23 @@ export default function CrewExpenses({ crewId, members, currentUserId, heading }
           </AppPressable>
         </CrewFormSheet>
       )}
-      <CrewColumns left={summary} right={list} />
     </View>
   );
 }
 
 const useStyles = makeStyles((t) => ({
   ...crewFormStyles(t),
-  statsGrid: {
-    flexDirection: 'row',
-    gap: t.spacing[2],
-  },
-  statBox: {
-    flex: 1,
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.card,
-    gap: t.spacing[1],
-  },
-  statLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    textTransform: 'uppercase',
-  },
-  statValue: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-  },
-  statSub: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-  },
-  balancePositive: {
-    color: t.colors.accent.aqua,
-  },
-  balanceNegative: {
-    color: t.colors.text.danger,
-  },
-  plannedTotal: {
-    color: t.colors.text.primary,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    gap: t.spacing[1],
-    padding: t.spacing[1],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.secondary,
-  },
-  filterTab: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: t.minTarget,
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.default,
-  },
-  filterTabActive: {
-    backgroundColor: t.colors.ring.aqua,
-  },
-  filterTabText: {
-    ...typeStyle('caption'),
+  quiet: {
+    ...typeStyle('label', 400, { brandFace: true }),
     color: t.colors.text.secondary,
   },
-  filterTabTextActive: {
-    color: t.colors.accent.aqua,
+  labelFlush: {
+    marginTop: 0,
+    marginBottom: 0,
   },
-  plannedToggle: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: t.spacing[2],
-    minHeight: t.minTarget,
-    paddingVertical: t.spacing[1],
-  },
-  plannedToggleBody: {
-    flex: 1,
-  },
-  plannedToggleText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.primary,
-  },
-  expenseTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[2],
-  },
-  plannedBadge: {
-    paddingHorizontal: t.spacing[2],
-    paddingVertical: 1,
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-    flexShrink: 0,
-  },
-  plannedBadgeText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-    textTransform: 'uppercase',
-  },
-  ledger: {
-    gap: t.spacing[2],
-    padding: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.card,
-  },
-  ledgerLabel: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    textTransform: 'uppercase',
+  filterRow: {
+    width: '100%',
+    maxWidth: 288,
   },
   // Wraps so the toggle drops under the label when large text makes the two
   // options too wide for one line; the toggle then fills the row.
@@ -1348,63 +1134,94 @@ const useStyles = makeStyles((t) => ({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: t.spacing[2],
+    marginTop: t.spacing[3],
+    marginBottom: t.spacing[1],
   },
   settleToggle: {
     flexGrow: 1,
     flexShrink: 1,
-    flexDirection: 'row',
-    gap: t.spacing[1],
-    padding: 2,
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.input,
+    maxWidth: 320,
   },
-  // A row of its own, and options that stack where they do not fit side by side: a shrunk option breaks inside a word.
+  // A row of its own, so the options have all the room there is before they become chips that wrap.
   settleToggleLarge: {
     flexBasis: '100%',
-    flexWrap: 'wrap',
-  },
-  // flexShrink lets a long option wrap onto two lines instead of running off the card.
-  settleToggleTab: {
-    flexGrow: 1,
-    flexShrink: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: t.minTarget,
-    paddingHorizontal: t.spacing[2],
-    paddingVertical: t.spacing[1],
-    borderRadius: t.radii.default,
-  },
-  settleToggleTabActive: {
-    backgroundColor: t.colors.ring.aqua,
-  },
-  settleToggleText: {
-    ...typeStyle('caption'),
-    textAlign: 'center',
-    color: t.colors.text.secondary,
-  },
-  settleToggleTextActive: {
-    color: t.colors.accent.aqua,
+    maxWidth: '100%',
   },
   tabularNums: {
     fontVariant: ['tabular-nums'],
   },
-  currencyRow: {
+  undoButton: {
+    minHeight: t.minTarget,
+  },
+  empty: {
+    ...typeStyle('label', 400, { brandFace: true }),
+    color: t.colors.text.secondary,
+  },
+  // One field of the form: the label stands 8 above its control.
+  field: {
+    gap: t.spacing[2],
+  },
+  fieldLabel: {
+    ...typeStyle('label', 600, { brandFace: true }),
+    color: t.colors.text.primary,
+  },
+  amountInput: {
+    ...typeStyle('display-lg', 700, { tabular: true }),
+    minHeight: 64,
+  },
+  formRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
+    minHeight: 48,
+    paddingHorizontal: t.spacing[4],
+    paddingVertical: t.spacing[2],
+    borderRadius: t.radii.default,
+    borderWidth: 1,
+    borderColor: t.colors.border.input,
+  },
+  formRowText: {
+    ...typeStyle('body'),
+    color: t.colors.text.primary,
+    flex: 1,
+  },
+  chipGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: t.spacing[2],
+  },
+  // The look of ChoiceChip.
+  chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: t.spacing[2],
+    maxWidth: '100%',
     minHeight: t.minTarget,
+    paddingHorizontal: 14,
+    paddingVertical: t.spacing[1],
+    borderRadius: t.radii.pill,
+    borderWidth: 1,
+    borderColor: t.colors.border.edge,
   },
-  // Adds to the form's gap: two full-width targets in a row need more room than two fields.
-  formRow: { marginTop: t.spacing[1] },
+  chipActive: {
+    borderColor: t.colors.accent.aqua,
+    backgroundColor: t.colors.bg.chosen,
+  },
+  chipText: {
+    ...typeStyle('label', 600),
+    color: t.colors.text.primary,
+    flexShrink: 1,
+  },
+  chipTextActive: {
+    color: t.colors.text.chosen,
+  },
   shareRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: t.spacing[2],
+    gap: t.spacing[3],
   },
   shareName: {
-    ...typeStyle('caption'),
+    ...typeStyle('body'),
     color: t.colors.text.primary,
     flex: 1,
   },
@@ -1412,182 +1229,39 @@ const useStyles = makeStyles((t) => ({
     width: 120,
     textAlign: 'right',
   },
-  textButton: {
-    alignSelf: 'flex-start',
+  plannedToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: t.spacing[3],
     minHeight: t.minTarget,
+    paddingVertical: t.spacing[1],
+  },
+  box: {
+    width: 24,
+    height: 24,
+    alignItems: 'center',
     justifyContent: 'center',
+    borderWidth: 1,
+    borderRadius: t.radii.sm,
+    borderColor: t.colors.border.input,
   },
-  textButtonText: {
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
+  boxOn: {
+    borderColor: 'transparent',
+    backgroundColor: t.colors.accent.aqua,
   },
-  paymentInfo: {
+  plannedToggleBody: {
     flex: 1,
-    gap: t.spacing[1],
   },
-  ledgerRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: t.spacing[2],
-  },
-  ledgerName: {
-    ...typeStyle('caption'),
+  plannedToggleText: {
+    ...typeStyle('body', 600),
     color: t.colors.text.primary,
-    flexShrink: 1,
-  },
-  undoButton: {
-    minHeight: t.minTarget,
-    justifyContent: 'center',
-  },
-  undoText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.danger,
-    paddingVertical: t.spacing[2],
-  },
-  settleButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    minHeight: t.minTarget,
-    gap: t.spacing[1],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.accent.aqua,
-  },
-  settleButtonText: {
-    flexShrink: 1,
-    ...typeStyle('caption'),
-    color: t.colors.accent.aqua,
-  },
-  settleGroup: {
-    gap: t.spacing[2],
-  },
-  receiptRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: t.spacing[2],
-  },
-  // The small basis keeps 'Reminded today' beside the sentence on a 320 dp screen, so the row does not grow after the tap.
-  receiptText: {
-    flexGrow: 1,
-    flexBasis: 100,
-  },
-  receiptButton: {
-    alignSelf: 'center',
-  },
-  payLinkRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
-  },
-  payLink: {
-    minHeight: t.minTarget,
-    justifyContent: 'center',
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    // The card behind it has the same fill in Light, so the border carries the edge.
-    borderColor: t.colors.border.light,
-    backgroundColor: t.colors.bg.input,
-  },
-  payLinkText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  chipGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: t.spacing[2],
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[1],
-    minHeight: t.minTarget,
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[2],
-    borderRadius: t.radii.pill,
-    borderWidth: 1,
-    borderColor: t.colors.border.default,
-    backgroundColor: t.colors.bg.input,
-  },
-  chipActive: {
-    borderColor: t.colors.accent.aqua,
-    backgroundColor: t.colors.ring.aqua,
-  },
-  chipText: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  chipTextActive: {
-    color: t.colors.accent.aqua,
   },
   splitHint: {
     ...typeStyle('caption'),
-    color: t.colors.text.muted,
+    color: t.colors.text.secondary,
   },
   errorText: {
     ...typeStyle('caption'),
     color: t.colors.text.danger,
-  },
-  iconButton: { ...crewFormStyles(t).iconButton, minWidth: t.minTarget, minHeight: t.minTarget },
-  empty: {
-    ...typeStyle('caption'),
-    color: t.colors.text.muted,
-    paddingHorizontal: t.spacing[2],
-  },
-  expenseRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-    paddingHorizontal: t.spacing[3],
-    paddingVertical: t.spacing[3],
-    borderRadius: t.radii.default,
-    borderWidth: 1,
-    // R2 hairline: neutral white 0.08 separator (was border.light 0.1).
-    borderColor: t.colors.glass.border,
-    backgroundColor: t.colors.bg.card,
-  },
-  // R20 long-press affordance: a coral-tinted dim surfaces the destructive
-  // intent while the row is held (no transform/spring — reduce-motion-safe).
-  expenseRowPressed: {
-    backgroundColor: t.colors.ring.coral,
-    borderColor: t.colors.accent.coral,
-  },
-  expenseRowWrapped: {
-    flexWrap: 'wrap',
-  },
-  expenseTail: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: t.spacing[3],
-  },
-  expenseTailWrapped: {
-    flexBasis: '100%',
-    justifyContent: 'flex-end',
-  },
-  expenseInfo: {
-    flex: 1,
-    gap: t.spacing[1],
-  },
-  expenseDesc: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  expenseMeta: {
-    ...typeStyle('caption'),
-    color: t.colors.text.secondary,
-  },
-  expenseAmount: {
-    ...typeStyle('label'),
-    color: t.colors.text.primary,
   },
 }));

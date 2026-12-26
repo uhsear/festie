@@ -506,6 +506,8 @@ export const crewSettlementPlanResponseSchema = z.object({
   settlements: z.array(crewSettlementResponseSchema),
   /** The crew's currency label (ISO 4217, default USD). Optional for old servers. */
   currency: z.string().optional(),
+  /** People who left with an open balance, which leaving forgave. Absent when there are none. */
+  left: z.array(crewBalanceResponseSchema).optional(),
 });
 
 // ════════════════════════════════════════════════════════════════════════════
