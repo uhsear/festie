@@ -44,6 +44,9 @@ export function holdChunkErrorWhileLeaving<T>(importer: () => Promise<T>): () =>
       .finally(leaving.stop)
       .catch(async (err: unknown) => {
         if (leaving.isLeaving()) await pageStayed();
+        // TanStack knows a failed chunk by the start of its message. Offline its reload would end on the browser's own
+        // error page, so the error starts with another word and RouteErrorBoundary shows it.
+        if (navigator.onLine === false) throw new Error(`Offline: ${(err as Error).message}`, { cause: err });
         throw err;
       });
   };

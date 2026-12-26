@@ -34,3 +34,18 @@ test('a client-side route change loads its chunk with no page errors', async ({ 
   expect(await page.evaluate(() => performance.getEntriesByType('resource').length)).toBeGreaterThanOrEqual(requestsBefore);
   expect(pageErrors).toEqual([]);
 });
+
+// These contexts block the service worker, as on a first visit before it is ready.
+test('a link without a signal keeps Festie on the screen, and Try again opens the page once the signal is back', async ({ app, page }) => {
+  await page.goto(`${app.baseUrl}/login`);
+  await page.waitForLoadState('networkidle');
+  await page.context().setOffline(true);
+  await page.getByRole('link', { name: 'Forgot password?' }).click();
+  await expect(page.getByRole('heading', { name: "You're offline" })).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: "You're offline" })).toBeVisible();
+  await page.context().setOffline(false);
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+});

@@ -526,4 +526,24 @@ describe('wrapped lazyRouteComponent', () => {
     ).toThrow('dynamically imported module');
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  // Offline, a reload swaps Festie for the browser's own error page, which does not come back with the signal.
+  it.each([
+    ['Chromium', 'Failed to fetch dynamically imported module: /assets/gone.js'],
+    ['Firefox', 'error loading dynamically imported module: /assets/gone.js'],
+    ['Safari', 'Importing a module script failed.'],
+  ])('shows the page its own error instead of a reload when %s cannot load a chunk offline', async (_, message) => {
+    const onLine = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    const Route = lazyRouteComponent(() => Promise.reject(new TypeError(message)));
+    await Route.preload?.();
+    expect(() =>
+      render(
+        <Suspense fallback={null}>
+          <Route />
+        </Suspense>,
+      ),
+    ).toThrow(message);
+    expect(reload).not.toHaveBeenCalled();
+    onLine.mockRestore();
+  });
 });

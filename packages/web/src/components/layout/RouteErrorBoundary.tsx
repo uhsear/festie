@@ -14,6 +14,12 @@ export function describeError(error: unknown) {
   return describeErrorShared(error, { offline: navigator.onLine === false });
 }
 
+/** The button of both boundaries. A lazy part that failed offline keeps its error, so with the signal back only a reload loads it. */
+function retry(error: unknown, reset: () => void) {
+  if (describeError(error).kind === 'update') window.location.reload();
+  else reset();
+}
+
 // ---------------------------------------------------------------------------
 // RouteErrorBoundary — functional component for TanStack Router errorComponent
 // ---------------------------------------------------------------------------
@@ -39,11 +45,9 @@ export default function RouteErrorBoundary({ error, reset }: RouteErrorBoundaryP
   }, [error]);
 
   const action =
-    kind === 'update'
-      ? { label: 'Reload', onClick: () => window.location.reload() }
-      : kind === 'not-found'
-        ? { label: COPY.notFound.cta, onClick: () => void navigate({ to: '/' }) }
-        : { label: RETRY_LABEL, onClick: reset };
+    kind === 'not-found'
+      ? { label: COPY.notFound.cta, onClick: () => void navigate({ to: '/' }) }
+      : { label: kind === 'update' ? 'Reload' : RETRY_LABEL, onClick: () => retry(error, reset) };
 
   return (
     <ErrorState
@@ -76,17 +80,17 @@ export class RenderErrorBoundary extends Component<{ children: ReactNode; name: 
   }
 
   render() {
-    if (this.state.error) {
-      const { kind, heading, description } = describeError(this.state.error);
+    const { error } = this.state;
+    if (error) {
+      const { kind, heading, description } = describeError(error);
       return (
         <ErrorState
           heading={heading}
           description={description}
-          action={
-            kind === 'update'
-              ? { label: 'Reload', onClick: () => window.location.reload() }
-              : { label: 'Try again', onClick: () => this.setState({ error: null }) }
-          }
+          action={{
+            label: kind === 'update' ? 'Reload' : RETRY_LABEL,
+            onClick: () => retry(error, () => this.setState({ error: null })),
+          }}
           aria-label={heading}
         />
       );
