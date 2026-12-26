@@ -4,13 +4,17 @@ import { useNavigate } from '@tanstack/react-router';
 import { identityLabel } from '@festie/shared/utils';
 import Avatar from '../ui/Avatar';
 import { createLazyMount } from '../../lib/lazyMount';
-import { unregisterPushOnSignOut } from '../../hooks/usePushNotifications';
 import { useExit } from '../../hooks/useExit';
 import { usePageBackCloses } from '../../hooks/usePageBackCloses';
 
 const lazyContent = createLazyMount(() => import('./UserMenuContent'));
-// The sign-out confirmation is the only user of the dialog shell on first paint, so load it when the menu opens.
-const lazySignOutDialog = createLazyMount(() => import('./SignOutDialog'));
+let turnOffAlerts: (() => Promise<void>) | undefined;
+// The sign-out question loads when the menu opens. It waits for the code that turns the alerts off, so nothing is fetched after the yes.
+const lazySignOutDialog = createLazyMount(async () => {
+  const [alerts] = await Promise.all([import('../../hooks/usePushNotifications'), import('../ui/ConfirmDialog')]);
+  turnOffAlerts = alerts.unregisterPushOnSignOut;
+  return import('./SignOutDialog');
+});
 
 export interface UserMenuProps {
   user: {
@@ -29,22 +33,21 @@ export default function UserMenu({ user }: UserMenuProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const menu = useExit(isOpen);
-  const navigate = useNavigate();
-  const Content = lazyContent.useLazyMount(isOpen, () => setIsOpen(false));
-  const SignOutDialog = lazySignOutDialog.useLazyMount(confirmSignOut, () => setConfirmSignOut(false));
-
-  const logout = useAuthStore((state) => state.logout);
-
   // The menu stays open while the sign-out question looks for a check-in timer, so closing it takes the question back.
   const close = useCallback(() => {
     setIsOpen(false);
     setConfirmSignOut(false);
   }, []);
   usePageBackCloses(close);
+  const Content = lazyContent.useLazyMount(isOpen, close);
+  const navigate = useNavigate();
+  const SignOutDialog = lazySignOutDialog.useLazyMount(confirmSignOut, close);
+
+  const logout = useAuthStore((state) => state.logout);
 
   const handleLogout = async () => {
     try {
-      await unregisterPushOnSignOut();
+      await turnOffAlerts?.();
       await logout();
     } catch (e) {
       console.error('Logout failed:', e);
