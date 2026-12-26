@@ -116,7 +116,16 @@ export const inkOn = (fill: string) =>
 const glyphEm = (ch: string) => (ch > '\u024f' ? em(ch, 'must') : ch === ' ' ? 0.3 : ch !== ch.toLowerCase() ? 0.76 : 0.6);
 /** The real font may run a little wider than the table; every width check leaves this much room. */
 const FIT_SLACK = 1.06;
-export const wordWidthU = (word: string, sizeU: number) => [...word].reduce((sum, ch) => sum + glyphEm(ch), 0) * sizeU * FIT_SLACK;
+const wordEms = new Map<string, number>();
+/** A grid with long names tries many sizes and page plans, so each text is measured once. */
+export function wordWidthU(word: string, sizeU: number): number {
+  let sum = wordEms.get(word);
+  if (sum === undefined) {
+    sum = [...word].reduce((total, ch) => total + glyphEm(ch), 0);
+    wordEms.set(word, sum);
+  }
+  return sum * sizeU * FIT_SLACK;
+}
 
 /** Pieces of a word wider than the line: breaks after an existing "/" or "-" first, then inside a part with a new "-". */
 function breakWord(word: string, sizeU: number, widthU: number): string[] {
