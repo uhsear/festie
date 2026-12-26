@@ -88,7 +88,10 @@ for (const viewport of [
 
     test('the map place card and way bar keep out of the dock', async ({ app, page }) => {
       await signedInWithCrew(page, app, 'sosmap');
-      await page.goto(`${app.baseUrl}/map`);
+      // The confirm-email notice stands over the map from the second page on.
+      await page.goto(`${app.baseUrl}/crew`);
+      await page.getByRole('link', { name: 'Map', exact: true }).first().click();
+      await expect(page.getByTestId('verify-email-banner')).toBeVisible();
       await expect(page.getByRole('region', { name: /map with/i })).toBeVisible();
 
       await page.getByRole('button', { name: /Main Stage/ }).first().click();
