@@ -533,7 +533,13 @@ test.describe('focus after a button that goes away or waits', () => {
         sends += 1;
         return r.fulfill({ json: { data: { ok: true }, error: null } });
       });
-      await page.goto(`${app.baseUrl}${route}`);
+      // The confirm-email notice of /crew comes only together with a page, and for sure with the second one.
+      await page.goto(`${app.baseUrl}${route === '/crew' ? '/picks' : route}`);
+      if (route === '/crew') {
+        await page.getByRole('link', { name: 'Crew', exact: true }).first().click();
+        // The new page takes the focus when it opens, so the button is pressed after that.
+        await expect(page.locator('#main-content:focus, #main-content h1:focus')).toHaveCount(1);
+      }
       const button = page.locator('#main-content, [data-testid="verify-email-banner"]').getByRole('button', { name }).last();
       await button.press('Enter');
       await expect(button).toHaveAttribute('aria-disabled', 'true');

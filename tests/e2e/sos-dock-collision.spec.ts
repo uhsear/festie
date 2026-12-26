@@ -366,7 +366,8 @@ for (const { name, path, size = { width: 320, height: 568 }, firstVisit, open, o
     await expect(overlay(page)).toHaveCount(0);
     expect(await coveredBy(button)).toEqual([]);
     await tapMiddle(page, button);
-    await expect(page).toHaveURL(/\/crew\?.*sos=/);
+    // The page shows the SOS and then takes `sos` out of the address, which leaves the tab that the SOS opened.
+    await expect(page).toHaveURL(/\/crew\?.*(sos=|tab=find)/);
     await crew.friend.close();
   });
 }
