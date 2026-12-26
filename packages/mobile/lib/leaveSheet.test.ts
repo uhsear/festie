@@ -274,6 +274,14 @@ describe('an SOS', () => {
     }
   });
 
+  it('goes back to the copy of the tabs above the edit screen, and adds no third one', () => {
+    open('admin/festival-edit');
+    tapSos();
+    go('PUSH', 'grid');
+    tapSos();
+    expect(screens()).toEqual(['(tabs)', 'admin/festival-edit', '(tabs)']);
+  });
+
   it('opens above the only screen when no tabs are open', () => {
     root = { ...root, index: 0, routes: [{ key: 'compass-1', name: 'compass' }] };
     tapSos();
