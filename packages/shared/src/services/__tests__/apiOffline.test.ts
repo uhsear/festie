@@ -375,6 +375,15 @@ describe('api offline interception', () => {
       expect(drainQueue).not.toHaveBeenCalled();
     });
 
+    it('refuses the HTTP cache while the browser has no network, and only then', async () => {
+      // Firefox would answer with the old list, and the crew store would drop the unsent rows for it.
+      await api.get('/crews/c1/packing');
+      expect(fetchSpy.mock.lastCall![1]).not.toHaveProperty('cache');
+      Object.defineProperty(navigator, 'onLine', { writable: true, value: false });
+      await api.get('/crews/c1/packing');
+      expect(fetchSpy.mock.lastCall![1]).toMatchObject({ cache: 'no-store' });
+    });
+
     it('does NOT flip online on a response the HTTP cache may have answered (phone in airplane mode)', async () => {
       useUIStore.setState({ offlineMode: true });
       fetchSpy.mockResolvedValueOnce({

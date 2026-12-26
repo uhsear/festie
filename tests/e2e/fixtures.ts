@@ -265,7 +265,7 @@ export const test = base.extend<{ app: Awaited<ReturnType<typeof startServer>> }
 
 // ── Helpers for the critical-flow specs ──────────────────────────────────────
 
-const API_HEADERS = { 'content-type': 'application/json', 'x-festie-request': '1' };
+export const API_HEADERS = { 'content-type': 'application/json', 'x-festie-request': '1' };
 
 type AppRef = { baseUrl: string; databaseUrl?: string };
 

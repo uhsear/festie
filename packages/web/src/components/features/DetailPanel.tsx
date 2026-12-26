@@ -31,15 +31,23 @@ import { mainRegion, useReturnFocus } from '../../hooks/useReturnFocus';
 import { useBackCloses } from '../../hooks/useBackCloses';
 import { useSheetDrag } from '../../hooks/useSheetDrag';
 import { useToast } from '../../lib/toastContext';
+import { leaveToDialogOnTop } from '../../lib/dialogOnTop';
 import { keepOpenForToast } from '../../lib/toastPress';
 import { useUndoNotifier } from '../../hooks/useUndoNotifier';
 import { Flag, MapPin, Share2, X } from 'lucide-react';
 import LiveBadge from './LiveBadge';
 import Button from '../ui/Button';
 import IconButton from '../ui/IconButton';
-import ReportSetDialog from './ReportSetDialog';
 import { CHIP_TINT_ALPHA, inactiveChipTextColor } from '../ui/StageBadge';
 import SectionLabel from './SectionLabel';
+import { createLazyMount } from '../../lib/lazyMount';
+
+// Every visit loads this sheet while the page is idle; few people report a set. The shared files come first (see createLazyMount).
+const lazyReportSet = createLazyMount(async () => {
+  await Promise.all([import('../ui/Radio'), import('@festie/shared/services/moderation')]);
+  await import('./ReportDialog');
+  return import('./ReportSetDialog');
+});
 
 interface DetailPanelProps {
   set: FestivalSet;
@@ -156,6 +164,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
 
   const storedNote = currentProfile?.notes?.[set.id] || '';
   const [reportOpen, setReportOpen] = useState(false);
+  const ReportSetDialog = lazyReportSet.useLazyMount(reportOpen, () => setReportOpen(false));
   const [spotifyVisible, setSpotifyVisible] = useState(false);
   const [priorityBusy, setPriorityBusy] = useState<Priority | null | 'clear'>(null);
   const [reminderBusy, setReminderBusy] = useState<number | null | 'clear'>(null);
@@ -518,6 +527,8 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
             size="sm"
             className="min-h-11 self-start mt-2"
             icon={<Flag className="w-4 h-4" aria-hidden="true" />}
+            onPointerDown={lazyReportSet.prefetch}
+            onFocus={lazyReportSet.prefetch}
             onClick={() => setReportOpen(true)}
           >
             {MODERATION_COPY.reportSetAction}
@@ -525,7 +536,7 @@ const DetailPanelBody = memo(function DetailPanelBodyImpl({ set, onClose, autoOp
         )}
         </>)}
       </div>
-      {currentFestival && (
+      {currentFestival && ReportSetDialog && (
         <ReportSetDialog
           open={reportOpen}
           onOpenChange={setReportOpen}
@@ -547,7 +558,7 @@ export default function DetailPanel({ set, onClose, onCatch, autoOpenSpotify = f
   // A landscape phone's half-height sheet hides the pick buttons, so open it full height.
   const isShort = useMediaQuery('(max-height: 500px)');
   const [snap, setSnap] = useState(autoOpenSpotify || isShort ? 1 : PEEK);
-  const { contentRef, overlayRef, forceMount } = useSheetDrag({
+  const { sheet, contentRef, overlayRef, forceMount } = useSheetDrag({
     open,
     enabled: !isLg,
     snapPoints: SNAP_POINTS,
@@ -592,6 +603,7 @@ export default function DetailPanel({ set, onClose, onCatch, autoOpenSpotify = f
           aria-label="Set detail panel"
           data-focus-sink
           onPointerDownOutside={keepOpenForToast}
+          onEscapeKeyDown={(e) => leaveToDialogOnTop(e, sheet)}
           className="fixed bottom-0 inset-x-0 z-[var(--z-modal)] h-[96dvh] flex flex-col
                      rounded-tl-[24px] rounded-tr-[24px] detail-glass outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-aqua
                      lg:inset-y-0 lg:right-0 lg:left-auto lg:bottom-auto lg:h-dvh
